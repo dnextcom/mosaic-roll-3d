@@ -1,7 +1,7 @@
-import { t } from './idioma.js?v=esmaltes-33';
+import { t } from './idioma.js?v=esmaltes-34';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { rarities } from './catalogo.js?v=esmaltes-33';
+import { rarities } from './catalogo.js?v=esmaltes-34';
 
 // Dice in the workshop are a little smaller than on the table so the whole scene fits on phones.
 const DIE_SCALE = .8;
@@ -121,7 +121,11 @@ export class Workshop {
     this.art = art;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
+    }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();

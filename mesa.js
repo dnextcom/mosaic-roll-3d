@@ -1,9 +1,9 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-33';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-34';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { DiceArt, tileArt, plateArt } from './arte.js?v=esmaltes-33';
-import { projectBoard } from './unicos.js?v=esmaltes-33';
-import { getDieSpec, comboCatalog } from './catalogo.js?v=esmaltes-33';
+import { DiceArt, tileArt, plateArt } from './arte.js?v=esmaltes-34';
+import { projectBoard } from './unicos.js?v=esmaltes-34';
+import { getDieSpec, comboCatalog } from './catalogo.js?v=esmaltes-34';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -47,7 +47,11 @@ export class Table {
     this.canvas = canvas;
     this.labels = labels;
     this.art = art;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -86,8 +90,12 @@ export class Table {
     this.dirty = true;
     this.scene.add(this.board, this.effects, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup);
     this.reset();
-    this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(canvas);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver(() => this.resize());
+      this.observer.observe(canvas);
+    } else {
+      addEventListener('resize', () => this.resize());
+    }
   }
 
   async load() {

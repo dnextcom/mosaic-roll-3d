@@ -1,15 +1,15 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-33';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-33';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-33';
-import { powers, rarities, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-33';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-34';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-34';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
+import { powers, rarities, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties } from './reglas.js?v=esmaltes-33';
-import { uniqueDice } from './unicos.js?v=esmaltes-33';
-import { MarketUI } from './mercado.js?v=esmaltes-33';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-33';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-33';
-import { Music } from './musica.js?v=esmaltes-33';
-import { createGamepadController } from './mando.js?v=esmaltes-33';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties } from './reglas.js?v=esmaltes-34';
+import { uniqueDice } from './unicos.js?v=esmaltes-34';
+import { MarketUI } from './mercado.js?v=esmaltes-34';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-34';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-34';
+import { Music } from './musica.js?v=esmaltes-34';
+import { createGamepadController } from './mando.js?v=esmaltes-34';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -1958,7 +1958,8 @@ function populatePatio() {
   } catch (error) {
     console.error('No se pudo iniciar la mesa 3D', error);
     $('play-label').textContent = t('Mesa 3D no disponible');
-    $('boot').textContent = t('Prueba a recargar la página en un navegador con WebGL 2.');
+    const detail = error && error.message ? ` (${error.message})` : '';
+    $('boot').textContent = `${t('Prueba a recargar la página en un navegador con WebGL 2.')}${detail}`;
     $('boot').hidden = false;
   }
 })();
