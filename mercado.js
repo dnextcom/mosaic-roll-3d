@@ -1,11 +1,11 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-32';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog } from './catalogo.js?v=esmaltes-32';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-32';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-32';
-import { Workshop } from './taller.js?v=esmaltes-32';
-import { uniqueDice } from './unicos.js?v=esmaltes-32';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-32';
-import { icon } from './iconos.js?v=esmaltes-32';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-33';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog } from './catalogo.js?v=esmaltes-33';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-33';
+import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-33';
+import { Workshop } from './taller.js?v=esmaltes-33';
+import { uniqueDice } from './unicos.js?v=esmaltes-33';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-33';
+import { icon } from './iconos.js?v=esmaltes-33';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -91,7 +91,7 @@ export class MarketUI {
     this.layer = stage.querySelector('.exhibits');
     this.layoutSize = '';
     try {
-      this.scene ??= new Workshop(this.art, this.tileMap);
+      if (!this.scene) this.scene = new Workshop(this.art, this.tileMap);
       if (mode === 'shop') this.scene.gallery(this.run.market.dice, this.run.market.purchased);
       else this.mountKiln();
       this.scene.attach(stage);
@@ -276,7 +276,7 @@ export class MarketUI {
 
   showTip(anchor, pinned) {
     clearTimeout(this.closing);
-    if (this.tip?.anchor === anchor) { this.tip.pinned ||= pinned; return; }
+    if (this.tip?.anchor === anchor) { this.tip.pinned = this.tip.pinned || pinned; return; }
     this.closeTip();
     const kind = anchor.dataset.tip;
     const key = kind === 'tile' || kind === 'owned' ? anchor.dataset.key : Number(anchor.dataset.key);
@@ -473,10 +473,15 @@ export class MarketUI {
     }
     const dye = this.element.querySelector('#dye-bar');
     dye.hidden = this.recipe !== 'dye' || this.run.market.forged;
+    this.element.querySelector('.kiln-stage')?.classList.toggle('has-dye', !dye.hidden);
     for (const input of dye.querySelectorAll('input')) {
-      input.checked = Number(input.value) === this.color;
+      const checked = Number(input.value) === this.color;
+      input.checked = checked;
       const first = this.slots[0];
-      input.disabled = first != null && this.run.bag[first].glaze === Number(input.value);
+      const disabled = first != null && this.run.bag[first].glaze === Number(input.value);
+      input.disabled = disabled;
+      input.closest('.swatch')?.classList.toggle('is-checked', checked);
+      input.closest('.swatch')?.classList.toggle('is-disabled', disabled);
     }
     const state = this.forgeState();
     const status = this.element.querySelector('#forge-status');

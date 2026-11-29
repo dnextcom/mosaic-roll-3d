@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec } from './catalogo.js?v=esmaltes-32';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-32';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-33';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-33';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -147,7 +147,7 @@ function startStage(state, random) {
   state.forgeHand = [];
 
   // Setup unique rack from state.uniques
-  state.uniques ??= [];
+  if (state.uniques == null) state.uniques = [];
   state.uniqueRack = Array(3).fill(null);
   const uniqueRolls = [];
   state.uniques.forEach((spec, index) => {
@@ -176,7 +176,7 @@ export function newRun(deck = 'classic', difficulty = 0, random = Math.random) {
     random = difficulty;
     difficulty = 0;
   }
-  if (!Object.hasOwn(decks, deck)) deck = 'classic';
+  if (!hasOwn(decks, deck)) deck = 'classic';
   difficulty = Math.max(0, Math.min(5, Number(difficulty) || 0));
   let uniques = [];
   let bag;
@@ -693,8 +693,8 @@ export function advance(state, random = Math.random) {
 }
 
 function validSpec(spec) {
-  if (spec?.combo) return Object.hasOwn(comboCatalog, spec.combo) && Number.isInteger(spec.level);
-  if (spec?.unique != null) return Object.hasOwn(uniqueDice, spec.unique) && spec.rarity === 5 && spec.rainbow === true &&
+  if (spec?.combo) return hasOwn(comboCatalog, spec.combo) && Number.isInteger(spec.level);
+  if (spec?.unique != null) return hasOwn(uniqueDice, spec.unique) && spec.rarity === 5 && spec.rainbow === true &&
     Array.isArray(spec.faces) && spec.faces.length === 6 && spec.faces.every((value, face) => value === uniqueDice[spec.unique].faces[face]);
   return Boolean(glazes[spec?.glaze] && (spec.second == null || glazes[spec.second]) && rarities[spec.rarity] &&
     spec.rarity !== 5 &&
@@ -702,16 +702,16 @@ function validSpec(spec) {
     [spec.gild, spec.boost, spec.wild].every(mask => Number.isInteger(mask) && mask >= 0 && mask <= 63));
 }
 
-const validBoss = boss => Boolean(boss && Object.hasOwn(bosses, boss.key) && (boss.key !== 'eclipse' || basicColors.includes(boss.color)));
+const validBoss = boss => Boolean(boss && hasOwn(bosses, boss.key) && (boss.key !== 'eclipse' || basicColors.includes(boss.color)));
 
 export function validSave(state) {
-  if (state?.version !== 7 || !Object.hasOwn(decks, state.deck) ||
+  if (state?.version !== 7 || !hasOwn(decks, state.deck) ||
       (state.difficulty != null && (!Number.isInteger(state.difficulty) || state.difficulty < 0 || state.difficulty > 5)) ||
       !Array.isArray(state.bosses) || !state.bosses.every(validBoss) || !['play', 'shop', 'won', 'lost'].includes(state.phase) || !Number.isSafeInteger(state.goal) || state.goal < 1 ||
       ![state.stage, state.points, state.turns, state.maxTurns, state.gold, state.chisels].every(value => Number.isSafeInteger(value) && value >= 0) ||
       ![3, 4].includes(state.cols) || ![2, 3, 4].includes(state.rows) || !Array.isArray(state.board) || state.board.length !== state.rows * state.cols ||
       !Array.isArray(state.hand) || state.hand.length !== handSize || !Array.isArray(state.bag) || !Array.isArray(state.powers) ||
-      !Array.isArray(state.results) || !Array.isArray(state.forgeHand) || !state.powers.every(key => Object.hasOwn(powers, key)) ||
+      !Array.isArray(state.results) || !Array.isArray(state.forgeHand) || !state.powers.every(key => hasOwn(powers, key)) ||
       state.powers.length > tileLimit || state.results.length !== state.stage + (['shop', 'won'].includes(state.phase) ? 1 : 0) || dieCount(state) < handSize ||
       typeof state.endless !== 'boolean' || state.phase === 'won' && (state.stage !== campaignLength - 1 || state.endless) ||
       !Array.isArray(state.orders) || !state.orders.every(key => orders.some(order => order.key === key)) ||
@@ -725,9 +725,9 @@ export function validSave(state) {
   const active = [...state.board, ...state.hand].filter(Boolean);
   return state.bag.every(spec => spec === null || validSpec(spec)) &&
     (state.phase !== 'shop' || (Array.isArray(state.market?.dice) && state.market.dice.every(validSpec) && Array.isArray(state.market.tiles) &&
-      state.market.tiles.every(key => Object.hasOwn(powers, key)) && Array.isArray(state.market.purchased) && state.forgeHand.every(id => state.bag[id]) &&
+      state.market.tiles.every(key => hasOwn(powers, key)) && Array.isArray(state.market.purchased) && state.forgeHand.every(id => state.bag[id]) &&
       typeof state.market.forged === 'boolean' && Array.isArray(state.market.oven) && state.market.oven.length === 2 &&
-      new Set(state.market.oven).size === 2 && state.market.oven.every(key => Object.hasOwn(upgrades, key))));
+      new Set(state.market.oven).size === 2 && state.market.oven.every(key => hasOwn(upgrades, key))));
 }
 
 export function restoreRun(old, random = Math.random) {
@@ -741,7 +741,7 @@ export function restoreRun(old, random = Math.random) {
     const uniqueRack = Array.isArray(old.uniqueRack) ? old.uniqueRack : Array(3).fill(null);
     let market = old.market;
     if (old.phase === 'shop' && market) {
-      const oven = Array.isArray(market.oven) && market.oven.every(k => Object.hasOwn(upgrades, k)) && market.oven.length === 2
+      const oven = Array.isArray(market.oven) && market.oven.every(k => hasOwn(upgrades, k)) && market.oven.length === 2
         ? market.oven : ovenOffers(random);
       market = { ...market, forged: Boolean(market.forged), oven };
     }
@@ -776,7 +776,7 @@ export function restoreRun(old, random = Math.random) {
       !Array.isArray(old.hand) || !Array.isArray(old.results) || !Array.isArray(old.powers)) return null;
   const state = { ...old, version: 3, cols: 3, rows: old.board.length / 3, maxTurns: 4,
     bag: old.bag.map(spec => plainDie(spec.glaze)), market: null, forgeHand: [],
-    powers: old.powers.filter(key => Object.hasOwn(powers, key)) };
+    powers: old.powers.filter(key => hasOwn(powers, key)) };
   const convert = die => die ? { id: die.id, slot: die.slot, face: die.value - 1, value: die.value, stone: Boolean(die.stone), fixed: Boolean(die.stone) } : null;
   state.board = old.board.map(convert);
   state.hand = old.hand.map(convert);

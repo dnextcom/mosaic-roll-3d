@@ -1,14 +1,15 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-32';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-32';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-32';
-import { powers, rarities, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-32';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-33';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-33';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-33';
+import { powers, rarities, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-33';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties } from './reglas.js?v=esmaltes-32';
-import { uniqueDice } from './unicos.js?v=esmaltes-32';
-import { MarketUI } from './mercado.js?v=esmaltes-32';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-32';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-32';
-import { Music } from './musica.js?v=esmaltes-32';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties } from './reglas.js?v=esmaltes-33';
+import { uniqueDice } from './unicos.js?v=esmaltes-33';
+import { MarketUI } from './mercado.js?v=esmaltes-33';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-33';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-33';
+import { Music } from './musica.js?v=esmaltes-33';
+import { createGamepadController } from './mando.js?v=esmaltes-33';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -174,9 +175,9 @@ const chips = (base, multiplier, popBase = false, popMulti = false) =>
 function syncMusic() {
   try {
     if (musicOn && !muted && !musicHalted && !document.hidden && window.AudioContext) {
-      sound ??= new AudioContext();
+      if (!sound) sound = new AudioContext();
       if (sound.state === 'suspended') sound.resume().catch(() => {});
-      music ??= new Music(sound);
+      if (!music) music = new Music(sound);
       music.setMood(musicMood);
       music.setVolume(musicVolume);
       music.start();
@@ -211,7 +212,7 @@ function vibrate(pattern = [15]) {
 function note(type) {
   if (muted || !window.AudioContext || sfxVolume <= 0) return;
   try {
-    sound ??= new AudioContext();
+    if (!sound) sound = new AudioContext();
     if (sound.state === 'suspended') sound.resume().catch(() => {});
     const cues = { pick: [840], place: [560, 1280], chip: [285, 153], roll: [388, 551, 434, 661],
       count: [574], color: [733, 890], score: [392, 523, 659, 784], forge: [262, 392, 523, 659, 784, 1047],
@@ -274,7 +275,7 @@ function title() {
   pendingOutcome = 0;
   resolution = null;
   hideSequence();
-  $('popups').replaceChildren();
+  $('popups').textContent = '';
   $('game').hidden = true;
   $('start').hidden = false;
   document.body.dataset.screen = 'title';
@@ -328,7 +329,7 @@ function enter(roll = []) {
   $('game').hidden = false;
   document.body.dataset.screen = 'game';
   hideSequence();
-  $('popups').replaceChildren();
+  $('popups').textContent = '';
   window.scrollTo(0, 0);
   table.clear();
   clearSelection();
@@ -749,6 +750,7 @@ function render() {
     }).join('') + '<li class="tile-empty" aria-hidden="true"></li>'.repeat(Math.max(0, tileLimit - run.powers.length)) +
       (run.powers.length ? '' : `<li class="sr-only">${t("Todavía no tienes azulejos equipados.")}</li>`);
   }
+  activePowers.classList.toggle('is-empty-list', !run.powers.length);
   const scorable = ready() && score.count > 0;
   $('confirm').disabled = !scorable;
   $('confirm').setAttribute('aria-label', message`Puntuar la jugada, ${total} puntos`);
@@ -1683,7 +1685,195 @@ $('world').addEventListener('animationend', event => {
   if (event.target === event.currentTarget) event.currentTarget.classList.remove('shake', 'shake-big');
 });
 
+let gamepad = null;
+
+function moveBoardCursor(dir) {
+  if (!ready()) return;
+  const cols = run.cols;
+  const rows = run.rows;
+  const boardLen = run.board.length;
+  const uniqueCount = Math.min(3, run.uniques ? run.uniques.length : 0);
+  const portrait = table ? table.isPortrait() : false;
+
+  if (focused < 0) {
+    const firstHand = run.hand.findIndex(Boolean);
+    focused = firstHand >= 0 ? HAND + firstHand : 0;
+  } else if (focused < boardLen) {
+    const row = Math.floor(focused / cols);
+    const col = focused % cols;
+    if (dir === 'left') {
+      if (col > 0) focused--;
+      else if (!portrait && uniqueCount > 0) focused = UNIQUE + Math.min(uniqueCount - 1, row);
+    } else if (dir === 'right') {
+      if (col < cols - 1) focused++;
+    } else if (dir === 'up') {
+      if (row > 0) focused -= cols;
+    } else if (dir === 'down') {
+      if (row < rows - 1) focused += cols;
+      else focused = HAND + Math.min(3, col);
+    }
+  } else if (focused >= HAND && focused < HAND + 4) {
+    const slot = focused - HAND;
+    if (dir === 'left') {
+      if (slot > 0) focused--;
+      else if (!portrait && uniqueCount > 0) focused = UNIQUE + Math.min(uniqueCount - 1, 2);
+    } else if (dir === 'right') {
+      if (slot < 3) focused++;
+    } else if (dir === 'up') {
+      focused = (rows - 1) * cols + Math.min(cols - 1, slot);
+    } else if (dir === 'down' && portrait && uniqueCount > 0) {
+      focused = UNIQUE + Math.min(uniqueCount - 1, slot);
+    }
+  } else if (focused >= UNIQUE && focused < UNIQUE + 3) {
+    const uslot = focused - UNIQUE;
+    const uMax = Math.max(0, uniqueCount - 1);
+    if (portrait) {
+      if (dir === 'left' && uslot > 0) focused--;
+      else if (dir === 'right' && uslot < uMax) focused++;
+      else if (dir === 'up') focused = HAND + Math.min(3, uslot);
+    } else {
+      if (dir === 'up' && uslot > 0) focused--;
+      else if (dir === 'down' && uslot < uMax) focused++;
+      else if (dir === 'right') focused = Math.min(rows - 1, uslot) * cols;
+    }
+  }
+  hovered = -1;
+  updateFocus();
+}
+
+function handleBoardPadAction(code) {
+  if (code === 'START') { pause(); return; }
+  if (code === 'SELECT' || code === 'R3') { if (ready()) centerCamera(); return; }
+  if (code === 'RT') { if (playing && !modal && table) topCamera(); return; }
+  if (code === 'LB') { openPlatesList(); return; }
+  if (code === 'RB') { setCodex(!codexOpen); return; }
+  if (code === 'LT') { showCollection(); return; }
+  if (resolution) {
+    if (code === 'A' || code === 'B' || code === 'Y') finishScore();
+    return;
+  }
+  if (pendingOutcome) {
+    if (code === 'A' || code === 'B' || code === 'Y') pendingOutcome = 1;
+    return;
+  }
+  if (!ready()) return;
+  if (code === 'Y') { scoreTurn(); return; }
+  if (code === 'X') {
+    if (focused >= 0 && focused < run.board.length && run.board[focused]?.stone) applyCell(focused, true);
+    else if (selected >= 0 && selected < HAND) returnDie();
+    return;
+  }
+  if (code === 'B') {
+    if (tooltip >= 0 || tooltipPlate >= 0 || armed >= 0) { clearSelection(); render(); return; }
+    if (selected >= 0) {
+      if (selected < HAND) returnDie();
+      else { selected = -1; render(); }
+      return;
+    }
+    let last = -1;
+    for (let i = run.board.length - 1; i >= 0; i--) {
+      if (isFresh(run.board[i])) { last = i; break; }
+    }
+    if (last >= 0 && recall(run, last)) {
+      vibrate([10]);
+      table.sync(run, performance.now());
+      save();
+      render();
+    }
+    return;
+  }
+  if (code === 'A') {
+    if (focused < 0) { moveBoardCursor('down'); return; }
+    if (focused >= HAND) {
+      select(focused);
+      return;
+    }
+    if (!applyCell(focused) && movable(focused)) select(focused);
+  }
+}
+
+function handleOverlayPadAction(code, scope) {
+  if (code === 'B') {
+    const plateTipClose = document.querySelector('#plate-tip:not([hidden]) [data-action="close-plate-tip"]');
+    if (plateTipClose) { plateTipClose.click(); return true; }
+    const plateClose = document.querySelector('.plate-shelf-dialog-backdrop [data-action="close-plate-shelf"]');
+    if (plateClose) { plateClose.click(); return true; }
+    const repTipClose = document.querySelector('#replace-tip:not([hidden]) [data-action="close-replace-tip"]');
+    if (repTipClose) { repTipClose.click(); return true; }
+    const repClose = document.querySelector('[data-action="close-unique-replace"]');
+    if (repClose) { repClose.click(); return true; }
+    if (dialog.open) {
+      if (modal === 'collection') {
+        const bookTip = dialog.querySelector('.book-tip:not([hidden])');
+        if (bookTip) { hideCollectionTip(); return true; }
+        closeCollection();
+        return true;
+      }
+      if (modal === 'options') { closeOptions(); return true; }
+      if (modal === 'bags' && !dialog.querySelector('.diff-screen')?.hidden) {
+        dialog.querySelector('[data-action="back-to-bags"]')?.click();
+        return true;
+      }
+      back();
+      return true;
+    }
+    if (codexOpen) { setCodex(false); return true; }
+    if (modal === 'workshop') {
+      if (!market.back()) title();
+      return true;
+    }
+    return false;
+  }
+
+  const plateClose = document.querySelector('.plate-shelf-dialog-backdrop [data-action="close-plate-shelf"]');
+  if (plateClose) {
+    if (code === 'LB' || code === 'START') { plateClose.click(); return true; }
+    return false;
+  }
+
+  if (dialog.open) {
+    if (modal === 'collection' && (code === 'LT' || code === 'START')) { closeCollection(); return true; }
+    if (modal === 'pause' && code === 'START') { back(); return true; }
+    if (modal === 'bags' && !dialog.querySelector('.diff-screen')?.hidden) {
+      if (code === 'LB') { $('diff-prev-btn')?.click(); return true; }
+      if (code === 'RB') { $('diff-next-btn')?.click(); return true; }
+      if (code === 'Y' || code === 'START') { $('diff-play-btn')?.click(); return true; }
+    }
+    return false;
+  }
+
+  if (codexOpen) {
+    if (code === 'RB' || code === 'START') { setCodex(false); return true; }
+    if (code === 'LB') { setCodex(false); openPlatesList(); return true; }
+    return false;
+  }
+
+  if (modal === 'workshop') {
+    if (code === 'LB') { workshop.querySelector('[data-market="view"][data-key="shop"]')?.click(); return true; }
+    if (code === 'RB') { workshop.querySelector('[data-market="view"][data-key="oven"]')?.click(); return true; }
+    if (code === 'LT') { workshop.querySelector('[data-market="plates"]')?.click(); return true; }
+    if (code === 'RT') { workshop.querySelector('[data-market="collection"]')?.click(); return true; }
+    if (code === 'X') { workshop.querySelector('[data-market="forge"]:not(:disabled)')?.click(); return true; }
+    if (code === 'Y') {
+      const nextBtn = workshop.querySelector('[data-market="to-oven"]:not(:disabled), [data-market="advance"]:not(:disabled)');
+      if (nextBtn) nextBtn.click();
+      return true;
+    }
+    if (code === 'START') { workshop.querySelector('[data-market="exit"]')?.click(); return true; }
+    return false;
+  }
+
+  if (!playing && !$('start').hidden) {
+    if (code === 'START') { $('play')?.click(); return true; }
+    if (code === 'LB' || code === 'LT') { $('catalog')?.click(); return true; }
+    if (code === 'SELECT' || code === 'Y') { document.querySelector('[data-help]')?.click(); return true; }
+    if (code === 'RB') { $('music')?.click(); return true; }
+  }
+  return false;
+}
+
 function frame(now) {
+  if (gamepad) gamepad.poll(now);
   if (counters.size) tickCounters(now);
   if (playing) {
     if (resolution) scoringFrame(now);
@@ -1742,24 +1932,33 @@ function populatePatio() {
   drift.append(...nodes, ...motes);
 }
 
-try {
-  const art = new DiceArt();
-  table = new Table(canvas, $('world-labels'), art);
-  await table.load();
-  market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
-  populatePatio();
-  title();
-  $('start').addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse') return;
-    const nx = (event.clientX / Math.max(1, innerWidth) - 0.5) * 2;
-    const ny = (event.clientY / Math.max(1, innerHeight) - 0.5) * 2;
-    $('patio-drift')?.style.setProperty('--mx', nx.toFixed(3));
-    $('patio-drift')?.style.setProperty('--my', ny.toFixed(3));
-  }, { passive: true });
+(async function boot() {
+  gamepad = createGamepadController({
+    isBoardActive: () => playing && !modal && !codexOpen && Boolean($('start')?.hidden) && !$('game')?.hidden && !document.querySelector('.plate-shelf-dialog-backdrop, .unique-replace-backdrop'),
+    onBoardDir: moveBoardCursor,
+    onBoardOrbit: (dx, dy) => { if (table) table.orbit(dx, dy); },
+    onBoardAction: handleBoardPadAction,
+    onOverlayAction: handleOverlayPadAction,
+  });
   requestAnimationFrame(frame);
-} catch (error) {
-  console.error('No se pudo iniciar la mesa 3D', error);
-  $('play-label').textContent = t('Mesa 3D no disponible');
-  $('boot').textContent = t('Prueba a recargar la página en un navegador con WebGL 2.');
-  $('boot').hidden = false;
-}
+  try {
+    const art = new DiceArt();
+    table = new Table(canvas, $('world-labels'), art);
+    await table.load();
+    market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
+    populatePatio();
+    title();
+    $('start').addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse') return;
+      const nx = (event.clientX / Math.max(1, innerWidth) - 0.5) * 2;
+      const ny = (event.clientY / Math.max(1, innerHeight) - 0.5) * 2;
+      $('patio-drift')?.style.setProperty('--mx', nx.toFixed(3));
+      $('patio-drift')?.style.setProperty('--my', ny.toFixed(3));
+    }, { passive: true });
+  } catch (error) {
+    console.error('No se pudo iniciar la mesa 3D', error);
+    $('play-label').textContent = t('Mesa 3D no disponible');
+    $('boot').textContent = t('Prueba a recargar la página en un navegador con WebGL 2.');
+    $('boot').hidden = false;
+  }
+})();

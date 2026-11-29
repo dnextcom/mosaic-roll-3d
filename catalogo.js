@@ -1,4 +1,6 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-32';
+import { uniqueDice } from './unicos.js?v=esmaltes-33';
+
+export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
 export const glazes = [
   { name: 'Cobalto', color: '#1e40af', light: '#72a9db' },
@@ -260,7 +262,7 @@ export function market(stage, owned, random, bag = [], uniques = [], comboLevels
 }
 
 export function canEnchant(spec, key, color) {
-  if (!spec || spec.unique || !Object.hasOwn(upgrades, key)) return false;
+  if (!spec || spec.unique || !hasOwn(upgrades, key)) return false;
   const upgradesMap = spec.upgrades || {};
   const tier = upgradesMap[key] || 0;
   if (tier >= 2) return false;

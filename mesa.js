@@ -1,9 +1,9 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-32';
-import * as THREE from 'three';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-33';
+import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { DiceArt, tileArt, plateArt } from './arte.js?v=esmaltes-32';
-import { projectBoard } from './unicos.js?v=esmaltes-32';
-import { getDieSpec, comboCatalog } from './catalogo.js?v=esmaltes-32';
+import { DiceArt, tileArt, plateArt } from './arte.js?v=esmaltes-33';
+import { projectBoard } from './unicos.js?v=esmaltes-33';
+import { getDieSpec, comboCatalog } from './catalogo.js?v=esmaltes-33';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -495,10 +495,19 @@ export class Table {
     if (this.selected === id && this.focused === cell) return;
     this.selected = id;
     this.focused = cell;
-    this.focusRing.visible = cell >= 0 && cell < this.cells.length;
-    if (this.focusRing.visible) {
+    const isBoard = cell >= 0 && cell < this.cells.length;
+    const isHand = cell >= HAND && cell < HAND + 4;
+    const isUnique = cell >= UNIQUE && cell < UNIQUE + 3;
+    this.focusRing.visible = isBoard || isHand || isUnique;
+    if (isBoard) {
       this.focusRing.position.copy(this.cell(cell));
       this.focusRing.position.y = .366;
+    } else if (isHand) {
+      this.focusRing.position.copy(this.slot(cell - HAND));
+      this.focusRing.position.y = .065;
+    } else if (isUnique) {
+      this.focusRing.position.copy(this.uniqueSlot(cell - UNIQUE));
+      this.focusRing.position.y = .065;
     }
     this.dirty = true;
   }
@@ -634,7 +643,7 @@ export class Table {
   marks(matches, powers = [], activeSteps = []) {
     for (const object of this.effects.children) object.geometry.dispose();
     this.effects.clear();
-    this.labels.replaceChildren();
+    this.labels.textContent = '';
     this.tags = [];
     for (const match of matches) {
       const first = this.cell(match.cells[0]);

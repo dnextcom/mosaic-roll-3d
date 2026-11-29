@@ -1,9 +1,9 @@
-import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-32';
-import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-32';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-32';
-import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-32';
-import { uniqueDice } from './unicos.js?v=esmaltes-32';
-import { icon } from './iconos.js?v=esmaltes-32';
+import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-33';
+import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-33';
+import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-33';
+import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-33';
+import { uniqueDice } from './unicos.js?v=esmaltes-33';
+import { icon } from './iconos.js?v=esmaltes-33';
 
 const basicDice = basicColors.map(colorDie);
 const specialDice = Object.keys(uniqueDice).map(uniqueDie);
@@ -206,7 +206,7 @@ export function initCollectionTips(dialog) {
       if (!tip) return;
       clearTimeout(ctrl.closing);
       if (ctrl.active?.anchor === anchor) {
-        ctrl.active.pinned ||= pinned;
+        ctrl.active.pinned = ctrl.active.pinned || pinned;
         return;
       }
       const entry = tipEntries.get(anchor.dataset.colTip);

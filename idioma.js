@@ -1,7 +1,7 @@
-import english from './ingles.js?v=esmaltes-32';
-import french from './frances.js?v=esmaltes-32';
-import valencian from './valenciano.js?v=esmaltes-32';
-import { diceName, glazes } from './catalogo.js?v=esmaltes-32';
+import english from './ingles.js?v=esmaltes-33';
+import french from './frances.js?v=esmaltes-33';
+import valencian from './valenciano.js?v=esmaltes-33';
+import { diceName, glazes, hasOwn } from './catalogo.js?v=esmaltes-33';
 
 const preferenceKey = 'mosaic-roll/language';
 export const supported = value => value === 'es' || value === 'ca' || value === 'en' || value === 'fr';
@@ -34,9 +34,9 @@ export let language = supported(requested)
 export const isLanguageAutoDetected = !supported(requested) && !supported(preference);
 
 export const t = text => {
-  if (language === 'ca' && Object.hasOwn(valencian, text)) return valencian[text];
-  if (language === 'en' && Object.hasOwn(english, text)) return english[text];
-  if (language === 'fr' && Object.hasOwn(french, text)) return french[text];
+  if (language === 'ca' && hasOwn(valencian, text)) return valencian[text];
+  if (language === 'en' && hasOwn(english, text)) return english[text];
+  if (language === 'fr' && hasOwn(french, text)) return french[text];
   return text;
 };
 
