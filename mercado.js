@@ -6,6 +6,7 @@ import { Workshop } from './taller.js?v=esmaltes-34';
 import { uniqueDice } from './unicos.js?v=esmaltes-34';
 import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-34';
 import { icon } from './iconos.js?v=esmaltes-34';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-34';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -500,6 +501,7 @@ export class MarketUI {
     const recipe = this.recipe;
     const spec = forge(this.run, recipe, ids, this.color);
     if (!spec) return;
+    incrementAchievement(ACHIEVEMENTS.kilnMaster, 1);
     const now = performance.now();
     this.result = { spec, recipe, id: ids[0], readyAt: now + FIRING_TIME };
     this.closeTip();

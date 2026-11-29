@@ -1,13 +1,83 @@
-// Optional Google Play Games Services (Snapshots) cloud sync for Android builds.
+// Google Play Games Services (Snapshots + Achievements) bridge for Android builds.
 
 const SNAPSHOT_NAME = 'bescuit_save_v1';
 const SAVE_DEBOUNCE_MS = 1200;
+const UNLOCKED_KEY = 'mosaic-roll/3d-web-v2/achievements';
+
+export const ACHIEVEMENTS = {
+  firstMosaic: 'CgkIpITZpMUBEAIQAQ',
+  bossVanquished: 'CgkIpITZpMUBEAIQAg',
+  kilnMaster: 'CgkIpITZpMUBEAIQAw',
+  fullPanel: 'CgkIpITZpMUBEAIQBA',
+  wallOfAzulejos: 'CgkIpITZpMUBEAIQBQ',
+  relicKeeper: 'CgkIpITZpMUBEAIQBg',
+  masterPotter: 'CgkIpITZpMUBEAIQBw',
+  bagCollector: 'CgkIpITZpMUBEAIQCA',
+  sultansRuby: 'CgkIpITZpMUBEAIQCQ',
+  tirelessArtisan: 'CgkIpITZpMUBEAIQCg',
+};
 
 function getPlugin() {
   if (typeof window === 'undefined') return null;
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PlayGamesSave
     ? window.Capacitor.Plugins.PlayGamesSave
     : null;
+}
+
+function readUnlockedSet() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(UNLOCKED_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeUnlockedSet(set) {
+  try { localStorage.setItem(UNLOCKED_KEY, JSON.stringify(Array.from(set))); } catch {}
+}
+
+export function hasAchievementsUI() {
+  const plugin = getPlugin();
+  return Boolean(plugin && typeof plugin.showAchievements === 'function');
+}
+
+export async function unlockAchievement(id) {
+  if (!id) return false;
+  const unlocked = readUnlockedSet();
+  if (unlocked.has(id)) return false;
+  const plugin = getPlugin();
+  if (!plugin || typeof plugin.unlockAchievement !== 'function') return false;
+  try {
+    const res = await plugin.unlockAchievement({ id });
+    if (res && res.unlocked) {
+      unlocked.add(id);
+      writeUnlockedSet(unlocked);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+export async function incrementAchievement(id, steps = 1) {
+  if (!id || steps <= 0) return false;
+  const plugin = getPlugin();
+  if (!plugin || typeof plugin.incrementAchievement !== 'function') return false;
+  try {
+    const res = await plugin.incrementAchievement({ id, steps });
+    return Boolean(res && res.incremented);
+  } catch {}
+  return false;
+}
+
+export async function showAchievementsUI() {
+  const plugin = getPlugin();
+  if (!plugin || typeof plugin.showAchievements !== 'function') return false;
+  try {
+    const res = await plugin.showAchievements();
+    return Boolean(res && res.shown);
+  } catch {}
+  return false;
 }
 
 export function mergeProgression(localProg, remoteProg, deckOrder = ['classic', 'saffron', 'even', 'relics']) {

@@ -564,4 +564,5 @@ export default {
   "toca para examinar o arrastra al horno": "tap to inspect or drag to kiln",
   "Música: Umbría": "Music: Umbría",
   "Música de fondo:": "Music:",
+  "Logros": "Achievements",
 };

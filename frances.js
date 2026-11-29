@@ -648,4 +648,5 @@ export default {
   "toca para examinar o arrastra al horno": "touchez pour examiner ou glissez au four",
   "Música: Umbría": "Musique : Umbría",
   "Música de fondo:": "Musique :",
+  "Logros": "Succès",
 };

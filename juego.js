@@ -10,7 +10,7 @@ import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf
 import { icon, hydrateIcons } from './iconos.js?v=esmaltes-34';
 import { Music } from './musica.js?v=esmaltes-34';
 import { createGamepadController } from './mando.js?v=esmaltes-34';
-import { createCloudSync } from './nube.js?v=esmaltes-34';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-34';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -317,6 +317,8 @@ function title() {
   $('play-note').textContent = !table ? '' : !ongoing() ? t('Elige tu bolsa inicial')
     : run.phase === 'shop' ? message`Zoco · tras el mosaico ${run.stage + 1}` : `${message`Mosaico ${run.stage + 1}`} · ${t(stageAt(run.stage, run.difficulty ?? 0).name)}`;
   $('new').hidden = !table || !ongoing();
+  const achBtn = $('achievements-btn');
+  if (achBtn) achBtn.hidden = !hasAchievementsUI();
   if (table) button.focus({ preventScroll: true });
 }
 
@@ -428,6 +430,9 @@ function recordVictory(run) {
     if (diff < 5) newlyUnlockedDiff = true;
   }
   saveProgression(prog);
+  if (DECK_ORDER.every(key => (prog.completed[key] ?? -1) >= 0)) {
+    unlockAchievement(ACHIEVEMENTS.bagCollector);
+  }
   return { newlyUnlockedDeck, newlyUnlockedDiff };
 }
 
@@ -795,6 +800,13 @@ function render() {
   table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps]);
   updateFocus();
   showUnique();
+  checkCollectionAchievements();
+}
+
+function checkCollectionAchievements() {
+  if (!run) return;
+  if (run.powers && run.powers.length >= 5) unlockAchievement(ACHIEVEMENTS.wallOfAzulejos);
+  if (run.uniques && run.uniques.length >= 3) unlockAchievement(ACHIEVEMENTS.relicKeeper);
 }
 
 function hint(count) {
@@ -975,6 +987,18 @@ function scoreTurn() {
   const gold = run.gold;
   const score = commit(run);
   if (!score) return;
+  if (score.numberSteps.some(s => s.combo === 'panel') || score.colorSteps.some(s => s.combo === 'panel')) {
+    unlockAchievement(ACHIEVEMENTS.fullPanel);
+  }
+  if (run.phase === 'shop' || run.phase === 'won') {
+    incrementAchievement(ACHIEVEMENTS.tirelessArtisan, 1);
+    if (run.stage === 0) unlockAchievement(ACHIEVEMENTS.firstMosaic);
+    if (bossAt(run)) unlockAchievement(ACHIEVEMENTS.bossVanquished);
+    if (run.phase === 'won') {
+      unlockAchievement(ACHIEVEMENTS.masterPotter);
+      if ((run.difficulty ?? 0) >= 5) unlockAchievement(ACHIEVEMENTS.sultansRuby);
+    }
+  }
   vibrate([25, 35, 25]);
   clearSelection();
   save();
@@ -1119,6 +1143,7 @@ function pause() {
   showDialog('pause', windowMarkup({ title: t('Pausa'), eyebrow: `${message`Mosaico ${run.stage + 1}`} · ${t(stageAt(run.stage, run.difficulty ?? 0).name)}${diffName}`, emblem: 'moon',
     actions: action('back', t('Continuar'), 'play', 'gold') +
       action('options', t('Ajustes'), 'settings') +
+      (hasAchievementsUI() ? action('achievements', t('Logros'), 'crown') : '') +
       action('help', t('Cómo jugar'), 'help') +
       action('music', message`Música: ${musicOn ? t('sí') : t('no')}`, musicOn ? 'music' : 'music-off') +
       (document.fullscreenEnabled ? action('fullscreen', t('Pantalla completa'), 'expand') : '') +
@@ -1439,6 +1464,7 @@ dialog.addEventListener('click', event => {
       if (continueEndless(run)) { save(); closeDialog(); showOutcome(); }
       break;
     case 'help': help(); break;
+    case 'achievements': showAchievementsUI(); break;
     case 'music':
       toggleMusic();
       button.innerHTML = `${icon(musicOn ? 'music' : 'music-off')}${message`Música: ${musicOn ? t('sí') : t('no')}`}`;
@@ -1679,6 +1705,7 @@ document.querySelector('[data-help]').addEventListener('click', help);
 $('pause').addEventListener('click', pause);
 $('options-button')?.addEventListener('click', showOptions);
 $('title-options')?.addEventListener('click', showOptions);
+$('achievements-btn')?.addEventListener('click', () => showAchievementsUI());
 $('top').addEventListener('click', topCamera);
 $('reset-camera').addEventListener('click', centerCamera);
 $('catalog').addEventListener('click', () => showCollection(true));

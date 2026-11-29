@@ -560,4 +560,5 @@ export default {
   "toca para examinar o arrastra al horno": "toca per a examinar o arrossega al forn",
   "Música: Umbría": "Música: Umbría",
   "Música de fondo:": "Música de fons:",
+  "Logros": "Assoliments",
 };

@@ -277,6 +277,89 @@ jobs:
                               }});
                       }});
               }}
+
+              @PluginMethod
+              public void unlockAchievement(PluginCall call) {{
+                  String id = call.getString("id");
+                  if (getActivity() == null || id == null || id.isEmpty()) {{
+                      JSObject res = new JSObject();
+                      res.put("unlocked", false);
+                      call.resolve(res);
+                      return;
+                  }}
+                  PlayGames.getGamesSignInClient(getActivity()).isAuthenticated()
+                      .addOnCompleteListener(authTask -> {{
+                          boolean authed = authTask.isSuccessful() && authTask.getResult() != null && authTask.getResult().isAuthenticated();
+                          if (!authed) {{
+                              JSObject res = new JSObject();
+                              res.put("unlocked", false);
+                              call.resolve(res);
+                              return;
+                          }}
+                          PlayGames.getAchievementsClient(getActivity()).unlock(id);
+                          JSObject res = new JSObject();
+                          res.put("unlocked", true);
+                          call.resolve(res);
+                      }});
+              }}
+
+              @PluginMethod
+              public void incrementAchievement(PluginCall call) {{
+                  String id = call.getString("id");
+                  int steps = call.getInt("steps", 1);
+                  if (getActivity() == null || id == null || id.isEmpty() || steps <= 0) {{
+                      JSObject res = new JSObject();
+                      res.put("incremented", false);
+                      call.resolve(res);
+                      return;
+                  }}
+                  PlayGames.getGamesSignInClient(getActivity()).isAuthenticated()
+                      .addOnCompleteListener(authTask -> {{
+                          boolean authed = authTask.isSuccessful() && authTask.getResult() != null && authTask.getResult().isAuthenticated();
+                          if (!authed) {{
+                              JSObject res = new JSObject();
+                              res.put("incremented", false);
+                              call.resolve(res);
+                              return;
+                          }}
+                          PlayGames.getAchievementsClient(getActivity()).increment(id, steps);
+                          JSObject res = new JSObject();
+                          res.put("incremented", true);
+                          call.resolve(res);
+                      }});
+              }}
+
+              @PluginMethod
+              public void showAchievements(PluginCall call) {{
+                  if (getActivity() == null) {{
+                      JSObject res = new JSObject();
+                      res.put("shown", false);
+                      call.resolve(res);
+                      return;
+                  }}
+                  PlayGames.getGamesSignInClient(getActivity()).isAuthenticated()
+                      .addOnCompleteListener(authTask -> {{
+                          boolean authed = authTask.isSuccessful() && authTask.getResult() != null && authTask.getResult().isAuthenticated();
+                          if (!authed) {{
+                              JSObject res = new JSObject();
+                              res.put("shown", false);
+                              call.resolve(res);
+                              return;
+                          }}
+                          PlayGames.getAchievementsClient(getActivity()).getAchievementsIntent()
+                              .addOnSuccessListener(intent -> {{
+                                  getActivity().startActivityForResult(intent, 9003);
+                                  JSObject res = new JSObject();
+                                  res.put("shown", true);
+                                  call.resolve(res);
+                              }})
+                              .addOnFailureListener(e -> {{
+                                  JSObject res = new JSObject();
+                                  res.put("shown", false);
+                                  call.resolve(res);
+                              }});
+                      }});
+              }}
           }}
           '''
           with open(os.path.join(pkg_dir, 'PlayGamesSavePlugin.java'), 'w') as f:
