@@ -1,4 +1,4 @@
-// Gamepad (Xbox / PlayStation / Switch / Android BT) + spatial menu focus support.
+// Gamepad (Xbox / PlayStation / Switch / Android BT & native KeyEvent bridge) + spatial menu focus.
 
 const AXIS_NAV_THRESHOLD = 0.52;
 const AXIS_SCROLL_DEADZONE = 0.22;
@@ -22,6 +22,20 @@ const BTN = {
   DOWN: 13,
   LEFT: 14,
   RIGHT: 15,
+};
+
+const KEYCODE_TO_BTN = {
+  96: 'A',
+  97: 'B',
+  99: 'X',
+  100: 'Y',
+  102: 'LB',
+  103: 'RB',
+  104: 'LT',
+  105: 'RT',
+  108: 'START',
+  109: 'SELECT',
+  110: 'R3',
 };
 
 function isVisible(el) {
@@ -89,6 +103,14 @@ function targetRect(el) {
   return el.getBoundingClientRect();
 }
 
+function hatToDirs(hatVal) {
+  // Standard Android/Linux HID hat switch on axis 9 ranges from -1 (N) to +1 (NW)
+  if (hatVal == null || Math.abs(hatVal) > 1.05 || hatVal < -1.05) return null;
+  if (hatVal > 1.1) return null;
+  // Center idle is usually > 1.0 (3.28) or outside [-1, 1]
+  return null;
+}
+
 export function createGamepadController(handlers) {
   let activeEl = null;
   let lastScope = null;
@@ -96,6 +118,10 @@ export function createGamepadController(handlers) {
   let prevButtons = [];
   const dirTimers = { up: 0, down: 0, left: 0, right: 0 };
   let lastTick = 0;
+
+  // Native Android bridge state (for older WebViews without navigator.getGamepads())
+  const nativeAxes = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, hatX: 0, hatY: 0 };
+  const nativeDirs = { up: false, down: false, left: false, right: false };
 
   function clearFocus() {
     usedPad = false;
@@ -286,45 +312,125 @@ export function createGamepadController(handlers) {
     setTimeout(syncOverlayFocus, 30);
   }
 
+  // Native Android KeyEvent / MotionEvent bridge
+  window.addEventListener('bescuitpad', event => {
+    const d = event && event.detail;
+    if (!d) return;
+    if (d.type === 'btn' && d.down) {
+      handleButtonDown(d.code);
+    } else if (d.type === 'dir') {
+      if (d.dir && Object.prototype.hasOwnProperty.call(nativeDirs, d.dir)) {
+        nativeDirs[d.dir] = Boolean(d.down);
+        if (d.down) {
+          handleDirection(d.dir);
+          dirTimers[d.dir] = performance.now() + REPEAT_INITIAL_MS;
+        } else {
+          dirTimers[d.dir] = 0;
+        }
+      }
+    } else if (d.type === 'axes') {
+      nativeAxes.lx = Number(d.lx) || 0;
+      nativeAxes.ly = Number(d.ly) || 0;
+      nativeAxes.rx = Number(d.rx) || 0;
+      nativeAxes.ry = Number(d.ry) || 0;
+      nativeAxes.hatX = Number(d.hx) || 0;
+      nativeAxes.hatY = Number(d.hy) || 0;
+      const ltNow = (Number(d.lt) || 0) > 0.6;
+      const rtNow = (Number(d.rt) || 0) > 0.6;
+      if (ltNow && !nativeAxes.lt) handleButtonDown('LT');
+      if (rtNow && !nativeAxes.rt) handleButtonDown('RT');
+      nativeAxes.lt = ltNow;
+      nativeAxes.rt = rtNow;
+    }
+  });
+
+  // Fallback for Android / TV / Bluetooth controllers that emit DOM keydown events instead of Gamepad API
+  window.addEventListener('keydown', event => {
+    const mappedBtn = KEYCODE_TO_BTN[event.keyCode];
+    if (mappedBtn) {
+      if (!event.repeat) handleButtonDown(mappedBtn);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    // In menus/overlays (when NOT on the 3D board), allow Arrow keys + Enter/Escape for D-pad remotes/controllers
+    if (!handlers.isBoardActive()) {
+      const scope = getActiveScope();
+      if (!scope) return;
+      if (event.key === 'ArrowUp') { handleDirection('up'); event.preventDefault(); event.stopPropagation(); return; }
+      if (event.key === 'ArrowDown') { handleDirection('down'); event.preventDefault(); event.stopPropagation(); return; }
+      if (event.key === 'ArrowLeft') { handleDirection('left'); event.preventDefault(); event.stopPropagation(); return; }
+      if (event.key === 'ArrowRight') { handleDirection('right'); event.preventDefault(); event.stopPropagation(); return; }
+      if (event.key === 'Enter' && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
+        handleButtonDown('A');
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+  }, true);
+
   function poll(now) {
     const dt = lastTick ? Math.min(50, now - lastTick) : 16;
     lastTick = now;
 
-    if (!navigator.getGamepads) return;
-    const pads = navigator.getGamepads();
     let pad = null;
-    for (let i = 0; i < pads.length; i++) {
-      if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+    if (typeof navigator !== 'undefined' && navigator.getGamepads) {
+      const pads = navigator.getGamepads();
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+      }
     }
-    if (!pad) {
-      prevButtons = [];
-      return;
-    }
 
-    const pressed = idx => Boolean(pad.buttons[idx] && pad.buttons[idx].pressed);
-    const justPressed = idx => pressed(idx) && !prevButtons[idx];
-    syncOverlayFocus();
-
-    if (justPressed(BTN.A)) handleButtonDown('A');
-    if (justPressed(BTN.B)) handleButtonDown('B');
-    if (justPressed(BTN.X)) handleButtonDown('X');
-    if (justPressed(BTN.Y)) handleButtonDown('Y');
-    if (justPressed(BTN.LB)) handleButtonDown('LB');
-    if (justPressed(BTN.RB)) handleButtonDown('RB');
-    if (justPressed(BTN.LT)) handleButtonDown('LT');
-    if (justPressed(BTN.RT)) handleButtonDown('RT');
-    if (justPressed(BTN.SELECT)) handleButtonDown('SELECT');
-    if (justPressed(BTN.START)) handleButtonDown('START');
-    if (justPressed(BTN.R3)) handleButtonDown('R3');
-
-    const axX = pad.axes[0] || 0;
-    const axY = pad.axes[1] || 0;
+    let axX = nativeAxes.lx;
+    let axY = nativeAxes.ly;
+    let rx = nativeAxes.rx;
+    let ry = nativeAxes.ry;
     const dirs = {
-      up: pressed(BTN.UP) || axY < -AXIS_NAV_THRESHOLD,
-      down: pressed(BTN.DOWN) || axY > AXIS_NAV_THRESHOLD,
-      left: pressed(BTN.LEFT) || axX < -AXIS_NAV_THRESHOLD,
-      right: pressed(BTN.RIGHT) || axX > AXIS_NAV_THRESHOLD,
+      up: nativeDirs.up || nativeAxes.hatY < -AXIS_NAV_THRESHOLD,
+      down: nativeDirs.down || nativeAxes.hatY > AXIS_NAV_THRESHOLD,
+      left: nativeDirs.left || nativeAxes.hatX < -AXIS_NAV_THRESHOLD,
+      right: nativeDirs.right || nativeAxes.hatX > AXIS_NAV_THRESHOLD,
     };
+
+    if (pad) {
+      const pressed = idx => Boolean(pad.buttons[idx] && pad.buttons[idx].pressed);
+      const justPressed = idx => pressed(idx) && !prevButtons[idx];
+      syncOverlayFocus();
+
+      if (justPressed(BTN.A)) handleButtonDown('A');
+      if (justPressed(BTN.B)) handleButtonDown('B');
+      if (justPressed(BTN.X)) handleButtonDown('X');
+      if (justPressed(BTN.Y)) handleButtonDown('Y');
+      if (justPressed(BTN.LB)) handleButtonDown('LB');
+      if (justPressed(BTN.RB)) handleButtonDown('RB');
+      if (justPressed(BTN.LT)) handleButtonDown('LT');
+      if (justPressed(BTN.RT)) handleButtonDown('RT');
+      if (justPressed(BTN.SELECT)) handleButtonDown('SELECT');
+      if (justPressed(BTN.START)) handleButtonDown('START');
+      if (justPressed(BTN.R3)) handleButtonDown('R3');
+
+      if (Math.abs(pad.axes[0] || 0) > Math.abs(axX)) axX = pad.axes[0] || 0;
+      if (Math.abs(pad.axes[1] || 0) > Math.abs(axY)) axY = pad.axes[1] || 0;
+      if (Math.abs(pad.axes[2] || 0) > Math.abs(rx)) rx = pad.axes[2] || 0;
+      if (Math.abs(pad.axes[3] || 0) > Math.abs(ry)) ry = pad.axes[3] || 0;
+
+      if (pressed(BTN.UP)) dirs.up = true;
+      if (pressed(BTN.DOWN)) dirs.down = true;
+      if (pressed(BTN.LEFT)) dirs.left = true;
+      if (pressed(BTN.RIGHT)) dirs.right = true;
+
+      const nextPrev = [];
+      for (let i = 0; i < pad.buttons.length; i++) nextPrev[i] = pressed(i);
+      prevButtons = nextPrev;
+    } else {
+      prevButtons = [];
+      syncOverlayFocus();
+    }
+
+    if (axY < -AXIS_NAV_THRESHOLD) dirs.up = true;
+    if (axY > AXIS_NAV_THRESHOLD) dirs.down = true;
+    if (axX < -AXIS_NAV_THRESHOLD) dirs.left = true;
+    if (axX > AXIS_NAV_THRESHOLD) dirs.right = true;
 
     const dirKeys = ['up', 'down', 'left', 'right'];
     for (let i = 0; i < dirKeys.length; i++) {
@@ -339,8 +445,6 @@ export function createGamepadController(handlers) {
       }
     }
 
-    const rx = pad.axes[2] || 0;
-    const ry = pad.axes[3] || 0;
     if (handlers.isBoardActive()) {
       if (Math.abs(rx) > AXIS_SCROLL_DEADZONE || Math.abs(ry) > AXIS_SCROLL_DEADZONE) {
         const dx = Math.abs(rx) > AXIS_SCROLL_DEADZONE ? rx * (dt / 16) * 5.2 : 0;
@@ -350,10 +454,6 @@ export function createGamepadController(handlers) {
     } else {
       scrollActiveScope(getActiveScope(), ry);
     }
-
-    const nextPrev = [];
-    for (let i = 0; i < pad.buttons.length; i++) nextPrev[i] = pressed(i);
-    prevButtons = nextPrev;
   }
 
   window.addEventListener('pointerdown', clearFocus, { passive: true });

@@ -365,19 +365,104 @@ jobs:
           with open(os.path.join(pkg_dir, 'PlayGamesSavePlugin.java'), 'w') as f:
               f.write(plugin_code)
 
-          # 5. Inicializar PlayGamesSdk y registrar el plugin en MainActivity.java
+          # 5. Inicializar PlayGamesSdk, registrar el plugin y reenviar mando nativo en MainActivity.java
           main_activity = f'''package {app_id};
 
           import android.os.Bundle;
+          import android.view.InputDevice;
+          import android.view.KeyEvent;
+          import android.view.MotionEvent;
           import com.getcapacitor.BridgeActivity;
           import com.google.android.gms.games.PlayGamesSdk;
+          import java.util.Locale;
 
           public class MainActivity extends BridgeActivity {{
+              private long lastMotionAt = 0L;
+
               @Override
               public void onCreate(Bundle savedInstanceState) {{
                   registerPlugin(PlayGamesSavePlugin.class);
                   super.onCreate(savedInstanceState);
                   PlayGamesSdk.initialize(this);
+              }}
+
+              private void emitPad(String jsonDetail) {{
+                  if (getBridge() == null) return;
+                  final String js = "window.dispatchEvent(new CustomEvent('bescuitpad',{{detail:" + jsonDetail + "}}))";
+                  runOnUiThread(() -> {{
+                      if (getBridge() != null) getBridge().eval(js, null);
+                  }});
+              }}
+
+              private static boolean isPadSource(int src) {{
+                  return (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                      || (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+                      || (src & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD;
+              }}
+
+              @Override
+              public boolean dispatchKeyEvent(KeyEvent event) {{
+                  if (isPadSource(event.getSource())) {{
+                      int action = event.getAction();
+                      if (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP) {{
+                          boolean down = (action == KeyEvent.ACTION_DOWN);
+                          if (down && event.getRepeatCount() > 0) return true;
+                          int code = event.getKeyCode();
+                          String dir = null;
+                          String btn = null;
+                          if (code == KeyEvent.KEYCODE_DPAD_UP) dir = "up";
+                          else if (code == KeyEvent.KEYCODE_DPAD_DOWN) dir = "down";
+                          else if (code == KeyEvent.KEYCODE_DPAD_LEFT) dir = "left";
+                          else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) dir = "right";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) btn = "A";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_B || (code == KeyEvent.KEYCODE_BACK && (event.getSource() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)) btn = "B";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_X) btn = "X";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_Y) btn = "Y";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_L1) btn = "LB";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_R1) btn = "RB";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_L2) btn = "LT";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_R2) btn = "RT";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_START) btn = "START";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_SELECT) btn = "SELECT";
+                          else if (code == KeyEvent.KEYCODE_BUTTON_THUMBR) btn = "R3";
+
+                          if (dir != null) {{
+                              emitPad("{{\\"type\\":\\"dir\\",\\"dir\\":\\"" + dir + "\\",\\"down\\":" + down + "}}");
+                              return true;
+                          }}
+                          if (btn != null) {{
+                              emitPad("{{\\"type\\":\\"btn\\",\\"code\\":\\"" + btn + "\\",\\"down\\":" + down + "}}");
+                              return true;
+                          }}
+                      }}
+                  }}
+                  return super.dispatchKeyEvent(event);
+              }}
+
+              @Override
+              public boolean dispatchGenericMotionEvent(MotionEvent event) {{
+                  if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+                          && event.getAction() == MotionEvent.ACTION_MOVE) {{
+                      long now = android.os.SystemClock.uptimeMillis();
+                      if (now - lastMotionAt >= 16L) {{
+                          lastMotionAt = now;
+                          float lx = event.getAxisValue(MotionEvent.AXIS_X);
+                          float ly = event.getAxisValue(MotionEvent.AXIS_Y);
+                          float rx = event.getAxisValue(MotionEvent.AXIS_Z);
+                          float ry = event.getAxisValue(MotionEvent.AXIS_RZ);
+                          float hx = event.getAxisValue(MotionEvent.AXIS_HAT_X);
+                          float hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
+                          float lt = Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE));
+                          float rt = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS));
+                          emitPad(String.format(
+                              Locale.US,
+                              "{{\\"type\\":\\"axes\\",\\"lx\\":%.3f,\\"ly\\":%.3f,\\"rx\\":%.3f,\\"ry\\":%.3f,\\"hx\\":%.3f,\\"hy\\":%.3f,\\"lt\\":%.3f,\\"rt\\":%.3f}}",
+                              lx, ly, rx, ry, hx, hy, lt, rt
+                          ));
+                      }}
+                      return true;
+                  }}
+                  return super.dispatchGenericMotionEvent(event);
               }}
           }}
           '''
@@ -463,13 +548,49 @@ jobs:
           with open(os.path.join(anydpi_dir, 'ic_launcher_round.xml'), 'w') as f:
               f.write(adaptive_xml)
 
-          # Clean orientation splash images and create unified dark splash
-          for old_splash in glob.glob(os.path.join(res_dir, 'drawable-*', 'splash.png')):
-              os.remove(old_splash)
-          splash = Image.new('RGBA', (1080, 1920), bg_color)
-          splash_icon = icon.resize((480, 480), Image.Resampling.LANCZOS)
-          splash.paste(splash_icon, ((1080 - 480) // 2, (1920 - 480) // 2))
-          splash.save(os.path.join(res_dir, 'drawable', 'splash.png'))
+          # Clean orientation splash images and create aspect-safe centered splash.xml + splash_logo.png
+          for old_splash in [
+              *glob.glob(os.path.join(res_dir, 'drawable-*', 'splash.png')),
+              os.path.join(res_dir, 'drawable', 'splash.png'),
+          ]:
+              if os.path.exists(old_splash):
+                  os.remove(old_splash)
+
+          os.makedirs(os.path.join(res_dir, 'drawable'), exist_ok=True)
+          icon.resize((512, 512), Image.Resampling.LANCZOS).save(os.path.join(res_dir, 'drawable', 'splash_logo.png'))
+          splash_xml = '''<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/ic_launcher_background" />
+              <item
+                  android:width="220dp"
+                  android:height="220dp"
+                  android:gravity="center">
+                  <bitmap
+                      android:src="@drawable/splash_logo"
+                      android:gravity="fill" />
+              </item>
+          </layer-list>
+          '''
+          with open(os.path.join(res_dir, 'drawable', 'splash.xml'), 'w') as f:
+              f.write(splash_xml)
+
+          styles_path = os.path.join(res_dir, 'values', 'styles.xml')
+          if os.path.exists(styles_path):
+              with open(styles_path, 'r') as f:
+                  styles_xml = f.read()
+              old_launch = '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:background">@drawable/splash</item>\n    </style>'
+              new_launch = (
+                  '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n'
+                  '        <item name="android:background">@drawable/splash</item>\n'
+                  '        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>\n'
+                  '        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>\n'
+                  '        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\n'
+                  '    </style>'
+              )
+              if old_launch in styles_xml:
+                  styles_xml = styles_xml.replace(old_launch, new_launch, 1)
+                  with open(styles_path, 'w') as f:
+                      f.write(styles_xml)
           PY
 
       - name: Configurar firma Release y versión Gradle
