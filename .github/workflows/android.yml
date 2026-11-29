@@ -94,7 +94,7 @@ jobs:
           echo "APP_ID=$APP_ID" >> "$GITHUB_ENV"
 
           mkdir -p build-app/www
-          cp -r index.html estilo.css juego.js mesa.js reglas.js catalogo.js arte.js mercado.js taller.js unicos.js coleccion.js idioma.js valenciano.js ingles.js frances.js iconos.js musica.js mando.js musica-umbria.mp3 portada.jpg mesa.jpg azulejo.jpg partida.webp vendor build-app/www/
+          cp -r index.html estilo.css juego.js mesa.js reglas.js catalogo.js arte.js mercado.js taller.js unicos.js coleccion.js idioma.js valenciano.js ingles.js frances.js iconos.js musica.js mando.js nube.js musica-umbria.mp3 portada.jpg mesa.jpg azulejo.jpg partida.webp vendor build-app/www/
 
       - name: Inicializar proyecto Capacitor Android
         working-directory: build-app
@@ -113,6 +113,194 @@ jobs:
           EOF
           npx cap add android
           npx cap sync android
+
+      - name: Configurar Google Play Games Services (Saved Games)
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          app_id = os.environ['APP_ID']
+          pkg_dir = os.path.join('build-app/android/app/src/main/java', *app_id.split('.'))
+          os.makedirs(pkg_dir, exist_ok=True)
+
+          # 1. Dependencia play-services-games-v2 en app/build.gradle
+          gradle_path = 'build-app/android/app/build.gradle'
+          with open(gradle_path, 'r') as f:
+              gradle = f.read()
+          dep_line = "    implementation 'com.google.android.gms:play-services-games-v2:22.1.0'\n"
+          if 'play-services-games-v2' not in gradle:
+              assert 'dependencies {\n' in gradle, 'No se encontró bloque dependencies'
+              gradle = gradle.replace('dependencies {\n', 'dependencies {\n' + dep_line, 1)
+              with open(gradle_path, 'w') as f:
+                  f.write(gradle)
+
+          # 2. ID del proyecto Play Games en res/values/strings.xml
+          strings_path = 'build-app/android/app/src/main/res/values/strings.xml'
+          with open(strings_path, 'r') as f:
+              strings_xml = f.read()
+          if 'game_services_project_id' not in strings_xml:
+              entry = '    <string name="game_services_project_id" translatable="false">52958741028</string>\n</resources>'
+              assert '</resources>' in strings_xml, 'No se encontró </resources> en strings.xml'
+              strings_xml = strings_xml.replace('</resources>', entry, 1)
+              with open(strings_path, 'w') as f:
+                  f.write(strings_xml)
+
+          # 3. Meta-data APP_ID en AndroidManifest.xml
+          manifest_path = 'build-app/android/app/src/main/AndroidManifest.xml'
+          with open(manifest_path, 'r') as f:
+              manifest = f.read()
+          if 'com.google.android.gms.games.APP_ID' not in manifest:
+              meta = '        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/game_services_project_id" />\n    </application>'
+              assert '</application>' in manifest, 'No se encontró </application> en AndroidManifest.xml'
+              manifest = manifest.replace('</application>', meta, 1)
+              with open(manifest_path, 'w') as f:
+                  f.write(manifest)
+
+          # 4. Plugin nativo PlayGamesSavePlugin.java
+          plugin_code = f'''package {app_id};
+
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.google.android.gms.games.PlayGames;
+          import com.google.android.gms.games.SnapshotsClient;
+          import com.google.android.gms.games.snapshot.Snapshot;
+          import com.google.android.gms.games.snapshot.SnapshotMetadataChange;
+          import java.io.IOException;
+          import java.nio.charset.StandardCharsets;
+
+          @CapacitorPlugin(name = "PlayGamesSave")
+          public class PlayGamesSavePlugin extends Plugin {{
+
+              @PluginMethod
+              public void loadSnapshot(PluginCall call) {{
+                  String name = call.getString("name", "bescuit_save_v1");
+                  if (getActivity() == null) {{
+                      JSObject res = new JSObject();
+                      res.put("signedIn", false);
+                      res.put("data", JSObject.NULL);
+                      call.resolve(res);
+                      return;
+                  }}
+                  PlayGames.getGamesSignInClient(getActivity()).isAuthenticated()
+                      .addOnCompleteListener(authTask -> {{
+                          boolean authed = authTask.isSuccessful() && authTask.getResult() != null && authTask.getResult().isAuthenticated();
+                          if (!authed) {{
+                              JSObject res = new JSObject();
+                              res.put("signedIn", false);
+                              res.put("data", JSObject.NULL);
+                              call.resolve(res);
+                              return;
+                          }}
+                          SnapshotsClient client = PlayGames.getSnapshotsClient(getActivity());
+                          client.open(name, false, SnapshotsClient.RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED)
+                              .addOnSuccessListener(dataOrConflict -> {{
+                                  JSObject res = new JSObject();
+                                  res.put("signedIn", true);
+                                  Snapshot snapshot = dataOrConflict.getData();
+                                  if (snapshot == null) {{
+                                      res.put("data", JSObject.NULL);
+                                      call.resolve(res);
+                                      return;
+                                  }}
+                                  try {{
+                                      byte[] bytes = snapshot.getSnapshotContents().readFully();
+                                      res.put("data", new String(bytes, StandardCharsets.UTF_8));
+                                  }} catch (IOException e) {{
+                                      res.put("data", JSObject.NULL);
+                                  }} finally {{
+                                      client.discardAndClose(snapshot);
+                                  }}
+                                  call.resolve(res);
+                              }})
+                              .addOnFailureListener(err -> {{
+                                  JSObject res = new JSObject();
+                                  res.put("signedIn", true);
+                                  res.put("data", JSObject.NULL);
+                                  call.resolve(res);
+                              }});
+                      }});
+              }}
+
+              @PluginMethod
+              public void saveSnapshot(PluginCall call) {{
+                  String name = call.getString("name", "bescuit_save_v1");
+                  String data = call.getString("data", "");
+                  String description = call.getString("description", "Bescuit: Dau i Forn");
+                  if (getActivity() == null || data == null) {{
+                      JSObject res = new JSObject();
+                      res.put("saved", false);
+                      call.resolve(res);
+                      return;
+                  }}
+                  PlayGames.getGamesSignInClient(getActivity()).isAuthenticated()
+                      .addOnCompleteListener(authTask -> {{
+                          boolean authed = authTask.isSuccessful() && authTask.getResult() != null && authTask.getResult().isAuthenticated();
+                          if (!authed) {{
+                              JSObject res = new JSObject();
+                              res.put("saved", false);
+                              call.resolve(res);
+                              return;
+                          }}
+                          SnapshotsClient client = PlayGames.getSnapshotsClient(getActivity());
+                          client.open(name, true, SnapshotsClient.RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED)
+                              .addOnSuccessListener(dataOrConflict -> {{
+                                  Snapshot snapshot = dataOrConflict.getData();
+                                  if (snapshot == null) {{
+                                      JSObject res = new JSObject();
+                                      res.put("saved", false);
+                                      call.resolve(res);
+                                      return;
+                                  }}
+                                  snapshot.getSnapshotContents().writeBytes(data.getBytes(StandardCharsets.UTF_8));
+                                  SnapshotMetadataChange meta = new SnapshotMetadataChange.Builder()
+                                      .setDescription(description)
+                                      .build();
+                                  client.commitAndClose(snapshot, meta)
+                                      .addOnSuccessListener(m -> {{
+                                          JSObject res = new JSObject();
+                                          res.put("saved", true);
+                                          call.resolve(res);
+                                      }})
+                                      .addOnFailureListener(e -> {{
+                                          JSObject res = new JSObject();
+                                          res.put("saved", false);
+                                          call.resolve(res);
+                                      }});
+                              }})
+                              .addOnFailureListener(err -> {{
+                                  JSObject res = new JSObject();
+                                  res.put("saved", false);
+                                  call.resolve(res);
+                              }});
+                      }});
+              }}
+          }}
+          '''
+          with open(os.path.join(pkg_dir, 'PlayGamesSavePlugin.java'), 'w') as f:
+              f.write(plugin_code)
+
+          # 5. Inicializar PlayGamesSdk y registrar el plugin en MainActivity.java
+          main_activity = f'''package {app_id};
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          import com.google.android.gms.games.PlayGamesSdk;
+
+          public class MainActivity extends BridgeActivity {{
+              @Override
+              public void onCreate(Bundle savedInstanceState) {{
+                  registerPlugin(PlayGamesSavePlugin.class);
+                  super.onCreate(savedInstanceState);
+                  PlayGamesSdk.initialize(this);
+              }}
+          }}
+          '''
+          with open(os.path.join(pkg_dir, 'MainActivity.java'), 'w') as f:
+              f.write(main_activity)
+          PY
 
       - name: Generar iconos adaptativos y splash desde icono.png
         run: |

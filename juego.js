@@ -10,11 +10,13 @@ import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf
 import { icon, hydrateIcons } from './iconos.js?v=esmaltes-34';
 import { Music } from './musica.js?v=esmaltes-34';
 import { createGamepadController } from './mando.js?v=esmaltes-34';
+import { createCloudSync } from './nube.js?v=esmaltes-34';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
 const storage = 'mosaic-roll/3d-web-v2';
 const progressionStorage = `${storage}/progression`;
+const updatedAtStorage = `${storage}/updated-at`;
 const soundStorage = `${storage}/sound`;
 const musicStorage = `${storage}/music`;
 const musicVolumeStorage = `${storage}/music-volume`;
@@ -236,7 +238,36 @@ function note(type) {
   } catch { /* Audio can be unavailable while the game is still playable. */ }
 }
 
-const save = () => write(storage, JSON.stringify(run));
+const cloudSync = createCloudSync({
+  getLocalSnapshot: () => ({
+    updatedAt: Number(read(updatedAtStorage)) || 0,
+    progression: getProgression(),
+    run,
+  }),
+  applyCloudSnapshot: ({ progression, run: nextRun, useRemoteRun, updatedAt }) => {
+    let changed = false;
+    if (progression) {
+      write(progressionStorage, JSON.stringify(progression));
+      changed = true;
+    }
+    if (useRemoteRun && nextRun) {
+      const restored = restoreRun(nextRun);
+      if (restored) {
+        run = restored;
+        write(storage, JSON.stringify(run));
+        changed = true;
+      }
+    }
+    if (updatedAt) write(updatedAtStorage, String(updatedAt));
+    return changed;
+  },
+});
+
+const save = () => {
+  write(storage, JSON.stringify(run));
+  write(updatedAtStorage, String(Date.now()));
+  cloudSync.schedule();
+};
 const ongoing = () => run && run.phase !== 'lost';
 const ready = () => playing && !modal && !resolution && !lockUntil && run.phase === 'play';
 const at = id => id >= UNIQUE && id < UNIQUE + 3 ? run.uniqueRack?.[id - UNIQUE] : id >= HAND && id < POWER ? run.hand[id - HAND] : id >= 0 && id < HAND ? run.board[id] : null;
@@ -373,6 +404,8 @@ function getProgression() {
 
 function saveProgression(prog) {
   write(progressionStorage, JSON.stringify(prog));
+  write(updatedAtStorage, String(Date.now()));
+  cloudSync.schedule();
 }
 
 function recordVictory(run) {
@@ -1948,6 +1981,9 @@ function populatePatio() {
     market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
     populatePatio();
     title();
+    cloudSync.syncOnStart().then(changed => {
+      if (changed && !playing && !modal) title();
+    });
     $('start').addEventListener('pointermove', event => {
       if (event.pointerType !== 'mouse') return;
       const nx = (event.clientX / Math.max(1, innerWidth) - 0.5) * 2;
