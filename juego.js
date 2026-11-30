@@ -351,6 +351,8 @@ function clearSelection() {
   selected = focused = hovered = armed = -1;
   table.focus(-1, -1);
   showPower(-1);
+  showPlate(-1);
+  showCell(-1);
   showUnique();
 }
 
@@ -990,9 +992,11 @@ function openPlatesList() {
 }
 
 function positionPower() {
-  if (tooltip >= 0) positionTooltip($('power-tooltip'), table.powerAnchor(tooltip));
-  else if (tooltipPlate >= 0) positionTooltip($('power-tooltip'), table.plateAnchor(tooltipPlate));
-  else if (tooltipCell >= 0) positionTooltip($('power-tooltip'), table.dieAnchor(tooltipCell));
+  const tip = $('power-tooltip');
+  tip.style.pointerEvents = pinned ? 'auto' : 'none';
+  if (tooltip >= 0) positionTooltip(tip, table.powerAnchor(tooltip));
+  else if (tooltipPlate >= 0) positionTooltip(tip, table.plateAnchor(tooltipPlate));
+  else if (tooltipCell >= 0) positionTooltip(tip, table.dieAnchor(tooltipCell));
   if (!$('die-tooltip').hidden) positionTooltip($('die-tooltip'), table.dieAnchor(selected));
 }
 
@@ -1583,6 +1587,7 @@ canvas.addEventListener('pointerdown', event => {
     else showPower(idx, true);
     return;
   }
+  const wasCell = pinned ? tooltipCell : -1;
   showPower(-1);
   showPlate(-1);
   showCell(-1);
@@ -1594,7 +1599,7 @@ canvas.addEventListener('pointerdown', event => {
   canvas.focus({ preventScroll: true });
   focused = -1;
   hovered = target;
-  pointer = { id: event.pointerId, orbit, touch, target, plate: plateHit, movable: !orbit && plateHit == null && movable(target), x: event.clientX, y: event.clientY, drag: false, moved: false };
+  pointer = { id: event.pointerId, orbit, touch, target, plate: plateHit, wasCell, movable: !orbit && plateHit == null && movable(target), x: event.clientX, y: event.clientY, drag: false, moved: false };
   canvas.setPointerCapture(event.pointerId);
   if (orbit) canvas.style.cursor = 'grabbing';
   updateFocus();
@@ -1672,8 +1677,8 @@ canvas.addEventListener('pointerup', event => {
     } else if (gesture.target < HAND && (selected >= HAND || selected >= UNIQUE) && canTarget(gesture.target)) {
       applyCell(gesture.target);
     } else if (gesture.movable) select(gesture.target);
-    else if (!applyCell(gesture.target) && gesture.target >= 0 && gesture.target < HAND && !at(gesture.target) && cellModAt(run, gesture.target)) {
-      showCell(gesture.target, true);
+    else if (!applyCell(gesture.target) && gesture.target >= 0 && gesture.target < HAND && cellModAt(run, gesture.target)) {
+      if (gesture.wasCell !== gesture.target) showCell(gesture.target, true);
     }
   }
   canvas.style.cursor = '';
@@ -1871,7 +1876,7 @@ function handleBoardPadAction(code) {
     return;
   }
   if (code === 'B') {
-    if (tooltip >= 0 || tooltipPlate >= 0 || armed >= 0) { clearSelection(); render(); return; }
+    if (tooltip >= 0 || tooltipPlate >= 0 || (pinned && tooltipCell >= 0) || armed >= 0) { pinned = false; clearSelection(); render(); return; }
     if (selected >= 0) {
       if (selected < HAND) returnDie();
       else { selected = -1; render(); }
@@ -1895,7 +1900,13 @@ function handleBoardPadAction(code) {
       select(focused);
       return;
     }
-    if (!applyCell(focused) && movable(focused)) select(focused);
+    if (!applyCell(focused)) {
+      if (movable(focused)) select(focused);
+      else if (cellModAt(run, focused)) {
+        if (pinned && tooltipCell === focused) { pinned = false; showCell(-1); }
+        else showCell(focused, true);
+      }
+    }
   }
 }
 
