@@ -401,7 +401,7 @@ export function tileArt(key) {
   ctx.lineWidth = 5.5;
   ctx.strokeStyle = ink;
   ctx.stroke(motif);
-  const result = { map: texture(canvas), url: canvas.toDataURL() };
+  const result = { map: texture(canvas), url: canvas.toDataURL(), accent };
   tiles.set(key, result);
   return result;
 }

@@ -797,7 +797,7 @@ function render() {
   $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]);
   $('hint').textContent = hint(score.count);
   table.mount(run.powers, run.comboLevels);
-  table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps]);
+  table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps], score.stainedCell);
   updateFocus();
   showUnique();
   checkCollectionAchievements();

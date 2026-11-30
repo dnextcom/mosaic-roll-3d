@@ -3,7 +3,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { DiceArt, tileArt, plateArt } from './arte.js?v=esmaltes-34';
 import { projectBoard } from './unicos.js?v=esmaltes-34';
-import { getDieSpec, comboCatalog } from './catalogo.js?v=esmaltes-34';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-34';
+import { stainedTarget } from './reglas.js?v=esmaltes-34';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -33,13 +34,13 @@ function mesh(geometry, material, x, y, z, shadow = true) {
 }
 
 function appearance(spec, die) {
-  if (!die.numberChanged && die.tint == null && !die.echo && !die.sealed) return spec;
+  if (!die.numberChanged && die.tint == null && !die.echo && !die.sealed && !die.stained) return spec;
   const faces = [...spec.faces];
   faces[die.face] = die.value;
-  return { ...spec, faces, numberChanged: die.numberChanged, tint: die.tint, echo: die.echo, sealed: die.sealed };
+  return { ...spec, faces, numberChanged: die.numberChanged, tint: die.tint, echo: die.echo, sealed: die.sealed, rainbow: spec.rainbow || Boolean(die.stained) };
 }
 
-const appearanceKey = die => [die.value, die.stone, die.numberChanged, die.tint, die.echo, die.sealed].join('/');
+const appearanceKey = die => [die.value, die.stone, die.numberChanged, die.tint, die.echo, die.sealed, Boolean(die.stained)].join('/');
 const rotationFor = die => new THREE.Quaternion().setFromAxisAngle(yAxis, angle((die.slot - 1.5) * 5)).multiply(orientations[die.face + 1]);
 
 export class Table {
@@ -68,6 +69,9 @@ export class Table {
     this.effects = new THREE.Group();
     this.powerShelf = new THREE.Group();
     this.powerMeshes = [];
+    this.powerEntries = [];
+    this.litPowers = new Set();
+    this.stainedCell = -1;
     this.plateShelf = new THREE.Group();
     this.plateMeshes = [];
     this.plateEntries = [];
@@ -282,23 +286,35 @@ export class Table {
     this.mountKey = key;
 
     for (const piece of this.powerShelf.children) {
-      piece.geometry.dispose();
-      if (Array.isArray(piece.material)) piece.material[2]?.dispose?.();
+      piece.geometry?.dispose?.();
+      if (Array.isArray(piece.material)) piece.material.forEach(mat => { if (mat !== this.brass && mat !== this.cobalt) mat?.dispose?.(); });
+      else if (piece.material && piece.material !== this.cobalt && piece.material !== this.brass) piece.material.dispose?.();
     }
     this.powerShelf.clear();
     this.powerMeshes = [];
+    this.powerEntries = [];
 
     const zPower = this.cell(0).z - 1.25;
     if (powers.length) {
       const gap = 1.02;
       this.powerShelf.add(mesh(new RoundedBoxGeometry(powers.length * gap + .15, .55, 1.11, 2, .075), this.cobalt, 0, -.052, zPower));
+      const powerHaloGeom = new THREE.TorusGeometry(0.58, 0.025, 8, 32);
       powers.forEach((id, index) => {
-        const surface = new THREE.MeshStandardMaterial({ map: tileArt(id).map, roughness: .38 });
+        const art = tileArt(id);
+        const accentColor = new THREE.Color(art.accent || '#ffcb69');
+        const surface = new THREE.MeshStandardMaterial({ map: art.map, roughness: .38, emissive: accentColor, emissiveIntensity: 0 });
+        const x = (index - (powers.length - 1) / 2) * gap;
+        const baseY = .303;
         const piece = mesh(new RoundedBoxGeometry(.93, .16, .93, 2, .055),
-          [this.brass, this.brass, surface, this.brass, this.brass, this.brass], (index - (powers.length - 1) / 2) * gap, .303, zPower);
+          [this.brass, this.brass, surface, this.brass, this.brass, this.brass], x, baseY, zPower);
         piece.userData.id = POWER + index;
+        const haloMat = new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0, depthWrite: false });
+        const halo = mesh(powerHaloGeom, haloMat, x, baseY - 0.03, zPower, false);
+        halo.rotation.x = Math.PI / 2;
+        halo.visible = false;
         this.powerMeshes.push(piece);
-        this.powerShelf.add(piece);
+        this.powerEntries.push({ key: id, name: powerCatalog[id]?.name || '', mesh: piece, halo, topMat: surface, haloMat, baseY, accent: accentColor });
+        this.powerShelf.add(halo, piece);
       });
     }
 
@@ -544,6 +560,7 @@ export class Table {
     if (rows !== this.rows || cols !== this.cols) this.configure(rows, cols);
     this.mount(state.powers, state.comboLevels);
     const { board } = projectBoard(state);
+    this.stainedCell = stainedTarget(state, board);
     const live = new Map();
     const extraDice = new Map();
     state.board.forEach((die, id) => { if (die) live.set(die, id); });
@@ -561,7 +578,8 @@ export class Table {
       } else this.remove(die, piece);
     }
     for (const [die, id] of live) {
-      const seen = id < HAND ? board[id] : die;
+      let seen = id < HAND ? board[id] : die;
+      if (id === this.stainedCell && seen) seen = { ...seen, stained: true };
       const spec = getDieSpec(state, die);
       const extraValue = id >= HAND && spec.unique === 'twin' ? (die.value % 6) + 1 : seen.extra;
       const paired = extraValue != null;
@@ -654,11 +672,59 @@ export class Table {
     this.dirty = true;
   }
 
-  marks(matches, powers = [], activeSteps = []) {
-    for (const object of this.effects.children) object.geometry.dispose();
+  marks(matches, powers = [], activeSteps = [], stainedCell = this.stainedCell) {
+    for (const object of this.effects.children) {
+      object.geometry?.dispose?.();
+      if (object.material && object.material !== this.gold && object.material !== this.aqua) object.material.dispose?.();
+    }
     this.effects.clear();
     this.labels.textContent = '';
     this.tags = [];
+    this.stainedCell = stainedCell;
+
+    this.litPowers = new Set();
+    const powerTargets = new Map();
+    const addPowerTarget = (idx, cells) => {
+      this.litPowers.add(idx);
+      if (!cells?.length) return;
+      let set = powerTargets.get(idx);
+      if (!set) powerTargets.set(idx, set = new Set());
+      for (const cell of cells) if (cell >= 0 && cell < this.cells.length) set.add(cell);
+    };
+    for (const step of activeSteps) {
+      if (!step?.name || step.combo) continue;
+      for (let i = 0; i < this.powerEntries.length; i++) {
+        if (this.powerEntries[i].name === step.name) addPowerTarget(i, step.cells);
+      }
+    }
+    if (stainedCell >= 0 && stainedCell < this.cells.length) {
+      const idx = this.powerEntries.findIndex(entry => entry.key === 'stainedGlass');
+      if (idx >= 0) addPowerTarget(idx, [stainedCell]);
+    }
+
+    const ringedCells = new Set();
+    for (const [idx, cells] of powerTargets) {
+      const entry = this.powerEntries[idx];
+      if (!entry || cells.size > 8) continue;
+      const start = new THREE.Vector3(entry.mesh.position.x, entry.baseY + 0.22, entry.mesh.position.z);
+      const beamMat = new THREE.MeshBasicMaterial({ color: entry.accent, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false });
+      for (const cell of cells) {
+        const dest = this.cell(cell);
+        const end = new THREE.Vector3(dest.x, 0.56, dest.z);
+        const mid = start.clone().lerp(end, 0.5);
+        mid.y = Math.max(start.y, end.y) + 0.58;
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        this.effects.add(mesh(new THREE.TubeGeometry(curve, 18, 0.022, 6, false), beamMat, 0, 0, 0, false));
+        const ringKey = `${cell}:${entry.key}`;
+        if (!ringedCells.has(ringKey)) {
+          ringedCells.add(ringKey);
+          const ringMat = new THREE.MeshBasicMaterial({ color: entry.accent, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+          const ring = mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 32), ringMat, dest.x, 0.372, dest.z, false);
+          ring.rotation.x = Math.PI / 2;
+          this.effects.add(ring);
+        }
+      }
+    }
     for (const match of matches) {
       const first = this.cell(match.cells[0]);
       const last = this.cell(match.cells[match.cells.length - 1]);
@@ -808,21 +874,12 @@ export class Table {
         piece.mesh.scale.copy(base.scale);
       } else piece.mesh.scale.setScalar(this.lit.has(id) ? .84 : .77);
     }
-    for (let i = 0; i < this.plateEntries.length; i++) {
-      const entry = this.plateEntries[i];
-      const { mesh: piece, halo, topMat, haloMat, baseY } = entry;
-      const active = this.litPlates.has(i);
-      const scoring = this.scoringPlate === i;
-      const shimmer = active || scoring ? 0.5 + 0.5 * Math.sin(now * 0.008 + i * 0.7) : 0;
-      const targetScale = scoring ? 1.30 : active ? 1.18 : 1.0;
-      const targetY = baseY + (scoring ? 0.14 : active ? 0.07 : 0);
-      const targetEmissive = scoring ? 1.15 : active ? (0.45 + shimmer * 0.25) : 0;
-      const targetHalo = scoring ? 0.92 : active ? (0.48 + shimmer * 0.24) : 0;
-
+    const animateEntry = (entry, active, scoring, targetScale, targetY, targetEmissive, targetHalo, haloOffset = 0) => {
+      const { mesh: piece, halo, topMat, haloMat } = entry;
       if (Math.abs(piece.scale.x - targetScale) > 0.004 || Math.abs(piece.position.y - targetY) > 0.002) {
         piece.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.22);
         piece.position.y += (targetY - piece.position.y) * 0.22;
-        halo.position.y = piece.position.y;
+        halo.position.y = piece.position.y + haloOffset;
         halo.scale.copy(piece.scale);
         moving = true;
       }
@@ -833,6 +890,30 @@ export class Table {
         moving = true;
       }
       if (active || scoring) moving = true;
+    };
+    for (let i = 0; i < this.plateEntries.length; i++) {
+      const active = this.litPlates.has(i);
+      const scoring = this.scoringPlate === i;
+      const shimmer = active || scoring ? 0.5 + 0.5 * Math.sin(now * 0.008 + i * 0.7) : 0;
+      animateEntry(
+        this.plateEntries[i], active, scoring,
+        scoring ? 1.30 : active ? 1.18 : 1.0,
+        this.plateEntries[i].baseY + (scoring ? 0.14 : active ? 0.07 : 0),
+        scoring ? 1.15 : active ? (0.45 + shimmer * 0.25) : 0,
+        scoring ? 0.92 : active ? (0.48 + shimmer * 0.24) : 0
+      );
+    }
+    for (let i = 0; i < this.powerEntries.length; i++) {
+      const active = this.litPowers.has(i);
+      const shimmer = active ? 0.5 + 0.5 * Math.sin(now * 0.007 + i * 0.9) : 0;
+      animateEntry(
+        this.powerEntries[i], active, false,
+        active ? 1.14 : 1.0,
+        this.powerEntries[i].baseY + (active ? 0.16 + Math.sin(now * 0.005 + i) * 0.015 : 0),
+        active ? (0.42 + shimmer * 0.22) : 0,
+        active ? (0.55 + shimmer * 0.25) : 0,
+        -0.03
+      );
     }
     if (moving || this.dirty) {
       this.renderer.render(this.scene, this.camera);

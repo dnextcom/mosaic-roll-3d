@@ -379,22 +379,26 @@ function evaluateLine(state, board, cells, column, axis, score, stones, stainedC
     points: numbers.reduce((sum, item) => sum + item.points, 0), add: color?.add ?? 0 });
 }
 
+export function stainedTarget(state, board) {
+  if (!has(state, 'stainedGlass')) return -1;
+  let stainedCell = -1, bestVal = -1;
+  board.forEach((die, cell) => {
+    if (!die || die.stone || !isFresh(die)) return;
+    const v = Math.max(die.value, die.extra ?? -1);
+    if (v > bestVal) { bestVal = v; stainedCell = cell; }
+  });
+  return stainedCell;
+}
+
 export function preview(state) {
-  const score = { count: 0, base: 0, multiplier: 1, total: 0, gold: 0, matches: [], powerMarks: [], dieSteps: [], numberSteps: [], colorSteps: [] };
+  const score = { count: 0, base: 0, multiplier: 1, total: 0, gold: 0, matches: [], powerMarks: [], dieSteps: [], numberSteps: [], colorSteps: [], stainedCell: -1 };
   const fresh = state.board.filter(isFresh);
   score.count = fresh.length;
   if (!score.count) return score;
   const { cols, rows } = state;
   const { board, numberSteps, colorSteps } = projectBoard(state);
-  let stainedCell = -1;
-  if (has(state, 'stainedGlass')) {
-    let bestVal = -1;
-    board.forEach((die, cell) => {
-      if (!die || die.stone || !isFresh(die)) return;
-      const v = Math.max(die.value, die.extra ?? -1);
-      if (v > bestVal) { bestVal = v; stainedCell = cell; }
-    });
-  }
+  const stainedCell = stainedTarget(state, board);
+  score.stainedCell = stainedCell;
   const stones = new Set();
   for (let row = 0; row < rows; row++) evaluateLine(state, board, Array.from({ length: cols }, (_, col) => row * cols + col), false, row, score, stones, stainedCell);
   for (let col = 0; col < cols; col++) evaluateLine(state, board, Array.from({ length: rows }, (_, row) => row * cols + col), true, col, score, stones, stainedCell);
