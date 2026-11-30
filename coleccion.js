@@ -9,12 +9,31 @@ const basicDice = basicColors.map(colorDie);
 const specialDice = Object.keys(uniqueDice).map(uniqueDie);
 const escapeHtml = value => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
+function formatFaceValue(spec, value) {
+  if (spec.unique === 'mult') return `+${(Number(value) / 100).toFixed(2)}×`;
+  if (spec.unique === 'pick') return { left: '←', right: '→', up: '↑', down: '↓', cross: '┼', row: '═' }[value] || value;
+  if (spec.unique === 'merchant') return `+${value} ${t('oro')}`;
+  if (spec.unique === 'brush') {
+    const [axis, shade] = String(value).split(':');
+    const dir = axis === 'row' ? '↔' : '↕';
+    return `${dir} ${shade === 'rainbow' ? t('Multicolor') : t(glazes[Number(shade) || 0].name)}`;
+  }
+  if (spec.unique === 'imprint') {
+    const k = String(value);
+    if (k === 'fragile') return t('Arena');
+    if (k === 'double') return '×2';
+    if (k === 'gold') return t('+2 oro');
+    if (k.startsWith('glaze:')) return t(glazes[Number(k.split(':')[1]) || 0].name);
+  }
+  return value;
+}
+
 export function dieFaces(spec) {
   return `<span class="face-list" aria-label="${t("Caras del dado")}">${spec.faces.map((value, index) => {
     const gilded = hasFace(spec.gild, index);
     const boostLabel = spec.boostMult === 4 ? '×4' : '×2';
     const goldLabel = spec.goldYield === 6 ? t('oro +6') : t('oro');
-    const label = [value, hasFace(spec.boost, index) && boostLabel, gilded && goldLabel, hasFace(spec.wild, index) && '★'].filter(Boolean).join(' ');
+    const label = [formatFaceValue(spec, value), hasFace(spec.boost, index) && boostLabel, gilded && goldLabel, hasFace(spec.wild, index) && '★'].filter(Boolean).join(' ');
     return `<span${gilded ? ' class="gilded"' : ''}>${label}</span>`;
   }).join('')}</span>`;
 }
@@ -134,7 +153,7 @@ function collectionTipContent(entry) {
   const unique = uniqueDice[spec.unique];
   const effects = dieTraits(spec);
   const body = unique
-    ? `<p>${t(unique.text)}</p><small class="folio-note">${t('Comodín de color · Inmodificable')}</small>`
+    ? `<p>${t(unique.text)}</p><small class="folio-note">${t(unique.noColor ? 'Sin color ni número · Inmodificable' : 'Comodín de color · Inmodificable')}</small>`
     : effects ? `<p>${effects}</p>` : `<p class="ztip-plain">${t('Sin efectos especiales.')}</p>`;
   const actionBtn = ownedUniqueIndex != null
     ? `<button class="btn btn-quiet btn-small ztip-action" type="button" data-action="break-unique" data-index="${ownedUniqueIndex}">${icon('close')}${t('Romper dado único')}</button>`

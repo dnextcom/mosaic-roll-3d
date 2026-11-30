@@ -34,13 +34,14 @@ function mesh(geometry, material, x, y, z, shadow = true) {
 }
 
 function appearance(spec, die) {
-  if (!die.numberChanged && die.tint == null && !die.echo && !die.sealed && !die.stained) return spec;
+  if (!die.numberChanged && die.tint == null && !die.tintRainbow && !die.echo && !die.sealed && !die.stained) return spec;
   const faces = [...spec.faces];
   faces[die.face] = die.value;
-  return { ...spec, faces, numberChanged: die.numberChanged, tint: die.stained ? null : die.tint, echo: die.echo, sealed: die.sealed, rainbow: spec.rainbow || Boolean(die.stained) };
+  const rainbow = spec.rainbow || Boolean(die.stained || die.tintRainbow);
+  return { ...spec, faces, numberChanged: die.numberChanged, tint: (die.stained || die.tintRainbow) ? null : die.tint, echo: die.echo, sealed: die.sealed, rainbow };
 }
 
-const appearanceKey = die => [die.value, die.stone, die.numberChanged, die.stained ? null : die.tint, die.echo, die.sealed, Boolean(die.stained)].join('/');
+const appearanceKey = die => [die.value, die.stone, die.numberChanged, (die.stained || die.tintRainbow) ? null : die.tint, die.echo, die.sealed, Boolean(die.stained || die.tintRainbow)].join('/');
 const rotationFor = die => new THREE.Quaternion().setFromAxisAngle(yAxis, angle((die.slot - 1.5) * 5)).multiply(orientations[die.face + 1]);
 
 export class Table {

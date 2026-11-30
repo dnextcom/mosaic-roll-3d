@@ -9,6 +9,12 @@ export const uniqueDice = {
   compass: { name: 'Rosa de los vientos', mark: '✣', faces: [1, 2, 3, 3, 4, 5], text: 'Añade +0,1× al multiplicador por cada casilla ortogonal vecina ocupada.' },
   invert: { name: 'Reverso', mark: '↔', faces: [1, 2, 3, 4, 5, 6], text: 'Invierte el número de los vecinos ortogonales, también si son piedra. El 1 se vuelve 6, el 2 se vuelve 5 y el 3 se vuelve 4, y viceversa.' },
   bridge: { name: 'Puente', mark: '∩', faces: [1, 2, 3, 4, 5, 6], text: 'Entre dos vecinos opuestos con el mismo número, copia ese número y suma +6 base por pareja. Si se activan las dos parejas, usa el valor de la fila.' },
+  imprint: { name: 'Impronta', mark: '❖', nonNumeric: true, noColor: true, faces: ['fragile', 'double', 'gold', 'glaze:0', 'glaze:1', 'glaze:2'], text: 'No cuenta como color ni número. Desaparece al puntuar y graba en la casilla el efecto de su cara.' },
+  colossus: { name: 'Coloso', mark: '✦', nonNumeric: true, faces: [10, 12, 14, 16, 18, 20], text: 'Caras altas de 10 a 20 puntos base. Nunca forma combos numéricos.' },
+  mult: { name: 'Áureo', mark: '×', nonNumeric: true, faces: [15, 20, 25, 30, 35, 50], text: 'Sus caras suman de +0,15× a +0,50× al multiplicador. Nunca forma combos numéricos.' },
+  pick: { name: 'Pico', mark: '⛏', nonNumeric: true, faces: ['left', 'right', 'up', 'down', 'cross', 'row'], text: 'Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara.' },
+  merchant: { name: 'Mercader', mark: '◉', nonNumeric: true, faces: [1, 2, 2, 3, 3, 4], text: 'Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.' },
+  brush: { name: 'Brocha', mark: '🖌', nonNumeric: true, faces: ['row:0', 'row:1', 'row:2', 'row:3', 'row:rainbow', 'col:rainbow'], text: 'Sin valor numérico. Tiñe los dados activos de su fila o columna según su cara.' },
 };
 
 export function projectBoard(state) {
@@ -24,8 +30,12 @@ export function projectBoard(state) {
   const board = state.board.map(die => die ? { ...die } : null);
   const index = (row, col) => row >= 0 && row < rows && col >= 0 && col < cols ? row * cols + col : -1;
   const adjacent = (row, col) => [index(row, col - 1), index(row, col + 1), index(row - 1, col), index(row + 1, col)];
+  const uniqueMeta = target => {
+    const sp = target?.isUnique ? state.uniques?.[target.uniqueIndex] : state.bag?.[target?.id];
+    return sp?.unique ? uniqueDice[sp.unique] : null;
+  };
   const setNumber = (target, value) => {
-    if (!target) return;
+    if (!target || uniqueMeta(target)?.nonNumeric) return;
     target.value = value;
     if (target.extra != null) target.extra = (value % 6) + 1;
     target.numberChanged = true;
@@ -58,7 +68,7 @@ export function projectBoard(state) {
       case 'invert':
         for (const neighbor of adjacent(row, col)) {
           const target = board[neighbor];
-          if (!target) continue;
+          if (!target || uniqueMeta(target)?.nonNumeric) continue;
           target.value = 7 - target.value;
           if (target.extra != null) target.extra = 7 - target.extra;
           target.numberChanged = true;
@@ -66,12 +76,25 @@ export function projectBoard(state) {
         break;
       case 'glass':
         board.forEach((target, at) => {
-          if (target && Math.abs(Math.floor(at / cols) - row) === Math.abs(at % cols - col)) target.tint = 0;
+          if (target && !uniqueMeta(target)?.noColor && Math.abs(Math.floor(at / cols) - row) === Math.abs(at % cols - col)) target.tint = 0;
         });
         break;
       case 'kiln':
         for (const neighbor of adjacent(row, col)) if (board[neighbor]?.stone) board[neighbor].stone = false;
         break;
+      case 'brush': {
+        const [axis, shade] = String(die.value || '').split(':');
+        const line = axis === 'row'
+          ? Array.from({ length: cols }, (_, x) => index(row, x))
+          : Array.from({ length: rows }, (_, y) => index(y, col));
+        for (const at of line) {
+          const target = board[at];
+          if (!target || target.stone || uniqueMeta(target)?.noColor) continue;
+          if (shade === 'rainbow') { target.tintRainbow = true; target.tint = null; }
+          else { target.tint = Number(shade) || 0; target.tintRainbow = false; }
+        }
+        break;
+      }
     }
   }
 
@@ -79,12 +102,15 @@ export function projectBoard(state) {
     const neighbors = adjacent(Math.floor(cell / cols), cell % cols);
     if (key === 'seal') {
       const target = board[board.length - 1 - cell];
-      if (target && !target.stone) target.sealed = true;
+      if (target && !target.stone && uniqueMeta(target)?.mark !== '❖' && uniqueMeta(target)?.mark !== '×') target.sealed = true;
     } else if (key === 'compass') {
       const occupied = neighbors.filter(neighbor => board[neighbor]);
       if (occupied.length) colorSteps.push({ name: uniqueDice[key].name, add: occupied.length * 10, cells: [cell, ...occupied] });
+    } else if (key === 'mult') {
+      colorSteps.push({ name: uniqueDice.mult.name, add: board[cell].value, cells: [cell] });
     } else if (key === 'bridge') {
-      const opposite = [neighbors.slice(0, 2), neighbors.slice(2)].filter(([a, b]) => board[a] && board[a].value === board[b]?.value);
+      const opposite = [neighbors.slice(0, 2), neighbors.slice(2)].filter(([a, b]) =>
+        board[a] && !uniqueMeta(board[a])?.nonNumeric && !uniqueMeta(board[b])?.nonNumeric && board[a].value === board[b]?.value);
       if (opposite.length) {
         setNumber(board[cell], board[opposite[0][0]].value);
         numberSteps.push({ name: uniqueDice[key].name, points: opposite.length * 6, cells: [cell, ...opposite.flat()] });

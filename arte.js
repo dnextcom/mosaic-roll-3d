@@ -31,6 +31,12 @@ const relics = {
   compass: { light: '#dbf2e7', color: '#83c8b3', ink: '#14524e', trim: '#258477', cut: .215, device: 'M64 11 69 22 80 27 69 32 64 43 59 32 48 27 59 22Z M18 61V76 M14 68H24 M110 61V76 M104 68H114 M64 98V113 M54 105H74' },
   invert:  { light: '#f4ecc9', color: '#d4c284', ink: '#48461f', trim: '#6d7737', cut: .09, device: 'M81 18H47L54 12 M47 18 54 24 M47 33H81L74 27 M81 33 74 39 M16 50 27 43 M16 77 27 70 M101 63 112 56 M101 90 112 83' },
   bridge:  { light: '#f6dfcf', color: '#d4a08b', ink: '#582e32', trim: '#974b47', cut: .175, device: 'M34 36V32Q64 0 94 32V36 M48 36V33Q64 16 80 33V36 M35 100Q43 94 51 100T67 100T83 100T99 100 M35 108Q43 102 51 108T67 108T83 108T99 108' },
+  imprint: { light: '#efe9dd', color: '#c4b89f', ink: '#3b3326', trim: '#7a6c52', cut: .13, device: 'M30 22H98 M30 106H98 M22 30V98 M106 30V98' },
+  colossus:{ light: '#fde6c4', color: '#d89b48', ink: '#4a260a', trim: '#8c5319', cut: .20, device: 'M64 12L73 28H55Z M22 64L34 55V73Z M106 64L94 55V73Z M64 116L55 100H73Z' },
+  mult:    { light: '#e8e0ff', color: '#9c7ce8', ink: '#2e1659', trim: '#5b37a6', cut: .165, device: 'M24 24L40 40 M104 24L88 40 M24 104L40 88 M104 104L88 88' },
+  pick:    { light: '#e2ecf2', color: '#8ba4b5', ink: '#1e2f3d', trim: '#4b6578', cut: .14, device: 'M42 20L64 12L86 20 M64 12V36 M24 106L104 106' },
+  merchant:{ light: '#fff2cc', color: '#e6b84c', ink: '#573706', trim: '#996615', cut: .185, device: 'M34 22A8 8 0 1 1 34 21.9 M94 22A8 8 0 1 1 94 21.9 M34 106A8 8 0 1 1 34 105.9 M94 106A8 8 0 1 1 94 105.9' },
+  brush:   { light: '#fce7f3', color: '#e08bb8', ink: '#5e1740', trim: '#9c3a71', cut: .11, device: 'M24 22H104 M24 106H104 M20 48Q32 42 44 48 M84 80Q96 86 108 80' },
 };
 
 function relicFace(ctx, spec, face, stone) {
@@ -58,11 +64,88 @@ function relicFace(ctx, spec, face, stone) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke(new Path2D(art.device));
-  ctx.font = 'bold 54px Georgia';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = ink;
-  ctx.fillText(spec.faces[face], 64, 70);
+  const val = spec.faces[face];
+  if (spec.unique === 'imprint') {
+    const kind = String(val);
+    if (kind.startsWith('glaze:')) {
+      const g = glazes[Number(kind.split(':')[1]) || 0];
+      ctx.fillStyle = g.color;
+      ctx.beginPath();
+      ctx.arc(64, 68, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = g.light;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(64, 68, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (kind === 'fragile') {
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(47, 51, 34, 34);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(45, 50); ctx.lineTo(62, 66); ctx.lineTo(56, 75); ctx.lineTo(83, 86);
+      ctx.moveTo(81, 50); ctx.lineTo(66, 68); ctx.lineTo(50, 86);
+      ctx.stroke();
+    } else if (kind === 'double') {
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = 'bold 34px Georgia';
+      ctx.fillText('×2', 64, 70);
+    } else if (kind === 'gold') {
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(64, 68, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#451a03';
+      ctx.font = 'bold 24px Georgia';
+      ctx.fillText('+2', 64, 69);
+    }
+  } else if (spec.unique === 'mult') {
+    ctx.font = 'bold 24px Georgia';
+    ctx.fillText(`+0,${String(val).padStart(2, '0')}×`, 64, 70);
+  } else if (spec.unique === 'pick') {
+    const glyphs = { left: '←', right: '→', up: '↑', down: '↓', cross: '┼', row: '═' };
+    ctx.font = 'bold 46px Georgia';
+    ctx.fillText(glyphs[val] || '⛏', 64, 70);
+  } else if (spec.unique === 'merchant') {
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(64, 68, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#451a03';
+    ctx.font = 'bold 26px Georgia';
+    ctx.fillText(`+${val}`, 64, 69);
+  } else if (spec.unique === 'brush') {
+    const [axis, shade] = String(val).split(':');
+    let brushFill;
+    if (shade === 'rainbow') {
+      brushFill = ctx.createLinearGradient(42, 46, 86, 90);
+      rainbow.forEach((c, i) => brushFill.addColorStop(i / (rainbow.length - 1), c));
+    } else {
+      brushFill = glazes[Number(shade) || 0].color;
+    }
+    ctx.fillStyle = brushFill;
+    ctx.beginPath();
+    if (axis === 'row') ctx.roundRect(40, 58, 48, 20, 7);
+    else ctx.roundRect(54, 44, 20, 48, 7);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+  } else {
+    ctx.font = String(val).length >= 2 ? 'bold 40px Georgia' : 'bold 54px Georgia';
+    ctx.fillText(val, 64, 70);
+  }
   if (spec.sealed && !stone) {
     ctx.font = 'bold 14px sans-serif';
     ctx.fillText('×2', 98, 103);

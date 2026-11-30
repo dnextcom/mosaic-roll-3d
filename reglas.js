@@ -293,9 +293,9 @@ function eclipsed(state, spec) {
 }
 
 function colors(state, spec, die, cell = -1, stainedCell = -1) {
-  if (!spec) return [];
+  if (!spec || uniqueDice[spec.unique]?.noColor) return [];
   if (eclipsed(state, spec)) return [];
-  if (cell >= 0 && cell === stainedCell) return glazes.map((_, color) => color);
+  if ((cell >= 0 && cell === stainedCell) || die.tintRainbow) return glazes.map((_, color) => color);
   if (die.tint != null) return [die.tint];
   return spec.rainbow ? glazes.map((_, color) => color) : spec.second == null ? [spec.glaze] : [spec.glaze, spec.second];
 }
@@ -319,7 +319,7 @@ function numericPatterns(state, board, cells, column) {
     for (let index = 0; index + length <= cells.length; index++) {
       const segment = cells.slice(index, index + length);
       const dice = segment.map(cell => board[cell]);
-      if (dice.some(die => !die) || !dice.some(isFresh)) continue;
+      if (dice.some(die => !die || uniqueDice[getDieSpec(state, die)?.unique]?.nonNumeric) || !dice.some(isFresh)) continue;
       let variants = [[]];
       for (const die of dice) {
         const spec = getDieSpec(state, die);
@@ -332,7 +332,7 @@ function numericPatterns(state, board, cells, column) {
         const count = values.length;
         if (count < 2 || count > 4) continue;
         const concrete = values.filter(value => value != null);
-        if (concrete.every(value => value === concrete[0])) repetitions = Math.max(repetitions, count);
+        if (concrete.every(value => value === concrete[0] && value <= 6)) repetitions = Math.max(repetitions, count);
         if (count >= 3 && [1, -1].some(direction => [1, 2, 3, 4, 5, 6].some(start => {
           const last = start + (count - 1) * direction;
           return last >= 1 && last <= 6 && values.every((value, offset) => value == null || value === start + offset * direction);
@@ -410,6 +410,8 @@ export function stainedTarget(state, board) {
   let stainedCell = -1, bestVal = -1;
   board.forEach((die, cell) => {
     if (!die || die.stone || !isFresh(die)) return;
+    const spec = getDieSpec(state, die);
+    if (uniqueDice[spec?.unique]?.nonNumeric && spec?.unique !== 'colossus') return;
     const v = Math.max(die.value, die.extra ?? -1);
     if (v > bestVal) { bestVal = v; stainedCell = cell; }
   });
@@ -446,17 +448,20 @@ export function preview(state) {
     const cellMult = isFresh(die) && mod?.type === 'double' ? 2 : 1;
     const factor = (hasFace(spec.boost, die.face) ? (spec.boostMult || 2) : 1) * (die.sealed ? 2 : 1) * cellMult;
     const values = die.extra == null ? [die.value] : [die.value, die.extra];
-    for (const value of values) {
-      const label = die.echo ? 'Copia' : spec.unique ? uniqueDice[spec.unique].name : 'Dado';
-      // Boss rules can cancel a die's own points; the step stays so the sequence explains why.
-      const cancelled = eclipsed(state, spec) ? 'eclipsado' : bossKey(state) === 'balance' && value % 2 ? 'impar' : '';
-      if (cancelled) score.dieSteps.push({ name: `${label} ${value} · ${cancelled}`, points: 0, cells: [cell] });
-      else score.dieSteps.push({ name: factor > 1 ? `${label} ${value} × ${factor}` : `${label} ${value}`, points: value * factor, cells: [cell] });
-      if (value === 1 && has(state, 'aces')) score.numberSteps.push({ name: 'Ases de artesano', points: 5, cells: [cell] });
-      if (value === 6 && has(state, 'sixes')) score.numberSteps.push({ name: 'Seises de taller', points: 4, cells: [cell] });
+    if (!uniqueDice[spec.unique]?.nonNumeric || spec.unique === 'colossus') {
+      for (const value of values) {
+        const label = die.echo ? 'Copia' : spec.unique ? uniqueDice[spec.unique].name : 'Dado';
+        // Boss rules can cancel a die's own points; the step stays so the sequence explains why.
+        const cancelled = eclipsed(state, spec) ? 'eclipsado' : bossKey(state) === 'balance' && value % 2 ? 'impar' : '';
+        if (cancelled) score.dieSteps.push({ name: `${label} ${value} · ${cancelled}`, points: 0, cells: [cell] });
+        else score.dieSteps.push({ name: factor > 1 ? `${label} ${value} × ${factor}` : `${label} ${value}`, points: value * factor, cells: [cell] });
+        if (value === 1 && has(state, 'aces')) score.numberSteps.push({ name: 'Ases de artesano', points: 5, cells: [cell] });
+        if (value === 6 && has(state, 'sixes')) score.numberSteps.push({ name: 'Seises de taller', points: 4, cells: [cell] });
+      }
     }
     if (cornerSet.has(cell) && has(state, 'corners')) cornerCells.push(cell);
     if (isFresh(die) && hasFace(spec.gild, die.face)) score.gold += (spec.goldYield || 3);
+    if (isFresh(die) && spec.unique === 'merchant') score.gold += Number(die.value) || 0;
     if (isFresh(die) && mod?.type === 'gold') score.gold += 2;
     const dieColors = colors(state, spec, die, cell, stainedCell);
     if (dieColors.includes(0)) cobalt.push(...values.map(() => cell));
@@ -582,15 +587,37 @@ export function commit(state, random = Math.random) {
     }
   }
 
+  const picks = [];
   for (let cell = 0; cell < state.board.length; cell++) {
     const die = state.board[cell];
     if (!isFresh(die)) continue;
     const spec = getDieSpec(state, die);
-    if (cellModAt(state, cell)?.type === 'fragile' && !spec?.eternal) {
+    if (spec?.unique === 'pick') picks.push({ cell, dir: die.value });
+    if (spec?.unique === 'imprint') {
+      if (!Array.isArray(state.cellMods) || state.cellMods.length !== state.board.length) state.cellMods = Array(state.board.length).fill(null);
+      const faceVal = String(die.value ?? '');
+      state.cellMods[cell] = faceVal.startsWith('glaze:')
+        ? { type: 'glaze', color: Number(faceVal.split(':')[1]) || 0 }
+        : { type: faceVal };
+      state.board[cell] = null;
+    } else if (cellModAt(state, cell)?.type === 'fragile' && !spec?.eternal) {
       state.board[cell] = null;
     } else {
       die.fixed = true;
       die.stone = !spec?.eternal;
+    }
+  }
+  for (const { cell, dir } of picks) {
+    const row = Math.floor(cell / state.cols), col = cell % state.cols;
+    const targets = dir === 'left' ? (col > 0 ? [cell - 1] : [])
+      : dir === 'right' ? (col < state.cols - 1 ? [cell + 1] : [])
+      : dir === 'up' ? (row > 0 ? [cell - state.cols] : [])
+      : dir === 'down' ? (row < state.rows - 1 ? [cell + state.cols] : [])
+      : dir === 'cross' ? [col > 0 ? cell - 1 : -1, col < state.cols - 1 ? cell + 1 : -1, row > 0 ? cell - state.cols : -1, row < state.rows - 1 ? cell + state.cols : -1]
+      : dir === 'row' ? Array.from({ length: state.cols }, (_, x) => row * state.cols + x).filter(i => i !== cell)
+      : [];
+    for (const tCell of targets) {
+      if (tCell >= 0 && state.board[tCell]?.stone) state.board[tCell] = null;
     }
   }
   // Re-roll unplayed unique dice in uniqueRack
@@ -733,7 +760,7 @@ export function advance(state, random = Math.random) {
 
 function validSpec(spec) {
   if (spec?.combo) return hasOwn(comboCatalog, spec.combo) && Number.isInteger(spec.level);
-  if (spec?.unique != null) return hasOwn(uniqueDice, spec.unique) && spec.rarity === 5 && spec.rainbow === true &&
+  if (spec?.unique != null) return hasOwn(uniqueDice, spec.unique) && spec.rarity === 5 && spec.rainbow === !uniqueDice[spec.unique].noColor &&
     Array.isArray(spec.faces) && spec.faces.length === 6 && spec.faces.every((value, face) => value === uniqueDice[spec.unique].faces[face]);
   return Boolean(glazes[spec?.glaze] && (spec.second == null || glazes[spec.second]) && rarities[spec.rarity] &&
     spec.rarity !== 5 &&

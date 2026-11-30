@@ -193,7 +193,7 @@ export function plainDie(glaze, faces = [1, 2, 3, 4, 5, 6]) {
 }
 
 export const colorDie = glaze => plainDie(glaze, colorFaces[glaze]);
-export const uniqueDie = key => ({ ...plainDie(0, uniqueDice[key].faces), unique: key, rarity: 5, rainbow: true });
+export const uniqueDie = key => ({ ...plainDie(0, uniqueDice[key].faces), unique: key, rarity: 5, rainbow: !uniqueDice[key].noColor });
 
 function pick(items, random) { return items[Math.floor(random() * items.length)]; }
 
@@ -252,11 +252,21 @@ export function market(stage, owned, random, bag = [], uniques = [], comboLevels
 
   const availableTiles = Object.keys(powers).filter(key => !owned.includes(key));
   const tiles = [];
-  for (const minimum of [0, 1, 2]) {
+  const rarityWeight = [45, 30, 16, 6, 3];
+  const maximum = Math.min(4, Math.floor((stage + 1) / 4) + 2);
+  for (const minimum of [0, 0, 1]) {
     const pool = availableTiles.filter(key => !tiles.includes(key));
-    const maximum = Math.min(4, Math.floor(stage / 3) + 2);
-    const possible = pool.filter(key => powers[key].rarity >= minimum && powers[key].rarity <= maximum);
-    if (pool.length) tiles.push(pick(possible.length ? possible : pool, random));
+    if (!pool.length) continue;
+    const candidates = pool.filter(key => powers[key].rarity >= minimum && powers[key].rarity <= maximum);
+    const list = candidates.length ? candidates : pool;
+    const totalW = list.reduce((sum, key) => sum + (rarityWeight[powers[key].rarity] ?? 1), 0);
+    let roll = random() * totalW;
+    let chosen = list[list.length - 1];
+    for (const key of list) {
+      roll -= rarityWeight[powers[key].rarity] ?? 1;
+      if (roll <= 0) { chosen = key; break; }
+    }
+    tiles.push(chosen);
   }
   return { dice: exhibits, tiles, oven: ovenOffers(random), forged: false, purchased: [] };
 }
