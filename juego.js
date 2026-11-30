@@ -547,7 +547,7 @@ function updateDifficultyDetails(level, maxAvailable) {
     const rules = [
       { text: t('Reglas estándar del alfarero: metas base de 55 a 350 puntos.'), lvl: 0 },
       { text: t('Metas de puntuación +20% en cada mosaico.'), lvl: 1 },
-      { text: t('Economía austera: oro base del zoco y de jefes a la mitad; turnos sobrantes no pagan sin Paciencia.'), lvl: 2 },
+      { text: t('Economía austera: ~30% menos de oro base en el zoco y turnos sobrantes a la mitad.'), lvl: 2 },
       { text: t('Horno de pago: cocer una mejora cuesta 6 de oro (el horno es saltable).'), lvl: 3 },
       { text: t('Metas de puntuación aumentan otro +20% acumulativo (+44% sobre base).'), lvl: 4 },
       { text: t('El Juicio del Sultán: empiezas con solo 1 cincel por mosaico (-1) y los jefes exigen +15% de puntos adicional.'), lvl: 5 }
@@ -889,6 +889,7 @@ function showPower(index, pin = false) {
   const key = run?.powers[index];
   tooltip = key ? index : -1;
   pinned = Boolean(key && pin);
+  table?.selectPower(pinned ? tooltip : -1);
   element.hidden = !key;
   if (!key) return;
   tooltipPlate = -1;
@@ -907,6 +908,7 @@ function showPlate(index, pin = false) {
     return;
   }
   tooltip = -1;
+  table?.selectPower(-1);
   tooltipPlate = index;
   pinned = Boolean(pin);
   element.hidden = false;
@@ -1539,7 +1541,13 @@ canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('pointerdown', event => {
   if (!playing || modal || pointer || event.button !== 0 && event.button !== 2) return;
   const target = table.pick(event.clientX, event.clientY);
-  if (target >= POWER && target < UNIQUE && event.button === 0) { showPlate(-1); showPower(target - POWER, true); return; }
+  if (target >= POWER && target < UNIQUE && event.button === 0) {
+    const idx = target - POWER;
+    showPlate(-1);
+    if (pinned && tooltip === idx) { pinned = false; showPower(-1); }
+    else showPower(idx, true);
+    return;
+  }
   showPower(-1);
   showPlate(-1);
   const plateHit = target >= PLATE && target < PLATE + 9 && event.button === 0 ? target - PLATE : null;

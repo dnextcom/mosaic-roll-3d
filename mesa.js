@@ -71,6 +71,8 @@ export class Table {
     this.powerMeshes = [];
     this.powerEntries = [];
     this.litPowers = new Set();
+    this.selectedPower = -1;
+    this.lastMarks = null;
     this.stainedCell = -1;
     this.plateShelf = new THREE.Group();
     this.plateMeshes = [];
@@ -672,7 +674,15 @@ export class Table {
     this.dirty = true;
   }
 
+  selectPower(index = -1) {
+    if (this.selectedPower === index) return;
+    this.selectedPower = index;
+    if (this.lastMarks) this.marks(...this.lastMarks);
+    this.dirty = true;
+  }
+
   marks(matches, powers = [], activeSteps = [], stainedCell = this.stainedCell) {
+    this.lastMarks = [matches, powers, activeSteps, stainedCell];
     for (const object of this.effects.children) {
       object.geometry?.dispose?.();
       if (object.material && object.material !== this.gold && object.material !== this.aqua) object.material.dispose?.();
@@ -702,24 +712,21 @@ export class Table {
       if (idx >= 0) addPowerTarget(idx, [stainedCell]);
     }
 
-    const ringedCells = new Set();
-    for (const [idx, cells] of powerTargets) {
-      const entry = this.powerEntries[idx];
-      if (!entry || cells.size > 8) continue;
-      const start = new THREE.Vector3(entry.mesh.position.x, entry.baseY + 0.22, entry.mesh.position.z);
-      const beamMat = new THREE.MeshBasicMaterial({ color: entry.accent, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false });
-      for (const cell of cells) {
-        const dest = this.cell(cell);
-        const end = new THREE.Vector3(dest.x, 0.56, dest.z);
-        const mid = start.clone().lerp(end, 0.5);
-        mid.y = Math.max(start.y, end.y) + 0.58;
-        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-        this.effects.add(mesh(new THREE.TubeGeometry(curve, 18, 0.022, 6, false), beamMat, 0, 0, 0, false));
-        const ringKey = `${cell}:${entry.key}`;
-        if (!ringedCells.has(ringKey)) {
-          ringedCells.add(ringKey);
-          const ringMat = new THREE.MeshBasicMaterial({ color: entry.accent, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
-          const ring = mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 32), ringMat, dest.x, 0.372, dest.z, false);
+    if (this.selectedPower >= 0 && powerTargets.has(this.selectedPower)) {
+      const entry = this.powerEntries[this.selectedPower];
+      const cells = powerTargets.get(this.selectedPower);
+      if (entry && cells.size) {
+        const start = new THREE.Vector3(entry.mesh.position.x, entry.baseY + 0.28, entry.mesh.position.z);
+        const beamMat = new THREE.MeshBasicMaterial({ color: entry.accent, transparent: true, opacity: 0.78, depthWrite: false, toneMapped: false });
+        const ringMat = new THREE.MeshBasicMaterial({ color: entry.accent, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false });
+        for (const cell of cells) {
+          const dest = this.cell(cell);
+          const end = new THREE.Vector3(dest.x, 0.56, dest.z);
+          const mid = start.clone().lerp(end, 0.5);
+          mid.y = Math.max(start.y, end.y) + 0.58;
+          const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+          this.effects.add(mesh(new THREE.TubeGeometry(curve, 18, 0.024, 6, false), beamMat, 0, 0, 0, false));
+          const ring = mesh(new THREE.TorusGeometry(0.55, 0.026, 8, 32), ringMat, dest.x, 0.372, dest.z, false);
           ring.rotation.x = Math.PI / 2;
           this.effects.add(ring);
         }
@@ -904,14 +911,22 @@ export class Table {
       );
     }
     for (let i = 0; i < this.powerEntries.length; i++) {
+      const entry = this.powerEntries[i];
       const active = this.litPowers.has(i);
+      const selected = this.selectedPower === i;
       const shimmer = active ? 0.5 + 0.5 * Math.sin(now * 0.007 + i * 0.9) : 0;
+      const waveY = active ? 0.24 + Math.sin(now * 0.0045 + i * 0.85) * 0.055 : 0;
+      const targetRotZ = active ? Math.sin(now * 0.0038 + i * 1.1) * 0.065 : 0;
+      const targetRotX = active ? Math.cos(now * 0.0032 + i * 0.9) * 0.045 : 0;
+      entry.mesh.rotation.z += (targetRotZ - entry.mesh.rotation.z) * 0.2;
+      entry.mesh.rotation.x += (targetRotX - entry.mesh.rotation.x) * 0.2;
+      if (Math.abs(entry.mesh.rotation.z) > 0.001 || Math.abs(entry.mesh.rotation.x) > 0.001) moving = true;
       animateEntry(
-        this.powerEntries[i], active, false,
-        active ? 1.14 : 1.0,
-        this.powerEntries[i].baseY + (active ? 0.16 + Math.sin(now * 0.005 + i) * 0.015 : 0),
-        active ? (0.42 + shimmer * 0.22) : 0,
-        active ? (0.55 + shimmer * 0.25) : 0,
+        entry, active, selected,
+        selected ? 1.20 : active ? 1.15 : 1.0,
+        entry.baseY + waveY + (selected ? 0.06 : 0),
+        selected ? 0.72 : active ? (0.45 + shimmer * 0.25) : 0,
+        selected ? 0.88 : active ? (0.58 + shimmer * 0.26) : 0,
         -0.03
       );
     }

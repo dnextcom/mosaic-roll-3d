@@ -7,7 +7,7 @@ const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350]
 export const difficulties = [
   { level: 0, name: 'Barro cocido', title: 'Normal', text: 'Reglas estándar del alfarero.' },
   { level: 1, name: 'Esmalte de cobre', title: 'Puntos +20%', text: 'La exigencia aumenta: necesitas un 20% más de puntuación en cada mosaico.' },
-  { level: 2, name: 'Esmalte de plata', title: 'Economía austera', text: 'Menos oro en el zoco (recompensa base y jefes a la mitad; turnos sobrantes no pagan sin Paciencia).' },
+  { level: 2, name: 'Esmalte de plata', title: 'Economía austera', text: 'Menos oro en el zoco (~30% menos de recompensa base y turnos sobrantes a la mitad).' },
   { level: 3, name: 'Esmalte de oro', title: 'Horno de pago', text: 'Cocer una mejora en el horno cuesta 6 de oro. El horno se puede saltar.' },
   { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +44%', text: 'La exigencia de puntuación vuelve a subir otro 20% acumulativo.' },
   { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Solo 1 cincel inicial por mosaico y los jefes exigen un +15% de puntos adicional.' },
@@ -510,9 +510,9 @@ export function preview(state) {
 function openShop(state, random) {
   state.phase = 'shop';
   const diff = state.difficulty ?? 0;
-  const baseGold = diff >= 2 ? 5 + Math.min(3, Math.floor(state.stage / 8)) : 10 + Math.min(6, Math.floor(state.stage / 4));
-  const turnGold = diff >= 2 ? (has(state, 'patience') ? state.turns : 0) : state.turns * (has(state, 'patience') ? 2 : 1);
-  const bossGold = bossAt(state) ? (diff >= 2 ? Math.floor(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
+  const baseGold = diff >= 2 ? 7 + Math.min(4, Math.floor(state.stage / 4)) : 10 + Math.min(6, Math.floor(state.stage / 4));
+  const turnGold = diff >= 2 ? (has(state, 'patience') ? state.turns : Math.floor(state.turns / 2)) : state.turns * (has(state, 'patience') ? 2 : 1);
+  const bossGold = bossAt(state) ? (diff >= 2 ? Math.ceil(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
   state.gold += baseGold + turnGold + bossGold;
   state.market = market(state.stage, state.powers, random, state.bag, state.uniques, state.comboLevels);
   ensureBoss(state, state.stage + 1, random);

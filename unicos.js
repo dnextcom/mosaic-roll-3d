@@ -1,5 +1,5 @@
 export const uniqueDice = {
-  bud: { name: 'Brote', mark: '✿', faces: [1, 1, 1, 2, 2, 3], text: 'Deja una copia temporal de sí mismo en cada hueco ortogonal libre.' },
+  bud: { name: 'Brote', mark: '✿', faces: [1, 1, 1, 2, 2, 3], text: 'Deja una copia temporal de piedra en cada hueco ortogonal libre.' },
   matrix: { name: 'Matriz', mark: '═', faces: [1, 2, 2, 3, 3, 4], text: 'Los dados de su fila, incluidas las piedras, toman el número de este dado.' },
   glass: { name: 'Vitral', mark: '✧', faces: [1, 2, 3, 4, 5, 6], text: 'Tiñe de cobalto los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.' },
   twin: { name: 'Gemelos', mark: '◈', faces: [1, 1, 2, 2, 3, 4], text: 'Dos dados en la misma casilla. El segundo tiene un punto más. Ambos puntúan y pueden entrar en los combos.' },
@@ -34,7 +34,7 @@ export function projectBoard(state) {
     if (key === 'twin') board[cell].extra = (die.value % 6) + 1;
     if (key !== 'bud') continue;
     for (const neighbor of adjacent(Math.floor(cell / cols), cell % cols)) {
-      if (neighbor >= 0 && !board[neighbor]) board[neighbor] = { ...die, echo: true };
+      if (neighbor >= 0 && !board[neighbor]) board[neighbor] = { ...die, echo: true, stone: true };
     }
   }
 
