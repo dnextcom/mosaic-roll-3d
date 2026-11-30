@@ -6,12 +6,37 @@ const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350]
 
 export const difficulties = [
   { level: 0, name: 'Barro cocido', title: 'Normal', text: 'Reglas estándar del alfarero.' },
-  { level: 1, name: 'Esmalte de cobre', title: 'Puntos +20%', text: 'La exigencia aumenta: necesitas un 20% más de puntuación en cada mosaico.' },
+  { level: 1, name: 'Esmalte de cobre', title: 'Puntos +20%', text: 'La exigencia aumenta (+20% en metas) y aparecen casillas especiales en el tablero.' },
   { level: 2, name: 'Esmalte de plata', title: 'Economía austera', text: 'Menos oro en el zoco (~30% menos de recompensa base y turnos sobrantes a la mitad).' },
   { level: 3, name: 'Esmalte de oro', title: 'Horno de pago', text: 'Cocer una mejora en el horno cuesta 6 de oro. El horno se puede saltar.' },
-  { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +44%', text: 'La exigencia de puntuación vuelve a subir otro 20% acumulativo.' },
+  { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +44%', text: 'Las metas suben otro +20% acumulativo y pueden salir hasta 2 casillas especiales.' },
   { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Solo 1 cincel inicial por mosaico y los jefes exigen un +15% de puntos adicional.' },
 ];
+
+export const cellMods = {
+  fragile: { name: 'Arena blanda', text: 'La piedra se rompe sola tras puntuar y deja la casilla libre.' },
+  double: { name: 'Bisel dorado', text: 'Duplica los puntos propios del dado nuevo colocado aquí.' },
+  gold: { name: 'Pan de oro', text: 'Da +2 de oro si puntúas un dado nuevo aquí.' },
+  glaze: { name: 'Poza de esmalte', text: color => `Tiñe de ${glazes[color].name.toLowerCase()} el dado nuevo colocado aquí.` },
+};
+export const cellModAt = (state, cell) => state?.cellMods?.[cell] ?? null;
+
+function rollCellMods(state, random) {
+  const mods = Array(state.rows * state.cols).fill(null);
+  const diff = state.difficulty ?? 0;
+  if (diff < 1) return mods;
+  const count = diff >= 4 ? (random() < 0.75 ? 2 : 1) : 1;
+  const cells = choose(Array.from({ length: mods.length }, (_, i) => i), count, random);
+  const types = choose(Object.keys(cellMods), count, random);
+  const eclipsedColor = bossKey(state) === 'eclipse' ? bossAt(state)?.color : -1;
+  const paintColors = basicColors.filter(c => c !== eclipsedColor);
+  cells.forEach((cell, i) => {
+    const type = types[i];
+    mods[cell] = type === 'glaze' ? { type, color: pickOrFirst(paintColors, random) } : { type };
+  });
+  return mods;
+}
+const pickOrFirst = (list, random) => list[Math.floor(random() * list.length)] ?? basicColors[0];
 const orders = [
   { key: 'straight', label: 'Puntúa una escalera', combos: ['Escalera', 'Escalera larga'], gold: 2 },
   { key: 'mono', label: 'Puntúa una línea monocolor', combos: ['Monocolor'], gold: 3 },
@@ -143,6 +168,7 @@ function startStage(state, random) {
   // The short-handed boss sends the fourth die of the tray back to the bag.
   if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
   state.board = Array(state.rows * state.cols).fill(null);
+  state.cellMods = rollCellMods(state, random);
   state.market = null;
   state.forgeHand = [];
 
@@ -416,7 +442,9 @@ export function preview(state) {
     if (isFresh(die)) freshCells.push(cell);
     const spec = getDieSpec(state, die);
     if (!spec) return;
-    const factor = (hasFace(spec.boost, die.face) ? (spec.boostMult || 2) : 1) * (die.sealed ? 2 : 1);
+    const mod = cellModAt(state, cell);
+    const cellMult = isFresh(die) && mod?.type === 'double' ? 2 : 1;
+    const factor = (hasFace(spec.boost, die.face) ? (spec.boostMult || 2) : 1) * (die.sealed ? 2 : 1) * cellMult;
     const values = die.extra == null ? [die.value] : [die.value, die.extra];
     for (const value of values) {
       const label = die.echo ? 'Copia' : spec.unique ? uniqueDice[spec.unique].name : 'Dado';
@@ -429,6 +457,7 @@ export function preview(state) {
     }
     if (cornerSet.has(cell) && has(state, 'corners')) cornerCells.push(cell);
     if (isFresh(die) && hasFace(spec.gild, die.face)) score.gold += (spec.goldYield || 3);
+    if (isFresh(die) && mod?.type === 'gold') score.gold += 2;
     const dieColors = colors(state, spec, die, cell, stainedCell);
     if (dieColors.includes(0)) cobalt.push(...values.map(() => cell));
     if (dieColors.includes(1)) saffron.push(...values.map(() => cell));
@@ -553,10 +582,16 @@ export function commit(state, random = Math.random) {
     }
   }
 
-  for (const die of state.board) if (isFresh(die)) {
+  for (let cell = 0; cell < state.board.length; cell++) {
+    const die = state.board[cell];
+    if (!isFresh(die)) continue;
     const spec = getDieSpec(state, die);
-    die.fixed = true;
-    die.stone = !spec?.eternal;
+    if (cellModAt(state, cell)?.type === 'fragile' && !spec?.eternal) {
+      state.board[cell] = null;
+    } else {
+      die.fixed = true;
+      die.stone = !spec?.eternal;
+    }
   }
   // Re-roll unplayed unique dice in uniqueRack
   const reRolledUniques = [];
@@ -707,6 +742,8 @@ function validSpec(spec) {
 }
 
 const validBoss = boss => Boolean(boss && hasOwn(bosses, boss.key) && (boss.key !== 'eclipse' || basicColors.includes(boss.color)));
+const validCellMod = mod => mod === null || Boolean(mod && (['fragile', 'double', 'gold'].includes(mod.type) ||
+  (mod.type === 'glaze' && basicColors.includes(mod.color))));
 
 export function validSave(state) {
   if (state?.version !== 7 || !hasOwn(decks, state.deck) ||
@@ -714,6 +751,7 @@ export function validSave(state) {
       !Array.isArray(state.bosses) || !state.bosses.every(validBoss) || !['play', 'shop', 'won', 'lost'].includes(state.phase) || !Number.isSafeInteger(state.goal) || state.goal < 1 ||
       ![state.stage, state.points, state.turns, state.maxTurns, state.gold, state.chisels].every(value => Number.isSafeInteger(value) && value >= 0) ||
       ![3, 4].includes(state.cols) || ![2, 3, 4].includes(state.rows) || !Array.isArray(state.board) || state.board.length !== state.rows * state.cols ||
+      (state.cellMods != null && (!Array.isArray(state.cellMods) || state.cellMods.length !== state.board.length || !state.cellMods.every(validCellMod))) ||
       !Array.isArray(state.hand) || state.hand.length !== handSize || !Array.isArray(state.bag) || !Array.isArray(state.powers) ||
       !Array.isArray(state.results) || !Array.isArray(state.forgeHand) || !state.powers.every(key => hasOwn(powers, key)) ||
       state.powers.length > tileLimit || state.results.length !== state.stage + (['shop', 'won'].includes(state.phase) ? 1 : 0) || dieCount(state) < handSize ||

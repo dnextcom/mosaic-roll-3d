@@ -19,7 +19,8 @@ export function projectBoard(state) {
     return spec?.unique ? [{ die, cell, key: spec.unique }] : [];
   });
   const numberSteps = [], colorSteps = [];
-  if (!sources.length) return { board: state.board, numberSteps, colorSteps };
+  const hasGlazeCells = Array.isArray(state.cellMods) && state.cellMods.some(mod => mod?.type === 'glaze');
+  if (!sources.length && !hasGlazeCells) return { board: state.board, numberSteps, colorSteps };
   const board = state.board.map(die => die ? { ...die } : null);
   const index = (row, col) => row >= 0 && row < rows && col >= 0 && col < cols ? row * cols + col : -1;
   const adjacent = (row, col) => [index(row, col - 1), index(row, col + 1), index(row - 1, col), index(row + 1, col)];
@@ -36,6 +37,13 @@ export function projectBoard(state) {
     for (const neighbor of adjacent(Math.floor(cell / cols), cell % cols)) {
       if (neighbor >= 0 && !board[neighbor]) board[neighbor] = { ...die, echo: true, stone: true };
     }
+  }
+
+  if (hasGlazeCells) {
+    state.cellMods.forEach((mod, cell) => {
+      const target = board[cell];
+      if (mod?.type === 'glaze' && target && !target.stone && !target.fixed) target.tint = mod.color;
+    });
   }
 
   for (const { die, cell, key } of sources) {

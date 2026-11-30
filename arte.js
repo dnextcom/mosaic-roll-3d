@@ -406,6 +406,98 @@ export function tileArt(key) {
   return result;
 }
 
+const cellTiles = new Map();
+
+export function cellTileArt(mod) {
+  if (!mod) return null;
+  const key = mod.type === 'glaze' ? `glaze-${mod.color}` : mod.type;
+  if (cellTiles.has(key)) return cellTiles.get(key);
+  const styles = {
+    fragile: { bg0: '#f5e7cb', bg1: '#dfd0af', border: '#b45309', accent: '#d97706', ink: '#6b2f09' },
+    double: { bg0: '#fff8e2', bg1: '#e6d7b8', border: '#1d4ed8', accent: '#f59e0b', ink: '#1e3a8a' },
+    gold: { bg0: '#fff8d6', bg1: '#f2dc8c', border: '#b45309', accent: '#eab308', ink: '#713f12' },
+    glaze: (() => {
+      const g = glazes[mod.color] || glazes[0];
+      return { bg0: g.light, bg1: '#ede9df', border: g.color, accent: g.color, ink: g.ink };
+    })(),
+  };
+  const s = styles[mod.type] || styles.double;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const base = ctx.createLinearGradient(0, 0, 128, 128);
+  base.addColorStop(0, s.bg0);
+  base.addColorStop(1, s.bg1);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 128);
+  // Strong perimeter frame + corner notches so it stays visible even under a die.
+  ctx.strokeStyle = s.border;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 118, 118);
+  ctx.strokeStyle = s.accent;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(14, 14, 100, 100);
+  for (const [cx, cy] of [[14, 14], [114, 14], [14, 114], [114, 114]]) {
+    ctx.fillStyle = s.accent;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (mod.type === 'fragile') {
+    ctx.strokeStyle = s.ink;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([7, 5]);
+    ctx.strokeRect(34, 34, 60, 60);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(28, 30); ctx.lineTo(56, 58); ctx.lineTo(48, 72); ctx.lineTo(98, 100);
+    ctx.moveTo(96, 32); ctx.lineTo(66, 62); ctx.lineTo(74, 82); ctx.lineTo(34, 98);
+    ctx.stroke();
+  } else if (mod.type === 'double') {
+    ctx.fillStyle = s.accent;
+    ctx.beginPath();
+    ctx.arc(64, 64, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = s.ink;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fff9e6';
+    ctx.font = 'bold 34px Georgia, serif';
+    ctx.fillText('×2', 64, 66);
+  } else if (mod.type === 'gold') {
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(64, 64, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = s.ink;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.fillStyle = s.ink;
+    ctx.font = 'bold 32px Georgia, serif';
+    ctx.fillText('+2', 64, 65);
+  } else if (mod.type === 'glaze') {
+    const g = glazes[mod.color] || glazes[0];
+    ctx.fillStyle = g.color;
+    ctx.beginPath();
+    ctx.arc(64, 64, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = g.light;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(64, 64, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = g.light;
+    ctx.beginPath();
+    ctx.arc(64, 64, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const result = { map: texture(canvas), url: canvas.toDataURL(), accent: s.accent };
+  cellTiles.set(key, result);
+  return result;
+}
+
 const plates = new Map();
 
 const comboPlatesConfig = {

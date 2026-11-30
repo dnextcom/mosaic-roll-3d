@@ -1,7 +1,7 @@
 import { t, language, scoreText } from './idioma.js?v=esmaltes-34';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { DiceArt, tileArt, plateArt } from './arte.js?v=esmaltes-34';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-34';
 import { projectBoard } from './unicos.js?v=esmaltes-34';
 import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-34';
 import { stainedTarget } from './reglas.js?v=esmaltes-34';
@@ -37,10 +37,10 @@ function appearance(spec, die) {
   if (!die.numberChanged && die.tint == null && !die.echo && !die.sealed && !die.stained) return spec;
   const faces = [...spec.faces];
   faces[die.face] = die.value;
-  return { ...spec, faces, numberChanged: die.numberChanged, tint: die.tint, echo: die.echo, sealed: die.sealed, rainbow: spec.rainbow || Boolean(die.stained) };
+  return { ...spec, faces, numberChanged: die.numberChanged, tint: die.stained ? null : die.tint, echo: die.echo, sealed: die.sealed, rainbow: spec.rainbow || Boolean(die.stained) };
 }
 
-const appearanceKey = die => [die.value, die.stone, die.numberChanged, die.tint, die.echo, die.sealed, Boolean(die.stained)].join('/');
+const appearanceKey = die => [die.value, die.stone, die.numberChanged, die.stained ? null : die.tint, die.echo, die.sealed, Boolean(die.stained)].join('/');
 const rotationFor = die => new THREE.Quaternion().setFromAxisAngle(yAxis, angle((die.slot - 1.5) * 5)).multiply(orientations[die.face + 1]);
 
 export class Table {
@@ -91,6 +91,7 @@ export class Table {
     this.rows = 2;
     this.cols = 3;
     this.boardSets = new Map();
+    this.cellModMaterials = new Map();
     this.selected = -1;
     this.focused = -1;
     this.dirty = true;
@@ -557,9 +558,29 @@ export class Table {
     this.dirty = true;
   }
 
+  syncCellMods(cellMods) {
+    if (!this.tileMaterials) return;
+    this.cells.forEach((tile, index) => {
+      const mod = cellMods?.[index] ?? null;
+      if (!mod) {
+        if (tile.material !== this.tileMaterials) tile.material = this.tileMaterials;
+        return;
+      }
+      const key = mod.type === 'glaze' ? `glaze-${mod.color}` : mod.type;
+      let mats = this.cellModMaterials.get(key);
+      if (!mats) {
+        const surface = new THREE.MeshStandardMaterial({ map: cellTileArt(mod).map, roughness: .52 });
+        mats = [this.clay, this.clay, surface, this.clay, this.clay, this.clay];
+        this.cellModMaterials.set(key, mats);
+      }
+      if (tile.material !== mats) tile.material = mats;
+    });
+  }
+
   sync(state, now, { roll = false, dissolve = false } = {}) {
     const { rows, cols } = state;
     if (rows !== this.rows || cols !== this.cols) this.configure(rows, cols);
+    this.syncCellMods(state.cellMods);
     this.mount(state.powers, state.comboLevels);
     const { board } = projectBoard(state);
     this.stainedCell = stainedTarget(state, board);

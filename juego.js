@@ -1,9 +1,9 @@
 import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-34';
 import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-34';
 import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
-import { powers, rarities, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties } from './reglas.js?v=esmaltes-34';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt } from './reglas.js?v=esmaltes-34';
 import { uniqueDice } from './unicos.js?v=esmaltes-34';
 import { MarketUI } from './mercado.js?v=esmaltes-34';
 import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-34';
@@ -65,7 +65,7 @@ let hapticsEnabled = read(hapticsStorage) !== 'off';
 let fastSpeed = read(speedStorage) === 'fast';
 let music = null, musicMood = 'title', musicHalted = false;
 let selected = -1, focused = -1, hovered = -1;
-let tooltip = -1, tooltipPlate = -1, pinned = false;
+let tooltip = -1, tooltipPlate = -1, tooltipCell = -1, pinned = false;
 let pointer = null, lockUntil = 0;
 // Stone cell waiting for a confirming second tap on touch screens.
 let armed = -1;
@@ -546,10 +546,10 @@ function updateDifficultyDetails(level, maxAvailable) {
   if (rulesList) {
     const rules = [
       { text: t('Reglas estándar del alfarero: metas base de 55 a 350 puntos.'), lvl: 0 },
-      { text: t('Metas de puntuación +20% en cada mosaico.'), lvl: 1 },
+      { text: t('Metas de puntuación +20% en cada mosaico y 1 casilla especial aleatoria.'), lvl: 1 },
       { text: t('Economía austera: ~30% menos de oro base en el zoco y turnos sobrantes a la mitad.'), lvl: 2 },
       { text: t('Horno de pago: cocer una mejora cuesta 6 de oro (el horno es saltable).'), lvl: 3 },
-      { text: t('Metas de puntuación aumentan otro +20% acumulativo (+44% sobre base).'), lvl: 4 },
+      { text: t('Metas de puntuación +20% acumulativo (+44% sobre base) y hasta 2 casillas especiales.'), lvl: 4 },
       { text: t('El Juicio del Sultán: empiezas con solo 1 cincel por mosaico (-1) y los jefes exigen +15% de puntos adicional.'), lvl: 5 }
     ];
     rulesList.innerHTML = rules.map(r => {
@@ -836,6 +836,11 @@ function canTarget(cell) {
 function updateFocus() {
   const cell = hovered >= 0 && hovered < HAND && (canTarget(hovered) || run.board[hovered]?.stone && run.chisels) ? hovered : focused;
   table.focus(selected, cell);
+  if (!pointer && !pinned && playing) {
+    const inspectCell = cell >= 0 && cell < HAND && cellModAt(run, cell) ? cell : -1;
+    if (inspectCell >= 0) showCell(inspectCell);
+    else if (tooltipCell >= 0) showCell(-1);
+  }
 }
 
 function select(id, force = false) {
@@ -888,11 +893,15 @@ function showPower(index, pin = false) {
   const element = $('power-tooltip');
   const key = run?.powers[index];
   tooltip = key ? index : -1;
+  if (tooltip >= 0) tooltipCell = -1;
   pinned = Boolean(key && pin);
   table?.selectPower(pinned ? tooltip : -1);
-  element.hidden = !key;
-  if (!key) return;
+  if (!key) {
+    if (tooltipPlate < 0 && tooltipCell < 0) element.hidden = true;
+    return;
+  }
   tooltipPlate = -1;
+  element.hidden = false;
   const power = powers[key], rarity = rarities[power.rarity];
   element.style.setProperty('--rarity', rarity.color);
   element.innerHTML = `<small class="tooltip-kicker">${t(rarity.name)}</small><strong>${t(power.name)}</strong><span>${t(power.text)}</span>`;
@@ -904,10 +913,11 @@ function showPlate(index, pin = false) {
   const key = comboKeys[index];
   if (key == null) {
     tooltipPlate = -1;
-    if (tooltip < 0) element.hidden = true;
+    if (tooltip < 0 && tooltipCell < 0) element.hidden = true;
     return;
   }
   tooltip = -1;
+  tooltipCell = -1;
   table?.selectPower(-1);
   tooltipPlate = index;
   pinned = Boolean(pin);
@@ -931,10 +941,34 @@ function showPlate(index, pin = false) {
   positionPower();
 }
 
+function showCell(cell, pin = false) {
+  const element = $('power-tooltip');
+  const mod = cell >= 0 && cell < run?.board?.length ? cellModAt(run, cell) : null;
+  tooltipCell = mod ? cell : -1;
+  if (!mod) {
+    if (tooltip < 0 && tooltipPlate < 0) element.hidden = true;
+    return;
+  }
+  tooltip = -1;
+  tooltipPlate = -1;
+  table?.selectPower(-1);
+  pinned = Boolean(pin);
+  element.hidden = false;
+  const def = cellMods[mod.type];
+  const accents = { fragile: '#d97706', double: '#60a5fa', gold: '#facc15', glaze: glazes[mod.color]?.color || '#6aebdc' };
+  const desc = mod.type === 'glaze'
+    ? message`Tiñe de ${t(glazes[mod.color].name).toLowerCase()} el dado nuevo colocado aquí.`
+    : t(def.text);
+  element.style.setProperty('--rarity', accents[mod.type] || '#6aebdc');
+  element.innerHTML = `<small class="tooltip-kicker">${t('Casilla especial')}</small><strong>${t(def.name)}</strong><span>${desc}</span>`;
+  positionPower();
+}
+
 function openPlatesList() {
   if (!run || modal) return;
   showPower(-1);
   showPlate(-1);
+  showCell(-1);
   modal = 'plates';
   const score = preview(run);
   const activeCombos = new Map();
@@ -958,6 +992,7 @@ function openPlatesList() {
 function positionPower() {
   if (tooltip >= 0) positionTooltip($('power-tooltip'), table.powerAnchor(tooltip));
   else if (tooltipPlate >= 0) positionTooltip($('power-tooltip'), table.plateAnchor(tooltipPlate));
+  else if (tooltipCell >= 0) positionTooltip($('power-tooltip'), table.dieAnchor(tooltipCell));
   if (!$('die-tooltip').hidden) positionTooltip($('die-tooltip'), table.dieAnchor(selected));
 }
 
@@ -1057,7 +1092,7 @@ function finishScore(now = performance.now()) {
   table.pulsePlate(null);
   const animate = rolled.length > 0 && !reducedMotion.matches;
   lockUntil = animate ? now + ROLL_TIME : 0;
-  table.sync(run, now, { roll: new Set(animate ? rolled : []) });
+  table.sync(run, now, { roll: new Set(animate ? rolled : []), dissolve: !reducedMotion.matches });
   if (animate) note('roll');
   render();
   if (run.phase === 'play') return;
@@ -1550,6 +1585,7 @@ canvas.addEventListener('pointerdown', event => {
   }
   showPower(-1);
   showPlate(-1);
+  showCell(-1);
   const plateHit = target >= PLATE && target < PLATE + 9 && event.button === 0 ? target - PLATE : null;
   const touch = event.pointerType !== 'mouse';
   const orbit = event.button === 2 || touch && target < 0;
@@ -1595,9 +1631,10 @@ canvas.addEventListener('pointermove', event => {
   const previous = hovered;
   hovered = table.pick(event.clientX, event.clientY, Boolean(pointer?.drag && (selected >= HAND || selected >= UNIQUE)));
   if (!pointer && !pinned && event.pointerType === 'mouse' && previous !== hovered) {
-    if (hovered >= POWER && hovered < UNIQUE) { showPlate(-1); showPower(hovered - POWER); }
-    else if (hovered >= PLATE && hovered < PLATE + 9) { showPower(-1); showPlate(hovered - PLATE); }
-    else { showPower(-1); showPlate(-1); }
+    if (hovered >= POWER && hovered < UNIQUE) { showPlate(-1); showCell(-1); showPower(hovered - POWER); }
+    else if (hovered >= PLATE && hovered < PLATE + 9) { showPower(-1); showCell(-1); showPlate(hovered - PLATE); }
+    else if (hovered >= 0 && hovered < HAND && cellModAt(run, hovered)) { showPower(-1); showPlate(-1); showCell(hovered); }
+    else { showPower(-1); showPlate(-1); showCell(-1); }
   }
   canvas.style.cursor = pointer?.drag ? 'grabbing' : hovered >= 0 ? 'pointer' : 'default';
   if (ready() && previous !== hovered) $('hint').textContent = hint(run.board.filter(isFresh).length);
@@ -1635,14 +1672,16 @@ canvas.addEventListener('pointerup', event => {
     } else if (gesture.target < HAND && (selected >= HAND || selected >= UNIQUE) && canTarget(gesture.target)) {
       applyCell(gesture.target);
     } else if (gesture.movable) select(gesture.target);
-    else applyCell(gesture.target);
+    else if (!applyCell(gesture.target) && gesture.target >= 0 && gesture.target < HAND && !at(gesture.target) && cellModAt(run, gesture.target)) {
+      showCell(gesture.target, true);
+    }
   }
   canvas.style.cursor = '';
 });
 canvas.addEventListener('pointercancel', cancelPointer);
 canvas.addEventListener('lostpointercapture', cancelPointer);
 canvas.addEventListener('pointerleave', () => {
-  if (!pointer && playing) { hovered = -1; if (!pinned) showPower(-1); updateFocus(); }
+  if (!pointer && playing) { hovered = -1; if (!pinned) { showPower(-1); showCell(-1); } updateFocus(); }
 });
 canvas.addEventListener('wheel', event => {
   if (!playing || modal) return;
@@ -1718,7 +1757,7 @@ $('top').addEventListener('click', topCamera);
 $('reset-camera').addEventListener('click', centerCamera);
 $('catalog').addEventListener('click', () => showCollection(true));
 $('collection-button').addEventListener('click', () => showCollection());
-$('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); });
+$('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); showCell(-1); });
 $('die-tooltip').addEventListener('click', () => { $('die-tooltip').hidden = true; });
 $('recall').addEventListener('click', returnDie);
 $('skip-score').addEventListener('click', () => finishScore());
