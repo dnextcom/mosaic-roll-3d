@@ -153,14 +153,20 @@ export class Table {
       this.scene.add(ornament);
     }
 
-    this.focusRing = new THREE.Group();
-    for (const side of [-1, 1]) {
-      this.focusRing.add(mesh(new THREE.BoxGeometry(1.17, .017, .036), this.gold, 0, 0, side * .575, false));
-      this.focusRing.add(mesh(new THREE.BoxGeometry(.036, .017, 1.17), this.gold, side * .575, 0, 0, false));
-    }
+    this.focusRing = this.createCellFrame(this.aqua, .075, 1.24, .585, .032);
+    this.highlightRing = this.createCellFrame(this.gold, .036, 1.17, .575, .017);
     this.focusRing.visible = false;
     this.scene.add(this.focusRing);
     this.configure(2, 3);
+  }
+
+  createCellFrame(material, thickness = .036, span = 1.17, offset = .575, height = .017) {
+    const group = new THREE.Group();
+    for (const side of [-1, 1]) {
+      group.add(mesh(new THREE.BoxGeometry(span, height, thickness), material, 0, 0, side * offset, false));
+      group.add(mesh(new THREE.BoxGeometry(thickness, height, span), material, side * offset, 0, 0, false));
+    }
+    return group;
   }
 
   cell(index) {
@@ -524,7 +530,7 @@ export class Table {
     this.lit = new Set(cells);
     this.highlight.clear();
     for (const cell of cells) {
-      const ring = this.focusRing.clone();
+      const ring = this.highlightRing.clone();
       ring.visible = true;
       ring.position.copy(this.cell(cell));
       ring.position.y = .385;
@@ -776,11 +782,22 @@ export class Table {
         at.y += Math.sin(t * Math.PI) * .28;
       } else {
         piece.mesh.quaternion.copy(piece.rotation);
-        if (piece.id === this.selected) at.y += .16;
+        if (piece.id === this.selected && this.focused >= 0 && this.focused < this.cells.length) {
+          const hoverAt = this.destination(this.focused);
+          hoverAt.y += .30 + Math.sin(now * 0.007) * 0.035;
+          at.copy(old).lerp(hoverAt, 0.38);
+          moving = true;
+        } else if (piece.id === this.selected) {
+          at.y += .16;
+        }
         piece.mesh.scale.setScalar(piece.size * (this.lit.has(piece.id) ? 1.095 : 1));
       }
       if (t < 1 || !at.equals(old)) moving = true;
       old.copy(at);
+    }
+    if (this.focusRing.visible) {
+      this.focusRing.scale.setScalar(1 + Math.sin(now * 0.008) * 0.03);
+      moving = true;
     }
     for (const [id, piece] of this.extras) {
       if (piece.source) {

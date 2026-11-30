@@ -66,8 +66,8 @@ function getActiveScope() {
 
   const workshop = document.getElementById('workshop');
   if (workshop && !workshop.hidden) {
-    const ztip = workshop.querySelector('.ztip:not([hidden])');
-    if (ztip && ztip.querySelector('button:not(:disabled)') && isVisible(ztip)) return ztip;
+    const ztip = document.getElementById('ztip');
+    if (ztip && !ztip.hidden && isVisible(ztip)) return ztip;
     return workshop;
   }
 
@@ -155,7 +155,7 @@ export function createGamepadController(handlers) {
     } catch {}
   }
 
-  const PREFERRED_ORDER = ['#diff-play-btn', '#play', '.bag-card.unlocked', '.btn-gold', '.door-main', '.ztip-action', '.btn-continue'];
+  const PREFERRED_ORDER = ['.ztip-action', '#diff-play-btn', '#play', '.bag-card.unlocked', '.exhibit', '.wall-tile', '.btn-gold', '.door-main', '.btn-continue'];
 
   function pickDefaultFocus(scope) {
     const list = focusablesIn(scope);
