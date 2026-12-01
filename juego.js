@@ -3,7 +3,7 @@ import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.
 import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
 import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt } from './reglas.js?v=esmaltes-34';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-34';
 import { uniqueDice } from './unicos.js?v=esmaltes-34';
 import { MarketUI } from './mercado.js?v=esmaltes-34';
 import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-34';
@@ -271,7 +271,9 @@ const save = () => {
 const ongoing = () => run && run.phase !== 'lost';
 const ready = () => playing && !modal && !resolution && !lockUntil && run.phase === 'play';
 const at = id => id >= UNIQUE && id < UNIQUE + 3 ? run.uniqueRack?.[id - UNIQUE] : id >= HAND && id < POWER ? run.hand[id - HAND] : id >= 0 && id < HAND ? run.board[id] : null;
-const movable = id => isFresh(at(id));
+const movable = id => { const die = at(id); return isFresh(die) && !die.locked; };
+const hasCellTip = (state, cell) => cell >= 0 && cell < (state?.board?.length ?? 0) &&
+  Boolean(cellModAt(state, cell) || bossCellAt(state, cell) || state.board[cell]?.locked);
 
 function setCodex(open, focus = false) {
   codexOpen = open;
@@ -693,12 +695,12 @@ function nextMosaic() {
 }
 
 function render() {
-  const stage = stageAt(run.stage, run.difficulty ?? 0);
+  const boss = bossAt(run);
+  const stage = stageAt(run.stage, run.difficulty ?? 0, boss);
   const score = resolution?.score ?? preview(run);
   const points = resolution ? run.points - score.total : run.points;
   const dimensions = run.cols === 4 ? `${run.cols} × ${run.rows}` : `${run.rows} × ${run.cols}`;
   const progress = run.endless ? message`Modo libre · Mosaico ${run.stage + 1}` : message`Mosaico ${run.stage + 1}/${campaignLength}`;
-  const boss = bossAt(run);
   const finalBoss = boss && !run.endless && run.stage === campaignLength - 1;
   const diffBadge = ` · Niv. ${(run.difficulty ?? 0) + 1}`;
   $('stage-label').textContent = `${boss ? (finalBoss ? `${t('Jefe final')} · ` : `${t('Jefe')} · `) : ''}${progress} · ${dimensions}${diffBadge}`;
@@ -796,7 +798,7 @@ function render() {
   $('confirm').setAttribute('aria-label', message`Puntuar la jugada, ${total} puntos`);
   $('pause').disabled = Boolean(resolution);
   $('collection-button').disabled = Boolean(resolution);
-  $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]);
+  $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]) || Boolean(run.board[selected].locked);
   $('hint').textContent = hint(score.count);
   table.mount(run.powers, run.comboLevels);
   table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps], score.stainedCell);
@@ -839,7 +841,7 @@ function updateFocus() {
   const cell = hovered >= 0 && hovered < HAND && (canTarget(hovered) || run.board[hovered]?.stone && run.chisels) ? hovered : focused;
   table.focus(selected, cell);
   if (!pointer && !pinned && playing) {
-    const inspectCell = cell >= 0 && cell < HAND && cellModAt(run, cell) ? cell : -1;
+    const inspectCell = hasCellTip(run, cell) ? cell : -1;
     if (inspectCell >= 0) showCell(inspectCell);
     else if (tooltipCell >= 0) showCell(-1);
   }
@@ -945,9 +947,12 @@ function showPlate(index, pin = false) {
 
 function showCell(cell, pin = false) {
   const element = $('power-tooltip');
+  const bossCell = cell >= 0 && cell < run?.board?.length ? bossCellAt(run, cell) : null;
+  const locked = cell >= 0 && cell < run?.board?.length && Boolean(run.board[cell]?.locked);
   const mod = cell >= 0 && cell < run?.board?.length ? cellModAt(run, cell) : null;
-  tooltipCell = mod ? cell : -1;
-  if (!mod) {
+  const hasInfo = Boolean(bossCell || locked || mod);
+  tooltipCell = hasInfo ? cell : -1;
+  if (!hasInfo) {
     if (tooltip < 0 && tooltipPlate < 0) element.hidden = true;
     return;
   }
@@ -956,13 +961,26 @@ function showCell(cell, pin = false) {
   table?.selectPower(-1);
   pinned = Boolean(pin);
   element.hidden = false;
-  const def = cellMods[mod.type];
-  const accents = { fragile: '#d97706', double: '#60a5fa', gold: '#facc15', glaze: glazes[mod.color]?.color || '#6aebdc' };
-  const desc = mod.type === 'glaze'
-    ? message`Tiñe de ${t(glazes[mod.color].name).toLowerCase()} el dado nuevo colocado aquí.`
-    : t(def.text);
-  element.style.setProperty('--rarity', accents[mod.type] || '#6aebdc');
-  element.innerHTML = `<small class="tooltip-kicker">${t('Casilla especial')}</small><strong>${t(def.name)}</strong><span>${desc}</span>`;
+  if (locked) {
+    element.style.setProperty('--rarity', '#dc2626');
+    element.innerHTML = `<small class="tooltip-kicker">${t('Jefe')}</small><strong>${t('Dado impuesto')}</strong><span>${t('No se puede mover ni devolver a la mano este turno.')}</span>`;
+  } else if (bossCell) {
+    const info = {
+      rift: { color: '#ef4444', name: 'Casilla destruida', text: 'No se pueden colocar dados aquí. Las líneas y colores siguen contando.' },
+      portal: { color: '#a855f7', name: 'Portal', text: 'Al puntuar, intercambia su contenido con el otro portal.' },
+      petrify: { color: '#94a3b8', name: 'Casilla petrificante', text: 'Convierte en piedra al instante cualquier dado colocado aquí.' },
+    }[bossCell];
+    element.style.setProperty('--rarity', info.color);
+    element.innerHTML = `<small class="tooltip-kicker">${t('Jefe')}</small><strong>${t(info.name)}</strong><span>${t(info.text)}</span>`;
+  } else {
+    const def = cellMods[mod.type];
+    const accents = { fragile: '#d97706', double: '#60a5fa', gold: '#facc15', glaze: glazes[mod.color]?.color || '#6aebdc' };
+    const desc = mod.type === 'glaze'
+      ? message`Tiñe de ${t(glazes[mod.color].name).toLowerCase()} el dado nuevo colocado aquí.`
+      : t(def.text);
+    element.style.setProperty('--rarity', accents[mod.type] || '#6aebdc');
+    element.innerHTML = `<small class="tooltip-kicker">${t('Casilla especial')}</small><strong>${t(def.name)}</strong><span>${desc}</span>`;
+  }
   positionPower();
 }
 
@@ -1638,7 +1656,7 @@ canvas.addEventListener('pointermove', event => {
   if (!pointer && !pinned && event.pointerType === 'mouse' && previous !== hovered) {
     if (hovered >= POWER && hovered < UNIQUE) { showPlate(-1); showCell(-1); showPower(hovered - POWER); }
     else if (hovered >= PLATE && hovered < PLATE + 9) { showPower(-1); showCell(-1); showPlate(hovered - PLATE); }
-    else if (hovered >= 0 && hovered < HAND && cellModAt(run, hovered)) { showPower(-1); showPlate(-1); showCell(hovered); }
+    else if (hasCellTip(run, hovered)) { showPower(-1); showPlate(-1); showCell(hovered); }
     else { showPower(-1); showPlate(-1); showCell(-1); }
   }
   canvas.style.cursor = pointer?.drag ? 'grabbing' : hovered >= 0 ? 'pointer' : 'default';
@@ -1677,7 +1695,7 @@ canvas.addEventListener('pointerup', event => {
     } else if (gesture.target < HAND && (selected >= HAND || selected >= UNIQUE) && canTarget(gesture.target)) {
       applyCell(gesture.target);
     } else if (gesture.movable) select(gesture.target);
-    else if (!applyCell(gesture.target) && gesture.target >= 0 && gesture.target < HAND && cellModAt(run, gesture.target)) {
+    else if (!applyCell(gesture.target) && hasCellTip(run, gesture.target)) {
       if (gesture.wasCell !== gesture.target) showCell(gesture.target, true);
     }
   }
@@ -1902,7 +1920,7 @@ function handleBoardPadAction(code) {
     }
     if (!applyCell(focused)) {
       if (movable(focused)) select(focused);
-      else if (cellModAt(run, focused)) {
+      else if (hasCellTip(run, focused)) {
         if (pinned && tooltipCell === focused) { pinned = false; showCell(-1); }
         else showCell(focused, true);
       }

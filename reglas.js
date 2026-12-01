@@ -83,11 +83,24 @@ export const bosses = {
   whitewash: { name: 'La cal', text: () => 'Los colores no multiplican: no hay monocolor, colores distintos ni resonancia cobalto.' },
   slumber: { name: 'El sueño del sultán', text: () => 'Tus azulejos de poder no funcionan en este mosaico.' },
   balance: { name: 'La balanza', text: () => 'Los dados con número impar no suman sus puntos.' },
+  forced: { name: 'El dado impuesto', text: () => 'Al inicio de cada turno, coloca un dado de tu mano en una casilla al azar y no puedes quitarlo.' },
+  portal: { name: 'Los portales', text: () => 'Cada turno abre dos portales; tras puntuar, intercambian los dados que estén en ellos.' },
+  petrify: { name: 'La medusa', text: () => 'Cada turno marca casillas que convierten en piedra al instante cualquier dado que coloques ahí.' },
+  wall: { name: 'La muralla', text: () => 'Sin regla especial, pero la meta de puntos es un 35% más alta.' },
+  rift: { name: 'La grieta', text: () => 'Una casilla al azar queda destruida todo el mosaico. Las líneas y colores siguen contando en su fila y columna.' },
+  toll: { name: 'El peaje', text: () => 'Cada dado que puntúe cuesta 1 de oro (tu oro puede quedar en negativo).' },
 };
 export const isBossStage = stage => (stage + 1) % BOSS_EVERY === 0;
 export const bossAt = (state, stage = state.stage) => isBossStage(stage) ? state.bosses?.[(stage + 1) / BOSS_EVERY - 1] ?? null : null;
 export const bossText = boss => bosses[boss.key].text(boss);
 const bossKey = state => bossAt(state)?.key;
+export function bossCellAt(state, cell) {
+  if (!state?.bossData || cell < 0) return null;
+  if (state.bossData.rift === cell) return 'rift';
+  if (state.bossData.portals?.includes(cell)) return 'portal';
+  if (state.bossData.petrify?.includes(cell)) return 'petrify';
+  return null;
+}
 
 function rollBoss(state, random) {
   const recent = state.bosses.slice(-2).map(boss => boss.key);
@@ -122,7 +135,7 @@ export function getComboValue(state, key) {
   return def.basePoints + (level - 1) * def.gainPerLevel;
 }
 
-export function stageAt(index, difficulty = 0) {
+export function stageAt(index, difficulty = 0, boss = null) {
   const group = Math.floor(index / 3);
   const cols = group < 2 ? 3 : 4;
   const rows = group === 0 ? 2 : group < 3 ? 3 : 4;
@@ -130,6 +143,7 @@ export function stageAt(index, difficulty = 0) {
   if (difficulty >= 1) goal = Math.round(goal * 1.20);
   if (difficulty >= 4) goal = Math.round(goal * 1.20);
   if (difficulty >= 5 && isBossStage(index)) goal = Math.round(goal * 1.15);
+  if (boss?.key === 'wall') goal = Math.round(goal * 1.35);
   return { name: names[index % names.length], cols, rows, goal, turns: index < 6 ? 4 : 5 };
 }
 
@@ -153,9 +167,39 @@ function replenish(state, random) {
   return drawn;
 }
 
+function rollBossCells(state, count, random, { emptyOnly = false } = {}) {
+  const all = Array.from({ length: state.board.length }, (_, cell) => cell)
+    .filter(cell => cell !== state.bossData?.rift && (!emptyOnly || state.board[cell] === null));
+  const plain = all.filter(cell => !state.cellMods?.[cell]);
+  const pool = plain.length >= count ? plain : all;
+  return choose(pool, Math.min(count, pool.length), random);
+}
+
+function setupBossTurn(state, random) {
+  const key = bossKey(state);
+  if (key === 'portal') {
+    state.bossData = { ...state.bossData, portals: rollBossCells(state, 2, random) };
+  } else if (key === 'petrify') {
+    const emptyCount = state.board.filter((die, cell) => die === null && cell !== state.bossData?.rift).length;
+    const count = Math.min(2, Math.max(0, emptyCount - 1));
+    state.bossData = { ...state.bossData, petrify: count ? rollBossCells(state, count, random, { emptyOnly: true }) : [] };
+  } else if (key === 'forced') {
+    const slots = state.hand.map((die, slot) => die ? slot : -1).filter(slot => slot >= 0);
+    const empty = state.board.map((die, cell) => die === null && cell !== state.bossData?.rift ? cell : -1).filter(cell => cell >= 0);
+    if (slots.length && empty.length) {
+      const slot = slots[Math.floor(random() * slots.length)];
+      const cell = empty[Math.floor(random() * empty.length)];
+      const die = state.hand[slot];
+      die.locked = true;
+      state.board[cell] = die;
+      state.hand[slot] = null;
+    }
+  }
+}
+
 function startStage(state, random) {
-  const stage = stageAt(state.stage, state.difficulty ?? 0);
   ensureBoss(state, state.stage, random);
+  const stage = stageAt(state.stage, state.difficulty ?? 0, bossAt(state));
   state.phase = 'play';
   state.cols = stage.cols;
   state.rows = stage.rows;
@@ -169,6 +213,7 @@ function startStage(state, random) {
   if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
   state.board = Array(state.rows * state.cols).fill(null);
   state.cellMods = rollCellMods(state, random);
+  state.bossData = bossKey(state) === 'rift' ? { rift: rollBossCells(state, 1, random)[0] } : null;
   state.market = null;
   state.forgeHand = [];
 
@@ -191,7 +236,9 @@ function startStage(state, random) {
   });
 
   stockBag(state, state.stage > 0, random);
-  return [...replenish(state, random), ...uniqueRolls];
+  const drawn = replenish(state, random);
+  setupBossTurn(state, random);
+  return [...drawn, ...uniqueRolls];
 }
 
 const defaultComboLevels = () => ({ pair: 1, trio: 1, quartet: 1, straight: 1, longStraight: 1, line: 1, mono: 1, chromatic: 1, panel: 1 });
@@ -225,10 +272,20 @@ export function newRun(deck = 'classic', difficulty = 0, random = Math.random) {
 }
 
 export function canPlace(state, slot, cell, fromUnique = false) {
+  if (cell === state.bossData?.rift) return false;
   const target = state.board[cell];
   const source = fromUnique ? state.uniqueRack?.[slot] : state.hand[slot];
   return state.phase === 'play' && Boolean(source) &&
-    (target === null || (isFresh(target) && (target.isUnique ? !state.uniqueRack?.[target.uniqueIndex] : !state.hand[target.slot])));
+    (target === null || (isFresh(target) && !target.locked && (target.isUnique ? !state.uniqueRack?.[target.uniqueIndex] : !state.hand[target.slot])));
+}
+
+function maybePetrify(state, cell) {
+  const die = state.board[cell];
+  if (!die || !state.bossData?.petrify?.includes(cell)) return;
+  const spec = getDieSpec(state, die);
+  die.fixed = true;
+  die.stone = !spec?.eternal;
+  delete die.locked;
 }
 
 export function place(state, slot, cell, fromUnique = false) {
@@ -242,23 +299,28 @@ export function place(state, slot, cell, fromUnique = false) {
     state.board[cell] = state.hand[slot];
     state.hand[slot] = null;
   }
+  maybePetrify(state, cell);
   return true;
 }
 
 export function canMove(state, from, to) {
+  if (from === state.bossData?.rift || to === state.bossData?.rift) return false;
   const target = state.board[to];
-  return state.phase === 'play' && from !== to && isFresh(state.board[from]) && (target === null || isFresh(target));
+  return state.phase === 'play' && from !== to && isFresh(state.board[from]) && !state.board[from].locked &&
+    (target === null || (isFresh(target) && !target.locked));
 }
 
 export function move(state, from, to) {
   if (!canMove(state, from, to)) return false;
   [state.board[from], state.board[to]] = [state.board[to], state.board[from]];
+  maybePetrify(state, from);
+  maybePetrify(state, to);
   return true;
 }
 
 export function recall(state, cell) {
   const die = state.board[cell];
-  if (state.phase !== 'play' || !isFresh(die)) return false;
+  if (state.phase !== 'play' || !isFresh(die) || die.locked) return false;
   delete die.extra;
   delete die.numberChanged;
   if (die.isUnique) {
@@ -355,6 +417,8 @@ function numericPatterns(state, board, cells, column) {
 }
 
 function evaluateLine(state, board, cells, column, axis, score, stones, stainedCell = -1) {
+  if (state.bossData?.rift != null) cells = cells.filter(cell => cell !== state.bossData.rift);
+  if (!cells.length) return;
   const dice = cells.map(cell => board[cell]);
   if (!dice.some(isFresh)) return;
   const numeric = numericPatterns(state, board, cells, column);
@@ -521,10 +585,10 @@ export function preview(state) {
   if ((state.chiselCount || 0) > 0 && has(state, 'chiselDust')) {
     score.colorSteps.push({ name: 'Polvo de cincel', add: state.chiselCount * 12, cells: [] });
   }
-  if (board.every(Boolean)) {
-    const cells = board.map((_, index) => index);
-    score.numberSteps.push({ combo: 'panel', name: 'Panel completo', points: getComboValue(state, 'panel'), cells });
-    if (has(state, 'alhambra')) score.colorSteps.push({ name: 'Gran Alhambra', factor: 1.35, cells });
+  const panelCells = board.map((_, index) => index).filter(index => index !== state.bossData?.rift);
+  if (panelCells.length && panelCells.every(index => Boolean(board[index]))) {
+    score.numberSteps.push({ combo: 'panel', name: 'Panel completo', points: getComboValue(state, 'panel'), cells: panelCells });
+    if (has(state, 'alhambra')) score.colorSteps.push({ name: 'Gran Alhambra', factor: 1.35, cells: panelCells });
   }
   if (has(state, 'nasridStar') && score.numberSteps.some(step => Boolean(step.combo)) &&
       score.colorSteps.some(step => step.combo === 'mono' || step.combo === 'chromatic')) {
@@ -535,6 +599,7 @@ export function preview(state) {
     score.order = order;
     score.gold += order.gold;
   }
+  if (bossKey(state) === 'toll') score.gold -= score.count;
   score.base = [...score.dieSteps, ...score.numberSteps].reduce((sum, item) => sum + item.points, 0);
   score.multiplier = score.colorSteps.reduce((multiplier, item) => item.factor ? multiplier * item.factor : multiplier + item.add / 100, 1);
   score.total = Math.round(score.base * score.multiplier);
@@ -603,6 +668,7 @@ export function commit(state, random = Math.random) {
     } else if (cellModAt(state, cell)?.type === 'fragile' && !spec?.eternal) {
       state.board[cell] = null;
     } else {
+      delete die.locked;
       die.fixed = true;
       die.stone = !spec?.eternal;
     }
@@ -620,6 +686,10 @@ export function commit(state, random = Math.random) {
       if (tCell >= 0 && state.board[tCell]?.stone) state.board[tCell] = null;
     }
   }
+  if (bossKey(state) === 'portal' && state.bossData?.portals?.length === 2) {
+    const [c1, c2] = state.bossData.portals;
+    [state.board[c1], state.board[c2]] = [state.board[c2], state.board[c1]];
+  }
   // Re-roll unplayed unique dice in uniqueRack
   const reRolledUniques = [];
   if (Array.isArray(state.uniqueRack)) {
@@ -634,13 +704,15 @@ export function commit(state, random = Math.random) {
       }
     }
   }
-  const blocked = state.board.every(Boolean) && (!state.chisels || !state.board.some(die => die.stone));
+  const playable = state.board.filter((_, cell) => cell !== state.bossData?.rift);
+  const blocked = playable.every(Boolean) && (!state.chisels || !playable.some(die => die?.stone));
   if (state.points >= state.goal) {
     state.results.push(state.points);
     if (state.stage + 1 === campaignLength && !state.endless) state.phase = 'won';
     else openShop(state, random);
   } else if (!state.turns || blocked) state.phase = 'lost';
   const drawn = state.phase === 'play' ? replenish(state, random) : [];
+  if (state.phase === 'play') setupBossTurn(state, random);
   score.drawn = [...drawn, ...reRolledUniques];
   return score;
 }
@@ -771,14 +843,25 @@ function validSpec(spec) {
 const validBoss = boss => Boolean(boss && hasOwn(bosses, boss.key) && (boss.key !== 'eclipse' || basicColors.includes(boss.color)));
 const validCellMod = mod => mod === null || Boolean(mod && (['fragile', 'double', 'gold'].includes(mod.type) ||
   (mod.type === 'glaze' && basicColors.includes(mod.color))));
+const validBossData = (data, len) => {
+  if (data == null) return true;
+  if (typeof data !== 'object') return false;
+  const inBounds = c => Number.isInteger(c) && c >= 0 && c < len;
+  if (data.rift != null && !inBounds(data.rift)) return false;
+  if (data.portals != null && (!Array.isArray(data.portals) || !data.portals.every(inBounds))) return false;
+  if (data.petrify != null && (!Array.isArray(data.petrify) || !data.petrify.every(inBounds))) return false;
+  return true;
+};
 
 export function validSave(state) {
   if (state?.version !== 7 || !hasOwn(decks, state.deck) ||
       (state.difficulty != null && (!Number.isInteger(state.difficulty) || state.difficulty < 0 || state.difficulty > 5)) ||
       !Array.isArray(state.bosses) || !state.bosses.every(validBoss) || !['play', 'shop', 'won', 'lost'].includes(state.phase) || !Number.isSafeInteger(state.goal) || state.goal < 1 ||
-      ![state.stage, state.points, state.turns, state.maxTurns, state.gold, state.chisels].every(value => Number.isSafeInteger(value) && value >= 0) ||
+      !Number.isSafeInteger(state.gold) ||
+      ![state.stage, state.points, state.turns, state.maxTurns, state.chisels].every(value => Number.isSafeInteger(value) && value >= 0) ||
       ![3, 4].includes(state.cols) || ![2, 3, 4].includes(state.rows) || !Array.isArray(state.board) || state.board.length !== state.rows * state.cols ||
       (state.cellMods != null && (!Array.isArray(state.cellMods) || state.cellMods.length !== state.board.length || !state.cellMods.every(validCellMod))) ||
+      !validBossData(state.bossData, state.board.length) ||
       !Array.isArray(state.hand) || state.hand.length !== handSize || !Array.isArray(state.bag) || !Array.isArray(state.powers) ||
       !Array.isArray(state.results) || !Array.isArray(state.forgeHand) || !state.powers.every(key => hasOwn(powers, key)) ||
       state.powers.length > tileLimit || state.results.length !== state.stage + (['shop', 'won'].includes(state.phase) ? 1 : 0) || dieCount(state) < handSize ||

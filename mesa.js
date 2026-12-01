@@ -559,10 +559,16 @@ export class Table {
     this.dirty = true;
   }
 
-  syncCellMods(cellMods) {
+  syncCellMods(cellMods, bossData = null, board = null) {
     if (!this.tileMaterials) return;
     this.cells.forEach((tile, index) => {
-      const mod = cellMods?.[index] ?? null;
+      const isRift = bossData?.rift === index;
+      tile.visible = !isRift;
+      if (isRift) return;
+      const mod = board?.[index]?.locked ? { type: 'locked' }
+        : bossData?.portals?.includes(index) ? { type: 'portal' }
+        : bossData?.petrify?.includes(index) ? { type: 'petrify' }
+        : (cellMods?.[index] ?? null);
       if (!mod) {
         if (tile.material !== this.tileMaterials) tile.material = this.tileMaterials;
         return;
@@ -581,7 +587,7 @@ export class Table {
   sync(state, now, { roll = false, dissolve = false } = {}) {
     const { rows, cols } = state;
     if (rows !== this.rows || cols !== this.cols) this.configure(rows, cols);
-    this.syncCellMods(state.cellMods);
+    this.syncCellMods(state.cellMods, state.bossData, state.board);
     this.mount(state.powers, state.comboLevels);
     const { board } = projectBoard(state);
     this.stainedCell = stainedTarget(state, board);

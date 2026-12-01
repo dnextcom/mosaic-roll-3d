@@ -131,7 +131,7 @@ export class MarketUI {
     const boss = bossAt(this.run, next);
     // The next boss is announced here, with its rule one tap away.
     const goal = boss ? `<button type="button" class="boss-pill" data-tip="boss" data-key="${next}" aria-haspopup="dialog" aria-expanded="false">
-        ${icon('crown')}<span class="boss-pill-name">${t(bosses[boss.key].name)}</span><small>${message`Meta ${stageAt(next, this.run.difficulty ?? 0).goal}`}</small></button>`
+        ${icon('crown')}<span class="boss-pill-name">${t(bosses[boss.key].name)}</span><small>${message`Meta ${stageAt(next, this.run.difficulty ?? 0, boss).goal}`}</small></button>`
       : `<span class="goal-pill">${icon('star')}${t('Meta')} <strong>${stageAt(next, this.run.difficulty ?? 0).goal}</strong></span>`;
 
     let nextBtn;
@@ -224,7 +224,7 @@ export class MarketUI {
       const boss = bossAt(run, key);
       return { color: '#f0a184', html: `<div class="ztip-card"><span class="ztip-emblem" aria-hidden="true">${icon('crown')}</span><div class="ztip-text">
         <small class="ztip-kicker">${message`Jefe · mosaico ${key + 1}`}</small><strong id="ztip-title">${t(bosses[boss.key].name)}</strong><p>${displayBossRule(boss, bossText)}</p>
-        <p class="ztip-plain">${message`Meta ${stageAt(key, this.run.difficulty ?? 0).goal}. Vencerlo da ${BOSS_GOLD} de oro extra.`}</p></div></div>` };
+        <p class="ztip-plain">${message`Meta ${stageAt(key, this.run.difficulty ?? 0, boss).goal}. Vencerlo da ${BOSS_GOLD} de oro extra.`}</p></div></div>` };
     }
     if (kind === 'combo') {
       const spec = run.market.dice[key];

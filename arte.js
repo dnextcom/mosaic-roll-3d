@@ -499,6 +499,9 @@ export function cellTileArt(mod) {
     fragile: { bg0: '#f5e7cb', bg1: '#dfd0af', border: '#b45309', accent: '#d97706', ink: '#6b2f09' },
     double: { bg0: '#fff8e2', bg1: '#e6d7b8', border: '#1d4ed8', accent: '#f59e0b', ink: '#1e3a8a' },
     gold: { bg0: '#fff8d6', bg1: '#f2dc8c', border: '#b45309', accent: '#eab308', ink: '#713f12' },
+    portal: { bg0: '#2e1065', bg1: '#1e1b4b', border: '#a855f7', accent: '#22d3ee', ink: '#e9d5ff' },
+    petrify: { bg0: '#cbd5e1', bg1: '#94a3b8', border: '#475569', accent: '#334155', ink: '#0f172a' },
+    locked: { bg0: '#e2e8f0', bg1: '#cbd5e1', border: '#334155', accent: '#dc2626', ink: '#1e293b' },
     glaze: (() => {
       const g = glazes[mod.color] || glazes[0];
       return { bg0: g.light, bg1: '#ede9df', border: g.color, accent: g.color, ink: g.ink };
@@ -575,6 +578,34 @@ export function cellTileArt(mod) {
     ctx.beginPath();
     ctx.arc(64, 64, 10, 0, Math.PI * 2);
     ctx.fill();
+  } else if (mod.type === 'portal') {
+    for (const [r, col, w] of [[42, '#a855f7', 5], [30, '#22d3ee', 4], [18, '#e9d5ff', 3]]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.arc(64, 64, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.arc(64, 64, 8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mod.type === 'petrify') {
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(64, 64, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(42, 42); ctx.lineTo(64, 64); ctx.lineTo(86, 46);
+    ctx.moveTo(64, 64); ctx.lineTo(52, 88);
+    ctx.stroke();
+  } else if (mod.type === 'locked') {
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(24, 24, 80, 80);
   }
   const result = { map: texture(canvas), url: canvas.toDataURL(), accent: s.accent };
   cellTiles.set(key, result);
