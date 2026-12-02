@@ -24,32 +24,15 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - uses: actions/configure-pages@v5
-      - name: Versionar push automáticamente (0.1.x)
+      - name: Leer versión (sin crear tag automático)
         run: |
-          HEAD_TAG=$(git tag --points-at HEAD --list 'v0.1*' | head -n 1)
+          HEAD_TAG=$(git tag --points-at HEAD --list 'v*' | head -n 1)
           if [ -n "$HEAD_TAG" ]; then
             NEXT_VER="${HEAD_TAG#v}"
+          elif [ -f VERSION ]; then
+            NEXT_VER="$(tr -d '[:space:]' < VERSION)"
           else
-            BASE_MM="0.1"
-            MAX_PATCH=0
-            if [ -f VERSION ]; then
-              VFILE=$(tr -d '[:space:]' < VERSION)
-              if [[ "$VFILE" =~ ^([0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
-                BASE_MM="${BASH_REMATCH[1]}"
-                MAX_PATCH="${BASH_REMATCH[2]}"
-              fi
-            fi
-            for T in $(git tag -l "v${BASE_MM}.*"); do
-              P="${T#v${BASE_MM}.}"
-              if [[ "$P" =~ ^[0-9]+$ ]] && [ "$P" -gt "$MAX_PATCH" ]; then
-                MAX_PATCH="$P"
-              fi
-            done
-            NEXT_VER="${BASE_MM}.$((MAX_PATCH + 1))"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag "v$NEXT_VER"
-            git push origin "v$NEXT_VER"
+            NEXT_VER="0.2.${{ github.run_number }}"
           fi
           echo "APP_VERSION=$NEXT_VER" >> "$GITHUB_ENV"
       - name: Preparar archivos del juego
