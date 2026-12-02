@@ -455,7 +455,7 @@ function openDifficultyScreen(deckKey) {
   const prog = getProgression();
   const maxCompleted = prog.completed[deckKey] ?? -1;
   const maxAvailable = Math.min(5, maxCompleted + 1);
-  bagDifficulties[deckKey] = Math.min(maxAvailable, Math.max(0, bagDifficulties[deckKey] ?? (maxCompleted >= 0 ? maxCompleted + 1 : 0)));
+  bagDifficulties[deckKey] = Math.min(maxAvailable, Math.max(0, bagDifficulties[deckKey] ?? 0));
   selectedDiffLevel = bagDifficulties[deckKey];
 
   const deck = decks[deckKey];
@@ -552,7 +552,7 @@ function updateDifficultyDetails(level, maxAvailable) {
       { text: t('Reglas estándar del alfarero: metas base de 55 a 350 puntos.'), lvl: 0 },
       { text: t('Metas de puntuación +20% en cada mosaico y 1 casilla especial aleatoria.'), lvl: 1 },
       { text: t('Economía austera: ~30% menos de oro base en el zoco y turnos sobrantes a la mitad.'), lvl: 2 },
-      { text: t('Horno de pago: cocer una mejora cuesta 6 de oro (el horno es saltable).'), lvl: 3 },
+      { text: t('Horno de pago: cocer una mejora cuesta 3 de oro (el horno es saltable).'), lvl: 3 },
       { text: t('Metas de puntuación +20% acumulativo (+44% sobre base) y hasta 2 casillas especiales.'), lvl: 4 },
       { text: t('El Juicio del Sultán: empiezas con solo 1 cincel por mosaico (-1) y los jefes exigen +15% de puntos adicional.'), lvl: 5 }
     ];

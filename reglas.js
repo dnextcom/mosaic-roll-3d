@@ -8,7 +8,7 @@ export const difficulties = [
   { level: 0, name: 'Barro cocido', title: 'Normal', text: 'Reglas estándar del alfarero.' },
   { level: 1, name: 'Esmalte de cobre', title: 'Puntos +20%', text: 'La exigencia aumenta (+20% en metas) y aparecen casillas especiales en el tablero.' },
   { level: 2, name: 'Esmalte de plata', title: 'Economía austera', text: 'Menos oro en el zoco (~30% menos de recompensa base y turnos sobrantes a la mitad).' },
-  { level: 3, name: 'Esmalte de oro', title: 'Horno de pago', text: 'Cocer una mejora en el horno cuesta 6 de oro. El horno se puede saltar.' },
+  { level: 3, name: 'Esmalte de oro', title: 'Horno de pago', text: 'Cocer una mejora en el horno cuesta 3 de oro. El horno se puede saltar.' },
   { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +44%', text: 'Las metas suben otro +20% acumulativo y pueden salir hasta 2 casillas especiales.' },
   { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Solo 1 cincel inicial por mosaico y los jefes exigen un +15% de puntos adicional.' },
 ];
@@ -799,7 +799,7 @@ export function sellTile(state, key) {
   return true;
 }
 
-export const OVEN_COST = 6;
+export const OVEN_COST = 3;
 export const ovenCost = state => ((state?.difficulty ?? 0) >= 3 ? OVEN_COST : 0);
 
 export function canForge(state, key, ids, color) {
