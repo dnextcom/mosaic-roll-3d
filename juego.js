@@ -390,7 +390,7 @@ function enter(roll = []) {
 }
 
 const DECK_ORDER = ['classic', 'saffron', 'even', 'relics'];
-const bagDifficulties = { classic: 0, saffron: 0, even: 0, relics: 0 };
+const bagDifficulties = {};
 
 function getProgression() {
   try {
@@ -455,7 +455,7 @@ function openDifficultyScreen(deckKey) {
   const prog = getProgression();
   const maxCompleted = prog.completed[deckKey] ?? -1;
   const maxAvailable = Math.min(5, maxCompleted + 1);
-  bagDifficulties[deckKey] = Math.min(maxAvailable, Math.max(0, bagDifficulties[deckKey] ?? 0));
+  bagDifficulties[deckKey] = Math.min(maxAvailable, Math.max(0, bagDifficulties[deckKey] ?? maxAvailable));
   selectedDiffLevel = bagDifficulties[deckKey];
 
   const deck = decks[deckKey];
