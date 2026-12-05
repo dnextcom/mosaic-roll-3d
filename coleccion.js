@@ -98,11 +98,18 @@ function groupDice(bag) {
   return [...groups.values()].sort((a, b) => b.spec.rarity - a.spec.rarity || displayDie(a.spec).localeCompare(displayDie(b.spec), language));
 }
 
-function historyMarkup(history) {
+// History entries keep the die name, not its key; unique dice have distinct names (several share the same faces).
+const uniqueByName = new Map(Object.entries(uniqueDice).map(([key, die]) => [die.name, key]));
+const historyFaces = entry => {
+  const spec = { unique: uniqueByName.get(entry.item) };
+  return entry.faces.map(value => escapeHtml(String(formatFaceValue(spec, value)))).join(' · ');
+};
+
+export function historyMarkup(history) {
   if (!history.length) return `<p class="book-empty">${t('Las compras, ventas y mejoras del horno aparecerán aquí.')}</p>`;
   return `<ol class="ledger">${[...history].reverse().map(entry => `<li>
     <div><small>${message`Mosaico ${entry.stage + 1}`} · ${escapeHtml(t(entry.action))}</small><strong>${escapeHtml(displayItem(entry.item))}</strong>
-    ${entry.faces ? `<small aria-label="${t("Caras del dado")}">${entry.faces.join(' · ')}</small>` : ''}</div>
+    ${entry.faces ? `<small aria-label="${t("Caras del dado")}">${historyFaces(entry)}</small>` : ''}</div>
     <span class="${entry.gold > 0 ? 'ledger-earned' : 'ledger-spent'}">${entry.gold > 0 ? '+' : '−'}${Math.abs(entry.gold)} ${t('oro')}</span></li>`).join('')}</ol>`;
 }
 

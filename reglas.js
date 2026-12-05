@@ -841,6 +841,9 @@ function validSpec(spec) {
 }
 
 const validBoss = boss => Boolean(boss && hasOwn(bosses, boss.key) && (boss.key !== 'eclipse' || basicColors.includes(boss.color)));
+// History entries copy the faces of bought dice; unique dice may carry values above 6 or effect codes such as 'row:0'.
+const uniqueFaces = new Set(Object.values(uniqueDice).flatMap(die => die.faces));
+const validHistoryFace = value => (Number.isInteger(value) && value >= 1 && value <= 6) || uniqueFaces.has(value);
 const validCellMod = mod => mod === null || Boolean(mod && (['fragile', 'double', 'gold'].includes(mod.type) ||
   (mod.type === 'glaze' && basicColors.includes(mod.color))));
 const validBossData = (data, len) => {
@@ -869,7 +872,7 @@ export function validSave(state) {
       !Array.isArray(state.orders) || !state.orders.every(key => orders.some(order => order.key === key)) ||
       !Array.isArray(state.history) || !state.history.every(entry => entry && Number.isSafeInteger(entry.stage) && entry.stage >= 0 &&
         typeof entry.action === 'string' && typeof entry.item === 'string' && Number.isSafeInteger(entry.gold) &&
-        (entry.faces == null || Array.isArray(entry.faces) && entry.faces.length === 6 && entry.faces.every(value => Number.isInteger(value) && value >= 1 && value <= 6))) ||
+        (entry.faces == null || Array.isArray(entry.faces) && entry.faces.length === 6 && entry.faces.every(validHistoryFace))) ||
       !state.comboLevels || typeof state.comboLevels !== 'object' ||
       !state.comboCounts || typeof state.comboCounts !== 'object' ||
       !Number.isInteger(state.chiselCount) || state.chiselCount < 0 ||
