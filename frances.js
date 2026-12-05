@@ -693,4 +693,8 @@ export default {
   "Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.": "Sans valeur numérique. Donne +1 à +4 pièces d'or au décompte.",
   "Brocha": "Pinceau",
   "Sin valor numérico. Tiñe los dados activos de su fila o columna según su cara.": "Sans valeur numérique. Teint les dés actifs de sa ligne ou colonne selon sa face.",
+  "Relanzar": "Relancer",
+  "Relanzar la mano (R)": "Relancer la main (R)",
+  "Relanzar la mano por {0} de oro": "Relancer la main pour {0} or",
+  "Necesitas {0} de oro": "Il vous faut {0} or",
 };

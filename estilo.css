@@ -2129,3 +2129,36 @@ dialog[data-kind="options"] { --w: min(480px, calc(100vw - 20px)); }
 @media (prefers-reduced-motion: reduce) {
   .score-flames, .popup-flames { display: none; }
 }
+
+/* Reroll the hand for gold: a round button left of the tally. */
+.reroll {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; flex: none; width: 74px; height: 74px; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--glass-2); color: var(--ivory); cursor: pointer;
+  font: 500 10px/1 var(--font-kufi); letter-spacing: .12em; text-transform: uppercase;
+}
+.reroll [data-icon] { width: 20px; height: 20px; }
+.reroll-price { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-3); font-size: 13px; letter-spacing: 0; }
+.reroll-price .coin { width: 12px; height: 12px; }
+.reroll:hover { border-color: var(--gold-2); color: var(--gold-3); }
+.reroll.is-short { opacity: .55; }
+.reroll.is-short .reroll-price { color: var(--terra-2); }
+
+/* Big centred warnings («Has agotado las cargas del cincel») that rise and fade like the score. */
+.notice {
+  position: absolute; left: 50%; top: 40%; width: min(90vw, 640px); transform: translate(-50%, -50%); text-align: center;
+  color: var(--ivory); font: 400 clamp(34px, 6vw, 60px)/1.05 var(--font-serif); text-wrap: balance;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .9);
+  animation: notice-fade 2.1s var(--ease-out) forwards;
+}
+@keyframes notice-fade {
+  0% { opacity: 0; transform: translate(-50%, -38%) scale(.94); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  70% { opacity: 1; transform: translate(-50%, -56%); }
+  100% { opacity: 0; transform: translate(-50%, -66%); }
+}
+@media (prefers-reduced-motion: reduce) { .notice { animation: notice-fade-calm 2.1s linear forwards; } }
+@keyframes notice-fade-calm { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 760px) {
+  .reroll { width: 60px; height: 60px; font-size: 8.5px; }
+  .reroll [data-icon] { width: 17px; height: 17px; }
+}

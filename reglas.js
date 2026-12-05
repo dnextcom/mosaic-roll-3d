@@ -209,6 +209,7 @@ function startStage(state, random) {
   const baseChisels = (state.difficulty ?? 0) >= 5 ? 1 : 2;
   state.chisels = baseChisels + (has(state, 'chisel') ? 1 : 0);
   state.chiselCount = 0;
+  state.rerolls = 0;
   // The short-handed boss sends the fourth die of the tray back to the bag.
   if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
   state.board = Array(state.rows * state.cols).fill(null);
@@ -337,6 +338,32 @@ export function recall(state, cell) {
   state.hand[die.slot] = die;
   state.board[cell] = null;
   return true;
+}
+
+// Rerolling the hand costs 3, 5, 8, 13… gold within a mosaic: each price is the sum of the two before it.
+export function rerollPrice(count = 0) {
+  let price = 3, next = 5;
+  for (let i = 0; i < count; i++) [price, next] = [next, price + next];
+  return price;
+}
+
+export const canReroll = state => state.phase === 'play' && state.hand.some(Boolean) && state.gold >= rerollPrice(state.rerolls ?? 0);
+
+// Throws again every die still in the hand; dice already on the board keep their faces.
+export function reroll(state, random = Math.random) {
+  if (!canReroll(state)) return false;
+  const price = rerollPrice(state.rerolls ?? 0);
+  state.gold -= price;
+  state.rerolls = (state.rerolls ?? 0) + 1;
+  const slots = [];
+  state.hand.forEach((die, slot) => {
+    if (!die) return;
+    const face = Math.floor(random() * 6);
+    die.face = face;
+    die.value = state.bag[die.id].faces[face];
+    slots.push(slot);
+  });
+  return { price, slots };
 }
 
 export function chip(state, cell, random = Math.random) {
@@ -876,6 +903,7 @@ export function validSave(state) {
       !state.comboLevels || typeof state.comboLevels !== 'object' ||
       !state.comboCounts || typeof state.comboCounts !== 'object' ||
       !Number.isInteger(state.chiselCount) || state.chiselCount < 0 ||
+      (state.rerolls != null && (!Number.isSafeInteger(state.rerolls) || state.rerolls < 0)) ||
       !Array.isArray(state.uniques) || state.uniques.length > 3) return false;
   const active = [...state.board, ...state.hand].filter(Boolean);
   return state.bag.every(spec => spec === null || validSpec(spec)) &&

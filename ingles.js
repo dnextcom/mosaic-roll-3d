@@ -609,4 +609,8 @@ export default {
   "Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.": "No numeric value. Grants +1 to +4 gold on score.",
   "Brocha": "Brush",
   "Sin valor numérico. Tiñe los dados activos de su fila o columna según su cara.": "No numeric value. Tints active dice in its row or column according to its face.",
+  "Relanzar": "Reroll",
+  "Relanzar la mano (R)": "Reroll the hand (R)",
+  "Relanzar la mano por {0} de oro": "Reroll the hand for {0} gold",
+  "Necesitas {0} de oro": "You need {0} gold",
 };

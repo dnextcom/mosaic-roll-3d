@@ -3,7 +3,7 @@ import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.
 import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
 import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-34';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=esmaltes-34';
 import { uniqueDice } from './unicos.js?v=esmaltes-34';
 import { MarketUI } from './mercado.js?v=esmaltes-34';
 import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-34';
@@ -107,6 +107,18 @@ function tickCounters(now) {
 function resetCounters() {
   counters.clear();
   for (const id of ['score', 'gold-count']) delete $(id).dataset.value;
+}
+
+// Large centred warning that rises and fades on its own, like the score numbers.
+function announce(text) {
+  const holder = $('popups');
+  holder.querySelector('.notice')?.remove();
+  const element = document.createElement('span');
+  element.className = 'notice';
+  element.textContent = text;
+  element.addEventListener('animationend', () => element.remove(), { once: true });
+  holder.append(element);
+  $('notice-live').textContent = text;
 }
 
 function popup(text, cells = [], kind = '', extra = null) {
@@ -799,6 +811,11 @@ function render() {
   $('pause').disabled = Boolean(resolution);
   $('collection-button').disabled = Boolean(resolution);
   $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]) || Boolean(run.board[selected].locked);
+  const rerollCost = rerollPrice(run.rerolls ?? 0);
+  $('reroll').hidden = Boolean(resolution) || run.phase !== 'play' || !run.hand.some(Boolean);
+  $('reroll').classList.toggle('is-short', run.gold < rerollCost);
+  $('reroll-price').textContent = rerollCost;
+  $('reroll').setAttribute('aria-label', message`Relanzar la mano por ${rerollCost} de oro`);
   $('hint').textContent = hint(score.count);
   table.mount(run.powers, run.comboLevels);
   table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps], score.stainedCell);
@@ -877,6 +894,27 @@ function applyCell(cell, direct = true) {
     vibrate([15]);
     table.sync(run, now);
   }
+  save();
+  render();
+  return true;
+}
+
+// Throws the whole hand again for gold; the price grows 3, 5, 8, 13… within the mosaic.
+function rerollHand() {
+  if (!ready()) return false;
+  if (!canReroll(run)) {
+    if (run.hand.some(Boolean)) announce(message`Necesitas ${rerollPrice(run.rerolls ?? 0)} de oro`);
+    return false;
+  }
+  const result = reroll(run);
+  selected = armed = -1;
+  const now = performance.now();
+  const ids = result.slots.map(slot => run.hand[slot].id);
+  if (!reducedMotion.matches) lockUntil = now + ROLL_TIME;
+  table.sync(run, now, { roll: new Set(reducedMotion.matches ? [] : ids) });
+  note('roll');
+  vibrate([12]);
+  popup(`−${result.price}`, [], 'gold', { anchor: { x: table.width / 2, y: table.height * .8 } });
   save();
   render();
   return true;
@@ -1689,7 +1727,7 @@ canvas.addEventListener('pointerup', event => {
         note('pick');
       }
       render();
-      if (!run.chisels) $('hint').textContent = t('Has agotado las cargas del cincel.');
+      if (!run.chisels) announce(t('Has agotado las cargas del cincel.'));
     } else if (((gesture.target >= HAND && gesture.target < POWER) || gesture.target >= UNIQUE) && !gesture.movable && selected < HAND) {
       returnDie();
     } else if (gesture.target < HAND && (selected >= HAND || selected >= UNIQUE) && canTarget(gesture.target)) {
@@ -1731,6 +1769,11 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!ready() || pointer || event.altKey || event.ctrlKey || event.metaKey) return;
+  if ((event.key === 'r' || event.key === 'R') && !event.repeat) {
+    event.preventDefault();
+    rerollHand();
+    return;
+  }
   if (/^[1-4]$/.test(event.key)) {
     if (!event.repeat) {
       const slot = Number(event.key) - 1;
@@ -1783,6 +1826,7 @@ $('collection-button').addEventListener('click', () => showCollection());
 $('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); showCell(-1); });
 $('die-tooltip').addEventListener('click', () => { $('die-tooltip').hidden = true; });
 $('recall').addEventListener('click', returnDie);
+$('reroll').addEventListener('click', rerollHand);
 $('skip-score').addEventListener('click', () => finishScore());
 $('confirm').addEventListener('click', scoreTurn);
 $('codex-toggle').addEventListener('click', () => setCodex(!codexOpen));

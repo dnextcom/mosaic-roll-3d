@@ -66,6 +66,7 @@
         <canvas id="canvas" tabindex="0" aria-label="Tablero de dados 3D" aria-describedby="hint"></canvas>
         <div class="world-labels" id="world-labels" aria-hidden="true"></div>
         <div class="popups" id="popups" aria-hidden="true"></div>
+        <p class="sr-only" id="notice-live" role="status"></p>
         <div class="tooltip" id="power-tooltip" role="tooltip" hidden></div>
         <div class="tooltip tooltip-unique" id="die-tooltip" role="tooltip" hidden></div>
       </section>
@@ -131,6 +132,7 @@
         <p class="hint" id="hint" aria-live="polite"></p>
         <div class="dock-row">
           <button class="recall" type="button" id="recall" hidden><i data-icon="undo"></i>Retirar</button>
+          <button class="reroll" type="button" id="reroll" title="Relanzar la mano (R)" hidden><i data-icon="dice"></i><span class="reroll-word">Relanzar</span><span class="reroll-price"><i class="coin" aria-hidden="true"></i><b id="reroll-price">3</b></span></button>
           <section class="tally" id="tally" aria-live="polite" aria-label="Jugada">
             <span class="tally-kicker">Jugada</span>
             <strong class="tally-total" id="preview">+0</strong>

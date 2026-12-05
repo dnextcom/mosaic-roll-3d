@@ -605,4 +605,8 @@ export default {
   "Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.": "Sense valor numèric. Atorga de +1 a +4 d'or en puntuar.",
   "Brocha": "Brotxa",
   "Sin valor numérico. Tiñe los dados activos de su fila o columna según su cara.": "Sense valor numèric. Tenyeix els daus actius de la seua fila o columna segons la seua cara.",
+  "Relanzar": "Rellançar",
+  "Relanzar la mano (R)": "Rellançar la mà (R)",
+  "Relanzar la mano por {0} de oro": "Rellançar la mà per {0} d’or",
+  "Necesitas {0} de oro": "Necessites {0} d’or",
 };
