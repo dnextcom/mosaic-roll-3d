@@ -1276,6 +1276,72 @@ body[data-screen="workshop"] { overflow: hidden; }
 .kiln-result strong { color: var(--gold-3); font: italic 700 19px/1.15 var(--font-serif); }
 .kiln-result p { color: var(--ivory-2); font-size: 14.5px; line-height: 1.3; }
 
+/* Kiln before/after preview and 6-face readout over the workshop stage */
+.guide-orb { font: 700 17px/1 var(--font-kufi); color: var(--gold-3); }
+.kiln-preview {
+  position: absolute; z-index: 3; left: 50%; top: 52px; transform: translateX(-50%);
+  width: min(370px, calc(100% - 24px)); display: grid; justify-items: center; gap: 6px; padding: 10px 14px;
+  border: 1px solid rgba(240, 214, 144, .42); border-radius: 14px; background: rgba(7, 12, 34, .92);
+  color: var(--ivory); box-shadow: inset 0 0 0 2px rgba(7, 12, 34, .85), 0 12px 28px -10px rgba(0, 0, 0, .85);
+  pointer-events: none;
+}
+.kiln-stage.has-dye .kiln-preview { top: 64px; }
+.kiln-pics { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 8px; width: 100%; }
+.kiln-die { display: grid; justify-items: center; gap: 5px; margin: 0; }
+.kiln-die figcaption { display: grid; justify-items: center; gap: 4px; width: 100%; }
+.kiln-die b { font: 700 12px/1.15 var(--font-kufi); color: var(--ivory); text-align: center; }
+.slot-lg {
+  display: grid; place-items: center; width: 62px; height: 62px;
+  border: 1.5px dashed rgba(240, 214, 144, .35); border-radius: 12px;
+}
+.slot-lg.full { border-color: transparent; }
+.slot-lg img { width: 100%; height: 100%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+.kiln-no { font: 700 22px/1 var(--font-kufi); color: var(--terra-2); }
+.kiln-preview .arrow { margin-top: 14px; font: 400 28px/1 var(--font-serif); color: var(--gold-3); }
+.faces { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 152px; }
+.faces i {
+  display: grid; place-items: center; height: 20px; border-radius: 5px;
+  background: rgba(25, 42, 94, .85); border: 1px solid rgba(240, 214, 144, .22); color: var(--ivory);
+  font: 700 11.5px/1 var(--font-kufi); font-style: normal; font-variant-numeric: tabular-nums;
+}
+.faces sup { font-size: 7.5px; margin-left: 1px; color: var(--gold-3); }
+.faces .gild { background: rgba(201, 162, 39, .24); border-color: var(--gold-2); color: var(--gold-3); }
+.faces .wild { color: var(--gold-3); }
+.faces .changed { background: var(--gold-2); border-color: var(--gold-3); color: #121832; font-weight: 800; }
+.faces .changed sup { color: #121832; }
+.pv-text { margin: 2px 0 0; text-align: center; font: italic 400 13.5px/1.3 var(--font-serif); color: var(--ivory-2); }
+.pv-text.warn { color: var(--terra-2); font-weight: 700; }
+
+/* Paginated guide dialog (oven instructions) */
+dialog.guide {
+  margin: auto; width: min(440px, calc(100vw - 28px)); max-width: none; max-height: calc(100svh - 28px);
+  padding: 0; border: 0; background: transparent; color: #1e2a52; overflow: visible;
+}
+dialog.guide::backdrop { background: rgba(6, 10, 26, .72); }
+.guide-card {
+  display: grid; justify-items: center; gap: 10px; padding: 22px 20px 18px; border-radius: 20px;
+  background: #f6f1e8; text-align: center; border: 1px solid rgba(240, 214, 144, .45);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .75);
+}
+.guide-pics { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 112px; }
+.guide-pics img { width: clamp(72px, 22vw, 102px); height: auto; filter: drop-shadow(0 6px 8px rgba(40, 28, 14, .25)); }
+.guide-arrow { font: 400 36px/1 var(--font-serif); color: #56586e; }
+.guide-word { font: 400 clamp(50px, 14vw, 68px)/1 var(--font-serif); color: #1e2a52; }
+.guide-coin {
+  display: grid; place-items: center; width: clamp(54px, 15vw, 68px); aspect-ratio: 1; border-radius: 50%; color: #3b2a07;
+  background: radial-gradient(circle at 38% 32%, #f3dc8e, #c9a227 62%, #8c6a12); box-shadow: inset 0 0 0 4px rgba(126, 95, 15, .55);
+  font: 400 clamp(28px, 8vw, 38px)/1 var(--font-serif);
+}
+.guide-card h2 { margin-top: 4px; font: 400 clamp(26px, 7vw, 32px)/1.1 var(--font-serif); color: #1e2a52; }
+.guide-card p { max-width: 34ch; font: 500 16px/1.42 var(--font-kufi); color: #2f3554; }
+.guide-dots { display: flex; gap: 8px; margin: 4px 0; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(30, 42, 82, .22); }
+.guide-dots i.on { background: #1e2a52; }
+.guide-bar { display: flex; justify-content: space-between; gap: 10px; width: 100%; }
+.guide-bar .btn { min-width: 116px; }
+.guide-bar .btn-quiet { color: #1e2a52; border-color: rgba(30, 42, 82, .3); background: transparent; }
+.guide-more { padding: 4px 8px; border: 0; background: none; color: #24418f; font: 600 14px/1.2 var(--font-kufi); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
 .kiln-panel {
   display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; overflow: hidden; padding: 16px 18px 18px;
   border: 1px solid var(--line-soft); background: linear-gradient(180deg, rgba(17, 33, 82, .55), rgba(6, 10, 30, .65));
@@ -1663,6 +1729,13 @@ body[data-screen="workshop"] { overflow: hidden; }
   .wall-note { display: none; }
 
   .kiln-state { top: 10px; padding: 4px 10px 3px; font-size: 9.5px; }
+  .kiln-preview { top: 36px; width: min(330px, calc(100% - 16px)); padding: 7px 10px; gap: 4px; }
+  .kiln-stage.has-dye .kiln-preview { top: 48px; }
+  .slot-lg { width: 46px; height: 46px; }
+  .kiln-preview .arrow { margin-top: 10px; font-size: 22px; }
+  .kiln-die b { font-size: 10.5px; }
+  .faces i { height: 17px; font-size: 10.5px; }
+  .pv-text { font-size: 12px; }
   .kiln-result { top: auto; bottom: 10px; right: 10px; left: 10px; width: auto; padding: 8px 12px; }
   .kiln-result strong { font-size: 16px; }
   .kiln-result p { display: none; }

@@ -1,12 +1,13 @@
 import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-34';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog } from './catalogo.js?v=esmaltes-34';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-34';
 import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-34';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-34';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-34';
 import { Workshop } from './taller.js?v=esmaltes-34';
 import { uniqueDice } from './unicos.js?v=esmaltes-34';
 import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-34';
 import { icon } from './iconos.js?v=esmaltes-34';
 import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-34';
+import { showGuide, showGuideOnce } from './guia.js?v=esmaltes-34';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -26,6 +27,36 @@ const refusals = {
   obsidian: t('Este dado ya es de obsidiana. Elige otro.'),
   uniform: t('Todas sus caras ya son iguales. Elige otro.'),
 };
+
+const steady = () => .37;
+const abilities = ['gild', 'boost', 'wild'];
+const markedFace = spec => Math.max(0, spec.faces.findIndex((_, face) => hasFace(spec.gild | spec.boost | spec.wild, face)));
+const faceChanged = (before, after, face) => before.faces[face] !== after.faces[face] || abilities.some(key => hasFace(before[key], face) !== hasFace(after[key], face));
+const telling = (before, after) => {
+  const changed = after.faces.findIndex((_, face) => faceChanged(before, after, face));
+  return changed >= 0 ? changed : markedFace(after);
+};
+
+function effectSentence(recipe, after) {
+  if (recipe === 'double') return after.boostMult === 4 ? t('Sus caras cuadruplicarán los puntos.') : t('Sus caras duplicarán los puntos.');
+  if (recipe === 'gild') return after.goldYield === 6 ? t('Sus caras doradas darán el doble de oro.') : t('Todas sus caras darán oro al jugarse.');
+  if (recipe === 'wild') return after.wild === 63 ? t('Todas sus caras serán comodín.') : t('Tres caras al azar serán comodín.');
+  if (recipe === 'dye') return after.rainbow ? t('Contará como todos los colores.') : message`También contará como ${t(glazes[after.second]?.name ?? '').toLowerCase()}.`;
+  if (recipe === 'raise') return t('Las caras por debajo de 6 subirán un punto.');
+  if (recipe === 'uniform') return t('Todas sus caras copiarán uno de sus valores, al azar.');
+  if (recipe === 'eternal') return t('Conservará el color y puntuará en cada jugada.');
+  if (recipe === 'obsidian') return message`Como piedra, dará +${after.obsidianBonus || 4} base a sus vecinos.`;
+  return t(upgrades[recipe]?.text ?? '');
+}
+
+function faceChips(spec, from = null) {
+  const chips = spec.faces.map((value, face) => {
+    const wild = hasFace(spec.wild, face), boost = hasFace(spec.boost, face);
+    const classes = [hasFace(spec.gild, face) && 'gild', wild && 'wild', from && faceChanged(from, spec, face) && 'changed'].filter(Boolean).join(' ');
+    return `<i${classes ? ` class="${classes}"` : ''}>${wild ? '★' : value}${boost ? `<sup>×${spec.boostMult || 2}</sup>` : ''}</i>`;
+  }).join('');
+  return `<span class="faces" aria-hidden="true">${chips}</span>`;
+}
 
 // Workshop controller: the «zoco» (dice stalls and power tiles) and the kiln, each one screen tall.
 export class MarketUI {
@@ -103,6 +134,7 @@ export class MarketUI {
     if (mode === 'oven') {
       this.refreshForge();
       if (this.run.market.forged) this.showForged();
+      showGuideOnce('oven');
     }
   }
 
@@ -116,6 +148,7 @@ export class MarketUI {
         <h2 id="workshop-title" tabindex="-1">${this.mode === 'shop' ? t('El zoco') : t('El horno')}</h2></div>
       <nav class="zoco-tabs" aria-label="${t("Secciones del taller")}">${tab('shop', 'store', t('Puestos'))}${tab('oven', 'flame', t('Horno'), oven)}</nav>
       <div class="zoco-tools">
+        ${this.mode === 'oven' ? `<button class="orb orb-small guide-orb" type="button" data-market="oven-help" aria-label="${t('Cómo funciona el horno')}" title="${t('Cómo funciona el horno')}">?</button>` : ''}
         <button class="orb orb-small" type="button" data-market="plates" aria-label="${t("Ver repisa de platos")}" title="${t("Repisa de platos")}">${icon('plate')}</button>
         <button class="orb orb-small" type="button" data-market="collection" aria-label="${t("Ver bolsa y azulejos")}" title="${t("Bolsa y azulejos")}">${icon('bag')}</button>
         <div class="purse" id="workshop-gold">${this.purseMarkup()}</div>
@@ -290,6 +323,7 @@ export class MarketUI {
     anchor.setAttribute('aria-expanded', 'true');
     if (kind === 'die' && this.scene) this.scene.selected = key;
     this.placeTip();
+    if (kind === 'candidate' && this.mode === 'oven') this.refreshPreview();
   }
 
   placeTip() {
@@ -334,11 +368,13 @@ export class MarketUI {
   closeTip() {
     clearTimeout(this.closing);
     if (!this.tip) return;
+    const wasCandidate = this.tip.kind === 'candidate';
     this.tip.anchor.setAttribute('aria-expanded', 'false');
     if (this.tip.kind === 'die' && this.scene) this.scene.selected = -1;
     this.tip = null;
     this.tipElement.hidden = true;
     this.tipElement.innerHTML = '';
+    if (wasCandidate && this.mode === 'oven') this.refreshPreview();
   }
 
   toast(message) {
@@ -377,6 +413,7 @@ export class MarketUI {
         <div class="workshop-stage kiln-stage" id="kiln-scene">
           <span class="kiln-state" id="kiln-state">${ovenStateText}</span>
           <fieldset class="dye-bar" id="dye-bar" hidden><legend>${t("Segundo color")}</legend><div class="swatches">${swatches}</div></fieldset>
+          <div class="kiln-preview" id="kiln-preview" hidden></div>
           <div class="kiln-result" id="kiln-result" hidden></div>
         </div>
       </section>
@@ -493,6 +530,39 @@ export class MarketUI {
     fire.disabled = !state.ready;
     fire.querySelector('.fire-label').innerHTML = this.run.market.forged ? t('Horno usado') : (cost > 0 ? message`Cocer (${cost} oro)` : t('Cocer gratis'));
     this.scene?.socketsFor(this.slots);
+    this.refreshPreview();
+  }
+
+  refreshPreview() {
+    const box = this.element.querySelector('#kiln-preview');
+    if (!box) return;
+    if (this.run.market.forged || this.result) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const candidateId = this.slots[0] ?? (this.tip?.anchor?.dataset?.tip === 'candidate' ? Number(this.tip.anchor.dataset.key) : null);
+    const before = candidateId != null ? this.run.bag[candidateId] : null;
+    if (!before) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const after = enchant(before, this.recipe, this.color, steady);
+    const face = after ? telling(before, after) : markedFace(before);
+    const chance = after && (this.recipe === 'uniform' || (this.recipe === 'wild' && after.wild !== 63));
+    const caption = after
+      ? `${effectSentence(this.recipe, after)}${chance ? ` ${t('(ejemplo)')}` : ''}`
+      : (this.recipe === 'dye' && before.rainbow ? t('Un dado multicolor no admite otro esmalte.') : refusals[this.recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.'));
+    box.hidden = false;
+    box.innerHTML = `<div class="kiln-pics">
+        <figure class="kiln-die"><div class="slot-lg full"><img src="${diePicture(before, face)}" alt="${t('Antes')}"></div>
+          <figcaption><b>${displayDie(before)}</b>${faceChips(before)}</figcaption></figure>
+        <span class="arrow" aria-hidden="true">→</span>
+        <figure class="kiln-die"><div class="slot-lg${after ? ' full' : ''}">${after ? `<img src="${diePicture(after, face)}" alt="${t('Después')}">` : '<span class="kiln-no" aria-hidden="true">✕</span>'}</div>
+          ${after ? `<figcaption><b>${displayDie(after)}</b>${faceChips(after, before)}</figcaption>` : ''}</figure>
+      </div>
+      <p class="pv-text${after ? '' : ' warn'}">${caption}</p>`;
   }
 
   apply() {
@@ -505,6 +575,7 @@ export class MarketUI {
     const now = performance.now();
     this.result = { spec, recipe, id: ids[0], readyAt: now + FIRING_TIME };
     this.closeTip();
+    this.refreshPreview();
     this.scene?.celebrate(spec, ids, now);
     this.callbacks.changed();
     this.callbacks.note('forge');
@@ -575,6 +646,7 @@ export class MarketUI {
     else if (market === 'candidate-slot') { this.pickForge(Number(key)); this.closeTip(); }
     else if (market === 'candidate') this.pickForge(Number(key));
     else if (market === 'forge') this.apply();
+    else if (market === 'oven-help') { this.closeTip(); showGuide('oven'); }
     else if (market === 'collection') { this.closeTip(); this.callbacks.collection(); }
     else if (market === 'plates') { this.closeTip(); this.showPlateShelfCelebration(null, 0, 0); }
     else if (market === 'exit') this.callbacks.exit();
