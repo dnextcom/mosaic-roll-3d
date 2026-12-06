@@ -449,29 +449,26 @@ dialog#dialog[data-kind="collection"], dialog#dialog[data-kind="bags"] { width: 
 .book-head h2 { font: 400 clamp(30px, 7vw, 38px)/1.05 var(--font-serif); }
 .book-empty { color: var(--sub); }
 .bags-screen, .diff-screen { display: grid; gap: 16px; }
-.bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+/* Bag picker: one compact row per bag, four dice on the left. */
+.bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .bag-card {
-  position: relative; display: grid; gap: 6px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--chip); color: var(--ink); text-align: left;
+  display: grid; grid-template-columns: 64px minmax(0, 1fr); grid-template-areas: "dice name" "dice text" "dice tag"; align-items: center; column-gap: 12px; row-gap: 2px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--chip); color: var(--ink); text-align: left;
 }
 .bag-card.unlocked:hover { border-color: var(--ink); }
-.bag-card.locked { opacity: .6; }
-.bag-dice { display: flex; gap: 4px; }
-.bag-dice img { width: 40px; }
-.bag-name { font: 400 24px/1.1 var(--font-serif); }
-.bag-text { color: var(--sub); font-size: 13.5px; }
-.bag-cleared-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-dark); font: 700 12px/1 var(--font-sans); }
-.bag-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--acc); font: 700 13px/1 var(--font-sans); }
-.bag-lock { color: var(--sub); }
-.bag-lock-text { color: var(--sub); font-size: 13px; }
-.bag-foot { display: flex; align-items: center; gap: 8px; color: var(--sub); font-size: 13px; }
+.bag-card.locked { opacity: .55; }
+.bag-dice { grid-area: dice; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.bag-dice img { width: 30px; }
+.bag-lock { grid-area: dice; justify-self: center; color: var(--sub); }
+.bag-lock .ico { width: 22px; height: 22px; }
+.bag-name { grid-area: name; font: 400 22px/1.1 var(--font-serif); }
+.bag-text { grid-area: text; color: var(--sub); font-size: 13px; line-height: 1.3; }
+.bag-cleared-tag { grid-area: tag; display: inline-flex; align-items: center; gap: 5px; color: var(--gold-dark); font: 700 12px/1 var(--font-sans); }
 .diff-body { display: grid; gap: 14px; }
-.chosen-bag-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--chip); }
-.chosen-bag-dice { grid-column: 1 / -1; }
-.chosen-bag-dice { display: flex; gap: 3px; }
-.chosen-bag-dice img { width: 34px; }
-.chosen-bag-tag { color: var(--sub); font: 700 11px/1 var(--font-sans); }
-.chosen-bag-name { display: block; font: 400 22px/1.1 var(--font-serif); }
-.chosen-bag-desc { color: var(--sub); font-size: 13px; }
+.chosen-bag-card { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--chip); }
+/* The bag's dice were just shown in step 1: here only its name, so it fits on one line. */
+.chosen-bag-dice { display: none; }
+.chosen-bag-name { flex: 1; font: 400 20px/1.1 var(--font-serif); }
 .diff-stepper-wrap { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 10px; }
 .diff-arrow { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--chip); }
 .diff-arrow:disabled { opacity: .35; }
@@ -484,17 +481,10 @@ dialog#dialog[data-kind="collection"], dialog#dialog[data-kind="bags"] { width: 
 .diff-dot.active, .diff-dot[aria-selected="true"] { background: var(--ink); }
 .diff-dot.locked { opacity: .4; }
 .dot-glyph, .dot-num { display: none; }
-.diff-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--chip); }
-.diff-card-head { display: flex; align-items: baseline; gap: 10px; }
-.diff-card-badge { padding: 4px 9px; border-radius: 999px; background: var(--ink); color: var(--bg); font: 800 11px/1 var(--font-sans); }
-.diff-card-title { font: 400 24px/1.1 var(--font-serif); }
-.diff-card-summary { color: var(--ink); }
-.diff-rules-section { display: grid; gap: 6px; }
-.diff-rules-label { color: var(--sub); font: 700 12px/1 var(--font-sans); }
 .diff-rules-list { display: grid; gap: 6px; padding: 0; list-style: none; }
-.diff-rule-item { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; font-size: 14px; }
-.diff-rule-item.rule-inactive { color: var(--faint); }
-.rule-bullet { color: var(--good); }
+.diff-rules-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--chip); font-weight: 700; font-size: 14px; }
+.diff-rules-list li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--terra); }
+.diff-rules-list li.diff-plain::before { background: var(--good); }
 .diff-footer .btn { width: 100%; }
 
 /* ---------- Collection book ---------- */

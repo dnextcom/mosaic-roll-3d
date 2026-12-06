@@ -557,7 +557,7 @@ function updateDifficultyDetails(level, maxAvailable) {
   const stepNumEl = $('diff-stepper-num');
   if (stepNumEl) stepNumEl.textContent = message`Nivel ${displayNum} de 6`;
   const stepNameEl = $('diff-stepper-name');
-  if (stepNameEl) stepNameEl.textContent = `${t(diffDef.name)} · ${t(diffDef.title)}`;
+  if (stepNameEl) stepNameEl.textContent = t(diffDef.name);
 
   const badgeEl = $('diff-card-badge');
   if (badgeEl) {
@@ -571,21 +571,8 @@ function updateDifficultyDetails(level, maxAvailable) {
 
   const rulesList = $('diff-rules-list');
   if (rulesList) {
-    const rules = [
-      { text: t('Reglas estándar del alfarero: metas base de 55 a 350 puntos.'), lvl: 0 },
-      { text: t('Metas de puntuación +20% en cada mosaico y 1 casilla especial aleatoria.'), lvl: 1 },
-      { text: t('Economía austera: ~30% menos de oro base en el zoco y turnos sobrantes a la mitad.'), lvl: 2 },
-      { text: t('Horno de pago: cocer una mejora cuesta 3 de oro (el horno es saltable).'), lvl: 3 },
-      { text: t('Metas de puntuación +20% acumulativo (+44% sobre base) y hasta 2 casillas especiales.'), lvl: 4 },
-      { text: t('El Juicio del Sultán: empiezas con solo 1 cincel por mosaico (-1) y los jefes exigen +15% de puntos adicional.'), lvl: 5 }
-    ];
-    rulesList.innerHTML = rules.map(r => {
-      const isActive = r.lvl <= level;
-      return `<li class="diff-rule-item${isActive ? ' rule-active' : ' rule-inactive'}">
-        <span class="rule-bullet">${isActive ? icon('check') : '•'}</span>
-        <span class="rule-text">${r.text}</span>
-      </li>`;
-    }).join('');
+    const changes = levelChanges.slice(1, level + 1).filter((_, index) => !(level >= 4 && index === 0));
+    rulesList.innerHTML = changes.length ? changes.map(text => `<li>${t(text)}</li>`).join('') : `<li class="diff-plain">${t('Reglas normales')}</li>`;
   }
 
   const playBtn = $('diff-play-btn');
@@ -609,6 +596,23 @@ function openBagScreen() {
   }
 }
 
+// One line per bag for the picker; the catalogue keeps each bag's full description.
+const bagLines = {
+  classic: 'Tres dados de cada color.',
+  saffron: 'Doce dados amarillos: monocolor fácil.',
+  even: 'Solo 2, 4 y 6: parejas fáciles, sin escaleras.',
+  relics: 'Tres dados únicos al azar y el resto de mármol.',
+};
+// What each level adds, in a few words. Level 5 replaces level 2's goals, so the list never repeats a rule.
+const levelChanges = [
+  null,
+  'Metas +20% y 1 casilla especial',
+  'Menos oro en el zoco',
+  'El horno cuesta 3 de oro',
+  'Metas +44% y hasta 2 casillas especiales',
+  '1 cincel menos y jefes +15%',
+];
+
 // New runs begin by choosing a starting bag, like the decks of a deck-builder.
 function chooseBag() {
   const prog = getProgression();
@@ -618,10 +622,10 @@ function chooseBag() {
     if (!isUnlocked) {
       const prevKey = DECK_ORDER[index - 1] ?? 'classic';
       const prevName = decks[prevKey]?.name ?? '';
-      return `<div class="bag-card locked" tabindex="-1">
-        <div class="bag-lock">${icon('lock')}</div>
+      return `<div class="bag-card locked">
+        <span class="bag-lock">${icon('lock')}</span>
         <strong class="bag-name">${t(deck.name)}</strong>
-        <span class="bag-lock-text">${message`Supera la campaña con la ${t(prevName)} para desbloquear.`}</span>
+        <span class="bag-text">${message`Gana con la ${t(prevName)}`}</span>
       </div>`;
     }
     const maxCompleted = prog.completed[key] ?? -1;
@@ -629,9 +633,8 @@ function chooseBag() {
     return `<button class="bag-card unlocked" type="button" data-action="pick-bag" data-bag="${key}">
       <span class="bag-dice" aria-hidden="true">${deckSample(key).map(spec => `<img src="${diePortrait(spec)}" alt="">`).join('')}</span>
       <strong class="bag-name">${t(deck.name)}</strong>
-      <span class="bag-text">${t(deck.text)}</span>
+      <span class="bag-text">${t(bagLines[key] ?? deck.text)}</span>
       ${completedBadge}
-      <span class="bag-cta"><span>${t('Elegir bolsa')}</span>${icon('arrow')}</span>
     </button>`;
   }).join('');
 
@@ -640,32 +643,27 @@ function chooseBag() {
     <div class="bags-screen" id="bags-screen">
       <header class="book-head">
         <div class="book-heading">
-          <span class="book-kicker">${message`Paso 1 de 2 · Nueva partida`}</span>
+          <span class="book-kicker">${message`Paso ${1} de 2`}</span>
           <h2 id="dialog-title">${t('Elige tu bolsa')}</h2>
         </div>
         <button class="btn btn-quiet btn-small" type="button" data-action="back">${icon('close')}${t('Cancelar')}</button>
       </header>
       <div class="bag-grid">${cards}</div>
-      <p class="bag-foot">${icon('crown')}${message`Cada ${BOSS_EVERY} mosaicos te espera un jefe con una regla especial. Vencerlo da ${BOSS_GOLD} de oro extra.`}</p>
     </div>
 
     <!-- Pantalla 2: Selección de Dificultad (oculta de inicio) -->
     <div class="diff-screen" id="diff-screen" hidden>
       <header class="book-head">
         <div class="book-heading">
-          <span class="book-kicker">${message`Paso 2 de 2 · Preparación`}</span>
-          <h2>${t('Elige la dificultad')}</h2>
+          <span class="book-kicker">${message`Paso ${2} de 2`}</span>
+          <h2>${t('Dificultad')}</h2>
         </div>
         <button class="btn btn-quiet btn-small" type="button" data-action="back">${icon('close')}<span>${t('Cancelar')}</span></button>
       </header>
       <div class="diff-body">
         <div class="chosen-bag-card">
           <span class="chosen-bag-dice" id="chosen-bag-dice" aria-hidden="true"></span>
-          <div class="chosen-bag-info">
-            <span class="chosen-bag-tag">${t('Bolsa seleccionada')}</span>
-            <strong class="chosen-bag-name" id="chosen-bag-name"></strong>
-            <p class="chosen-bag-desc" id="chosen-bag-desc"></p>
-          </div>
+          <strong class="chosen-bag-name" id="chosen-bag-name"></strong>
           <button class="btn btn-quiet btn-small chosen-bag-change" type="button" data-action="back-to-bags">
             ${icon('undo')}<span>${t('Cambiar')}</span>
           </button>
@@ -687,17 +685,7 @@ function chooseBag() {
           </button>
         </div>
 
-        <div class="diff-card" id="diff-card">
-          <div class="diff-card-head">
-            <span class="diff-card-badge" id="diff-card-badge">Nivel 1</span>
-            <h3 class="diff-card-title" id="diff-card-title"></h3>
-          </div>
-          <p class="diff-card-summary" id="diff-card-summary"></p>
-          <div class="diff-rules-section">
-            <span class="diff-rules-label">${t('Reglas activas en este nivel:')}</span>
-            <ul class="diff-rules-list" id="diff-rules-list"></ul>
-          </div>
-        </div>
+        <ul class="diff-rules-list" id="diff-rules-list"></ul>
 
         <div class="diff-footer">
           <button type="button" class="btn btn-gold btn-big diff-play-btn" id="diff-play-btn" data-action="start-with-diff">
