@@ -1,9 +1,9 @@
-import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-37';
-import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-37';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-37';
-import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-37';
-import { uniqueDice } from './unicos.js?v=esmaltes-37';
-import { icon } from './iconos.js?v=esmaltes-37';
+import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-38';
+import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-38';
+import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-38';
+import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-38';
+import { uniqueDice } from './unicos.js?v=esmaltes-38';
+import { icon } from './iconos.js?v=esmaltes-38';
 
 const basicDice = basicColors.map(colorDie);
 const specialDice = Object.keys(uniqueDice).map(uniqueDie);

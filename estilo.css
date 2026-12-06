@@ -983,12 +983,6 @@ button.bag-card { cursor: pointer; }
 }
 .victory-unlock .ico { color: var(--gold-3); width: 18px; height: 18px; flex: none; }
 .bag-card:focus-visible { outline: none; }
-.bag-dice { display: grid; grid-template-columns: repeat(2, 46px); gap: 8px; padding-top: 6px; }
-.bag-dice img { width: 46px; height: 46px; border-radius: 9px; box-shadow: 0 6px 14px rgba(0, 0, 0, .5); }
-.bag-name { color: var(--gold-3); font: italic 700 21px/1.1 var(--font-serif); }
-.bag-text { color: var(--ivory-2); font-size: 15px; line-height: 1.35; }
-.bag-foot { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 24px 18px; color: var(--terra-2); font-style: italic; line-height: 1.3; text-align: center; }
-.bag-foot .ico { flex: none; }
 .folio-boss .folio-niche { color: var(--terra-2); }
 .folio-boss .folio-niche .ico { width: 30px; height: 30px; }
 
@@ -1474,13 +1468,6 @@ dialog.guide::backdrop { background: rgba(4, 8, 22, .78); backdrop-filter: blur(
   .order, .boss { padding: 5px 12px 5px 8px; }
   .order-kicker, .boss-kicker { display: none; }
   .boss strong { font-size: 14px; }
-  .bag-grid { gap: 10px; padding-top: 12px; }
-  .bag-card { gap: 6px; padding: 14px 10px 12px; }
-  .bag-dice { grid-template-columns: repeat(4, 30px); gap: 5px; }
-  .bag-dice img { width: 30px; height: 30px; border-radius: 6px; }
-  .bag-name { font-size: 17px; }
-  .bag-text { font-size: 13.5px; }
-  .bag-foot { padding: 6px 18px 12px; font-size: 14px; }
   .order strong { font-size: 14.5px; }
   .rail { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); gap: 8px; transform: none; }
   .dock { bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
