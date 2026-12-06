@@ -1135,8 +1135,10 @@ function scoringFrame(now) {
   table.lightCells(step.cells);
   table.pulsePlate(step.combo ?? null);
   const platePoint = step.combo ? table.plateAnchor(comboKeys.indexOf(step.combo)) : null;
-  if (platePoint && step.points) popup(`+${step.points}`, [], '', { anchor: platePoint });
-  else if (platePoint && step.add) popup(`+${decimal(step.add / 100)}×`, [], 'mult', { anchor: platePoint });
+  // Combo points rise from the dice that made the combo (or from its plate when one is on the table).
+  const comboAt = platePoint ? { anchor: platePoint } : null;
+  if (step.combo && step.points) popup(`+${step.points}`, step.cells ?? [], '', comboAt);
+  else if (step.combo && step.add) popup(`+${decimal(step.add / 100)}×`, step.cells ?? [], 'mult', comboAt);
   else if (step.reward) popup(message`+${step.reward} oro`, [], 'gold');
   else if (step.phase === 'Total') { popup(`+${resolution.score.total}`, [], 'total', { heat, fire }); shake(heat >= 3); }
   if (!reducedMotion.matches || step.phase === 'Total') note(step.phase === 'Total' ? 'score' : step.phase === 'Multiplicador' ? 'color' : 'count');

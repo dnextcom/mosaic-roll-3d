@@ -1,5 +1,6 @@
 import { t } from './idioma.js?v=esmaltes-34';
 import * as THREE from './vendor/three.module.min.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { rarities } from './catalogo.js?v=esmaltes-34';
 
@@ -129,6 +130,11 @@ export class Workshop {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();
+    // Glazed dice and their gold marks need something to reflect, or the metal reads as black.
+    const environment = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = environment.fromScene(new RoomEnvironment(), .04).texture;
+    this.scene.environmentIntensity = .45;
+    environment.dispose();
     // Skins may tint the workshop backdrop through the --scene-workshop custom property.
     this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene-workshop').trim() || 0x2a1a12);
     this.camera = new THREE.OrthographicCamera(-3, 3, 2, -2, .1, 30);

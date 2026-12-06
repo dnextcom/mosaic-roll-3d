@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-34';
+import { hasFace, powers } from './catalogo.js?v=esmaltes-34';
+import { t } from './idioma.js?v=esmaltes-34';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -16,340 +17,441 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
   };
 }
 
-const pips = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-const stoneGlaze = { color: '#65737c', light: '#a7adb1', darkPips: true };
-const rainbow = ['#ef8a76', '#f1c563', '#a0cf9d', '#69a7db', '#9874c1', '#de8aaf'];
-// The devices correspond to the powers and stay legible on every face.
-const relics = {
-  bud:     { light: '#edf5d6', color: '#9ad187', ink: '#184e35', trim: '#34784d', cut: .16, device: 'M64 35V26 M64 33Q46 33 39 17Q57 16 64 30Q71 16 89 17Q82 33 64 33 M29 94Q16 83 17 66 M99 94Q112 83 111 66' },
-  matrix:  { light: '#f4cbdc', color: '#dd8eaa', ink: '#5b193d', trim: '#993c69', cut: .105, device: 'M40 17H88 M35 25H93 M42 33H86 M13 52H27 M13 61H27 M101 52H115 M101 61H115 M24 102H104' },
-  glass:   { light: '#e0f6f8', color: '#8fcbe1', ink: '#193f65', trim: '#347c9c', cut: .23, device: 'M64 12 103 51 110 44 79 13 M49 13 18 44 25 51 64 12 M13 65 42 94 28 108 M115 65 86 94 100 108 M42 94 64 113 86 94' },
-  twin:    { light: '#f7eadd', color: '#d9a9aa', ink: '#4e2948', trim: '#8c4d73', cut: .15, device: 'M64 24 49 13 34 24 49 35Z M64 24 79 13 94 24 79 35Z M25 47V87 M31 47V87 M97 47V87 M103 47V87' },
-  steps:   { light: '#e5e3fe', color: '#b0a9e0', ink: '#352568', trim: '#6356a1', cut: .075, device: 'M36 31H49V25H61V19H73V13H91 M18 75H28V60H38V45 M90 86H100V71H110V56 M34 105H49V99H63V93' },
-  seal:    { light: '#fcf0cb', color: '#e5bd66', ink: '#5f3a1b', trim: '#8e5932', cut: .19, device: 'M64 12 69 21 78 26 69 31 64 40 59 31 50 26 59 21Z M31 19H38 M90 19H97 M31 109H38 M90 109H97 M16 47V81 M112 47V81' },
-  kiln:    { light: '#ffddd0', color: '#ed9b70', ink: '#6c2a20', trim: '#aa422e', cut: .12, device: 'M64 12Q55 21 57 29Q46 25 48 36H80Q86 25 71 17Q75 26 67 29Q69 19 64 12 M21 87Q20 69 30 56 M107 87Q108 69 98 56 M34 107Q64 97 94 107' },
-  compass: { light: '#dbf2e7', color: '#83c8b3', ink: '#14524e', trim: '#258477', cut: .215, device: 'M64 11 69 22 80 27 69 32 64 43 59 32 48 27 59 22Z M18 61V76 M14 68H24 M110 61V76 M104 68H114 M64 98V113 M54 105H74' },
-  invert:  { light: '#f4ecc9', color: '#d4c284', ink: '#48461f', trim: '#6d7737', cut: .09, device: 'M81 18H47L54 12 M47 18 54 24 M47 33H81L74 27 M81 33 74 39 M16 50 27 43 M16 77 27 70 M101 63 112 56 M101 90 112 83' },
-  bridge:  { light: '#f6dfcf', color: '#d4a08b', ink: '#582e32', trim: '#974b47', cut: .175, device: 'M34 36V32Q64 0 94 32V36 M48 36V33Q64 16 80 33V36 M35 100Q43 94 51 100T67 100T83 100T99 100 M35 108Q43 102 51 108T67 108T83 108T99 108' },
-  imprint: { light: '#efe9dd', color: '#c4b89f', ink: '#3b3326', trim: '#7a6c52', cut: .13, device: 'M30 22H98 M30 106H98 M22 30V98 M106 30V98' },
-  colossus:{ light: '#fde6c4', color: '#d89b48', ink: '#4a260a', trim: '#8c5319', cut: .20, device: 'M64 12L73 28H55Z M22 64L34 55V73Z M106 64L94 55V73Z M64 116L55 100H73Z' },
-  mult:    { light: '#e8e0ff', color: '#9c7ce8', ink: '#2e1659', trim: '#5b37a6', cut: .165, device: 'M24 24L40 40 M104 24L88 40 M24 104L40 88 M104 104L88 88' },
-  pick:    { light: '#e2ecf2', color: '#8ba4b5', ink: '#1e2f3d', trim: '#4b6578', cut: .14, device: 'M42 20L64 12L86 20 M64 12V36 M24 106L104 106' },
-  merchant:{ light: '#fff2cc', color: '#e6b84c', ink: '#573706', trim: '#996615', cut: .185, device: 'M34 22A8 8 0 1 1 34 21.9 M94 22A8 8 0 1 1 94 21.9 M34 106A8 8 0 1 1 34 105.9 M94 106A8 8 0 1 1 94 105.9' },
-  brush:   { light: '#fce7f3', color: '#e08bb8', ink: '#5e1740', trim: '#9c3a71', cut: .11, device: 'M24 22H104 M24 106H104 M20 48Q32 42 44 48 M84 80Q96 86 108 80' },
+// Glazed ceramic dice for the «Taller» look. Every drawing works in a 256-unit square and is scaled to the canvas.
+const GOLD = '#C9A227', GOLD_DARK = '#7E5F0F', INK = '#1A2340', CREAM = '#F1EADC', PORCELAIN = '#F6F3EC';
+// Body and pip colour for each glaze index of catalogo.js: cobalt, saffron, emerald, terracotta, amethyst, marble, kintsugi.
+const dieGlazes = [
+  ['#24418F', CREAM], ['#D99A22', '#24418F'], ['#3F7A5C', CREAM], ['#A9472A', CREAM], ['#5B3E7A', CREAM], ['#ECEAE4', '#3A4150'], ['#EFE7D6', '#2E2A26'],
+];
+const stoneColors = ['#E0BE98', '#8E5D3C'];
+const rainbowGlazes = [0, 1, 2, 3, 4].map(index => dieGlazes[index][0]);
+const pipSpots = { 1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.27, .27], [.5, .5], [.73, .73]], 4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
+  5: [[.27, .27], [.73, .27], [.5, .5], [.27, .73], [.73, .73]], 6: [[.27, .25], [.73, .25], [.27, .5], [.73, .5], [.27, .75], [.73, .75]] };
+const pipRadius = .085;
+const isPipValue = value => Number.isInteger(value) && value >= 1 && value <= 6;
+// Geometry chamfer of each unique die: rounder or sharper bodies help tell them apart.
+const relicCuts = { bud: .16, matrix: .105, glass: .23, twin: .15, steps: .075, seal: .19, kiln: .12, compass: .215, invert: .09,
+  bridge: .175, imprint: .13, colossus: .2, mult: .165, pick: .14, merchant: .185, brush: .11 };
+const specialUniques = new Set(['imprint', 'colossus', 'mult', 'pick', 'merchant', 'brush']);
+
+// Seeded noise keeps every texture identical between rebuilds.
+let seed = 1;
+const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+const speckle = (g, count, alpha) => {
+  for (let i = 0; i < count; i++) {
+    g.fillStyle = `rgba(0,0,0,${alpha * (.4 + noise())})`;
+    dot(g, noise() * 256, noise() * 256, .4 + noise() * 1.4);
+  }
+};
+const drawPips = (g, value, radius = pipRadius * 256 * .97) => { for (const [x, y] of pipSpots[value]) dot(g, x * 256, y * 256, radius); };
+function roundedRect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function star(g, cx, cy, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r;
+    g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+  g.closePath(); g.fill();
+}
+function spark(g, cx, cy, long, short, turn = 0) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = turn - Math.PI / 2 + i * Math.PI / 4, r = i % 2 ? short : long;
+    g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  g.closePath(); g.fill();
+}
+
+// Real ceramic techniques for each kind of body. `mask` draws only the metallic parts, white on black.
+const bodies = {
+  solid: color => (g, mask) => { if (mask) return; g.fillStyle = color; g.fillRect(0, 0, 256, 256); speckle(g, 90, .05); },
+  stone: () => (g, mask) => { if (mask) return; g.fillStyle = stoneColors[0]; g.fillRect(0, 0, 256, 256); speckle(g, 520, .05); },
+  marble: () => (g, mask) => {
+    if (mask) return;
+    g.fillStyle = '#ECEAE4'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 8; i++) {
+      g.strokeStyle = `rgba(105,112,124,${.25 + noise() * .35})`; g.lineWidth = .8 + noise() * 2.6;
+      g.beginPath(); g.moveTo(-10, noise() * 256); g.bezierCurveTo(77, noise() * 256, 154, noise() * 256, 266, noise() * 256); g.stroke();
+    }
+  },
+  // Kintsugi: cream porcelain mended with veins of gold.
+  kintsugi: () => (g, mask) => {
+    if (!mask) { g.fillStyle = '#EFE7D6'; g.fillRect(0, 0, 256, 256); speckle(g, 50, .04); }
+    g.strokeStyle = mask ? '#fff' : GOLD; g.lineWidth = 5; g.lineJoin = 'round';
+    for (const path of [[[0, 70], [60, 92], [96, 150], [170, 166], [256, 214]], [[150, 0], [140, 52], [186, 96], [256, 104]], [[0, 196], [52, 186], [80, 256]]]) {
+      g.beginPath(); path.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    }
+  },
+  // Dipped in two glazes: the chimera counts as both colours.
+  dip: (a, b) => (g, mask) => {
+    if (mask) return;
+    g.fillStyle = a; g.fillRect(0, 0, 256, 256);
+    g.beginPath(); g.moveTo(0, 256);
+    for (let x = 0; x <= 256; x += 8) g.lineTo(x, 138 + Math.sin(x / 22) * 9 + Math.sin(x / 9) * 3);
+    g.lineTo(256, 256); g.closePath(); g.fillStyle = b; g.fill();
+    g.strokeStyle = 'rgba(30,20,10,.25)'; g.lineWidth = 3; g.stroke(); speckle(g, 80, .05);
+  },
+  // Neriage: clays of every glaze kneaded together, for dice that count as all colours.
+  neriage: colors => (g, mask) => {
+    if (mask) return;
+    g.fillStyle = colors[0]; g.fillRect(0, 0, 256, 256); g.lineWidth = 19;
+    for (let i = 0; i < 18; i++) {
+      g.strokeStyle = colors[i % colors.length]; g.beginPath();
+      for (let x = -10; x <= 266; x += 6) g.lineTo(x, -14 + i * 16 + Math.sin(x / 28 + i * 1.3) * 10);
+      g.stroke();
+    }
+    speckle(g, 60, .05);
+  },
+  obsidian: () => (g, mask) => {
+    if (mask) return;
+    g.fillStyle = '#0A0B0D'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 5; i++) {
+      g.strokeStyle = 'rgba(70,110,100,.18)'; g.lineWidth = 6 + noise() * 10;
+      g.beginPath(); g.moveTo(-10, noise() * 256); g.lineTo(266, noise() * 256); g.stroke();
+    }
+  },
+  // Manises lustre: a half-metallic sheen that shifts colour with the light.
+  lustre: () => (g, mask) => {
+    if (mask) { g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, 256, 256); return; }
+    g.fillStyle = '#D9C391'; g.fillRect(0, 0, 256, 256); speckle(g, 70, .04);
+  },
 };
 
-function relicFace(ctx, spec, face, stone) {
-  const art = relics[spec.unique];
-  const glaze = stone ? stoneGlaze : spec.tint == null ? art : glazes[spec.tint];
-  const pale = stone ? '#d7d5c8' : spec.tint == null ? art.light : '#edf1f4';
-  const trim = stone ? '#45545c' : spec.echo ? '#157769' : spec.tint == null ? art.trim : '#1c467b';
-  const ink = stone ? '#26323a' : art.ink;
-  const wash = ctx.createLinearGradient(7, 0, 118, 123);
-  wash.addColorStop(0, glaze.light);
-  wash.addColorStop(1, glaze.color);
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.beginPath();
-  ctx.roundRect(9, 9, 110, 110, 14);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = trim;
-  ctx.stroke();
-  ctx.fillStyle = pale;
-  ctx.beginPath();
-  ctx.roundRect(33, 39, 62, 59, 17);
-  ctx.fill();
-  ctx.stroke();
-  ctx.lineWidth = 4.2;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(new Path2D(art.device));
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = ink;
-  const val = spec.faces[face];
-  if (spec.unique === 'imprint') {
-    const kind = String(val);
-    if (kind.startsWith('glaze:')) {
-      const g = glazes[Number(kind.split(':')[1]) || 0];
-      ctx.fillStyle = g.color;
-      ctx.beginPath();
-      ctx.arc(64, 68, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = g.light;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(64, 68, 11, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (kind === 'fragile') {
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(47, 51, 34, 34);
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(45, 50); ctx.lineTo(62, 66); ctx.lineTo(56, 75); ctx.lineTo(83, 86);
-      ctx.moveTo(81, 50); ctx.lineTo(66, 68); ctx.lineTo(50, 86);
-      ctx.stroke();
-    } else if (kind === 'double') {
-      ctx.fillStyle = '#1d4ed8';
-      ctx.font = 'bold 34px Georgia';
-      ctx.fillText('×2', 64, 70);
-    } else if (kind === 'gold') {
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath();
-      ctx.arc(64, 68, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#713f12';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.fillStyle = '#451a03';
-      ctx.font = 'bold 24px Georgia';
-      ctx.fillText('+2', 64, 69);
-    }
-  } else if (spec.unique === 'mult') {
-    ctx.font = 'bold 24px Georgia';
-    ctx.fillText(`+0,${String(val).padStart(2, '0')}×`, 64, 70);
-  } else if (spec.unique === 'pick') {
-    const glyphs = { left: '←', right: '→', up: '↑', down: '↓', cross: '┼', row: '═' };
-    ctx.font = 'bold 46px Georgia';
-    ctx.fillText(glyphs[val] || '⛏', 64, 70);
-  } else if (spec.unique === 'merchant') {
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(64, 68, 21, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.fillStyle = '#451a03';
-    ctx.font = 'bold 26px Georgia';
-    ctx.fillText(`+${val}`, 64, 69);
-  } else if (spec.unique === 'brush') {
-    const [axis, shade] = String(val).split(':');
-    let brushFill;
-    if (shade === 'rainbow') {
-      brushFill = ctx.createLinearGradient(42, 46, 86, 90);
-      rainbow.forEach((c, i) => brushFill.addColorStop(i / (rainbow.length - 1), c));
-    } else {
-      brushFill = glazes[Number(shade) || 0].color;
-    }
-    ctx.fillStyle = brushFill;
-    ctx.beginPath();
-    if (axis === 'row') ctx.roundRect(40, 58, 48, 20, 7);
-    else ctx.roundRect(54, 44, 20, 48, 7);
-    ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
+// Everything needed to paint one face of an ordinary die.
+function lookFor(spec, face, stone) {
+  if (stone) return { body: bodies.stone(), ink: stoneColors[1], value: spec.faces[face] };
+  const look = { gloss: .18 };
+  const glaze = spec.tint ?? spec.glaze ?? 0;
+  const [color, ink] = dieGlazes[glaze] ?? dieGlazes[0];
+  look.ink = ink;
+  if (spec.tint != null) look.body = bodies.solid(color);
+  else if (spec.rainbow) Object.assign(look, { body: bodies.neriage(rainbowGlazes), ink: CREAM, ring: INK });
+  else if (spec.second != null) Object.assign(look, { body: bodies.dip(color, dieGlazes[spec.second][0]), ink: CREAM, ring: INK });
+  else if (glaze === 5) Object.assign(look, { body: bodies.marble(), gloss: .1 });
+  else if (glaze === 6) Object.assign(look, { body: bodies.kintsugi(), metal: true });
+  else look.body = bodies.solid(color);
+  if (spec.obsidian) Object.assign(look, { body: bodies.obsidian(), ink: '#E9DFC8', gloss: .04, ring: null });
+  if (spec.eternal) Object.assign(look, { body: bodies.lustre(), ink: '#5A3410', iridescent: true, metal: true, gloss: .16, ring: null });
+  look.gild = hasFace(spec.gild, face);
+  const value = spec.faces[face];
+  if (hasFace(spec.wild, face) && !spec.numberChanged) look.glyph = 'star';
+  const boost = hasFace(spec.boost, face) ? (spec.boostMult || 2) : 1;
+  const mult = boost * (spec.sealed ? 2 : 1);
+  if (mult > 1) look.glyph = `×${mult}`;
+  // Dice with any ability wear a gold frame on every face, so they stand out in the hand.
+  look.edge = Boolean(spec.gild || spec.boost || spec.wild || spec.eternal || spec.obsidian || spec.sealed);
+  look.changed = Boolean(spec.numberChanged);
+  look.metal = Boolean(look.metal || look.edge || look.gild || look.glyph);
+  look.value = value;
+  return look;
+}
+
+function paintFace(g, look, mask) {
+  if (mask) { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); }
+  look.body(g, mask);
+  const metal = mask ? '#fff' : GOLD;
+  if (look.edge) { g.strokeStyle = metal; g.lineWidth = 7; g.strokeRect(9, 9, 238, 238); }
+  if (look.changed && !mask) {
+    g.strokeStyle = look.ink; g.lineWidth = 4; g.setLineDash([12, 9]);
+    roundedRect(g, 24, 24, 208, 208, 22); g.stroke(); g.setLineDash([]);
+  }
+  if (isPipValue(look.value)) {
+    // Gold pips get a ring of the pip colour so they stay readable on saffron and marble.
+    if (look.gild && !mask) { g.fillStyle = look.ink; drawPips(g, look.value, pipRadius * 256 * 1.2); }
+    else if (look.ring && !mask) { g.fillStyle = look.ring; drawPips(g, look.value, pipRadius * 256 * 1.22); }
+    g.fillStyle = look.gild ? metal : mask ? '#000' : look.ink;
+    drawPips(g, look.value);
   } else {
-    ctx.font = String(val).length >= 2 ? 'bold 40px Georgia' : 'bold 54px Georgia';
-    ctx.fillText(val, 64, 70);
+    g.fillStyle = mask ? '#000' : look.ink; g.font = '700 96px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(look.value), 128, 136);
   }
-  if (spec.sealed && !stone) {
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('×2', 98, 103);
+  // Ability marks sit top-centre, the one spot no pip layout uses, outlined in the pip colour so gold reads on any glaze.
+  if (look.glyph) {
+    g.lineJoin = 'round';
+    g.strokeStyle = mask ? '#fff' : look.ink; g.lineWidth = 7; g.fillStyle = metal;
+    if (look.glyph === 'star') { star(g, 128, 44, 30); g.stroke(); g.fill(); }
+    else {
+      g.font = '700 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.strokeText(look.glyph, 128, 46); g.fillText(look.glyph, 128, 46);
+    }
   }
 }
 
-function comboFace(ctx, spec, face, stone) {
-  const glaze = glazes[spec.glaze ?? 4];
-  const wash = ctx.createLinearGradient(0, 0, 128, 128);
-  if (spec.rainbow) rainbow.forEach((color, i) => wash.addColorStop(i / (rainbow.length - 1), color));
-  else {
-    wash.addColorStop(0, glaze.light);
-    wash.addColorStop(1, glaze.color);
-  }
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, 128, 128);
-
-  ctx.beginPath();
-  ctx.roundRect(8, 8, 112, 112, 14);
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = '#d4af37';
-  ctx.stroke();
-
-  ctx.fillStyle = '#111e38';
-  ctx.beginPath();
-  ctx.roundRect(18, 22, 92, 84, 12);
-  ctx.fill();
-  ctx.strokeStyle = '#f1c563';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.font = 'bold 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffd779';
-  ctx.fillText(spec.name || 'COMBO', 64, 42);
-
-  ctx.font = 'bold 24px Georgia';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(`Niv. ${spec.level || 1}`, 64, 72);
-
-  ctx.font = 'bold 13px sans-serif';
-  ctx.fillStyle = '#60a5fa';
-  ctx.fillText(`→ Niv. ${spec.nextLevel || 2}`, 64, 94);
-
-  ctx.font = '16px sans-serif';
-  ctx.fillStyle = '#f59e0b';
-  ctx.fillText('★', 64, 15);
+function drawArrow(g, angle, length, head, cy) {
+  g.save(); g.translate(128, cy); g.rotate(angle);
+  g.beginPath(); g.moveTo(-length, 0); g.lineTo(length, 0); g.moveTo(length - head, -head); g.lineTo(length, 0); g.lineTo(length - head, head); g.stroke();
+  g.restore();
 }
 
-function texture(canvas) {
+// Each unique die carries its own gold maker's mark, drawn as paths so it never depends on the phone's fonts.
+function emblem(g, key, cx, cy, r, color) {
+  g.save(); g.fillStyle = color; g.strokeStyle = color; g.lineWidth = r * .26; g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = (...points) => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+  if (key === 'bud') {
+    line([cx, cy + r], [cx, cy - r * .15]);
+    g.beginPath(); g.ellipse(cx - r * .45, cy + r * .1, r * .5, r * .24, -.6, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx + r * .45, cy - r * .15, r * .5, r * .24, .6, 0, Math.PI * 2); g.fill();
+    dot(g, cx, cy - r * .55, r * .26);
+  }
+  if (key === 'matrix') { line([cx - r, cy - r * .32], [cx + r, cy - r * .32]); line([cx - r, cy + r * .32], [cx + r, cy + r * .32]); }
+  if (key === 'glass') {
+    line([cx, cy - r], [cx + r * .75, cy], [cx, cy + r], [cx - r * .75, cy], [cx, cy - r]);
+    line([cx - r * .37, cy - r * .5], [cx + r * .37, cy + r * .5]); line([cx + r * .37, cy - r * .5], [cx - r * .37, cy + r * .5]);
+  }
+  if (key === 'twin') {
+    roundedRect(g, cx - r, cy - r * .85, r * 1.15, r * 1.15, r * .2); g.stroke();
+    roundedRect(g, cx - r * .15, cy - r * .3, r * 1.15, r * 1.15, r * .2); g.stroke();
+  }
+  if (key === 'steps') line([cx - r, cy + r], [cx - r, cy + r * .33], [cx - r * .33, cy + r * .33], [cx - r * .33, cy - r * .33], [cx + r * .33, cy - r * .33], [cx + r * .33, cy - r], [cx + r, cy - r]);
+  if (key === 'seal') {
+    g.beginPath(); g.arc(cx, cy, r * .88, 0, Math.PI * 2); g.stroke();
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) dot(g, cx + dx * r * .42, cy + dy * r * .42, r * .17);
+  }
+  if (key === 'kiln') {
+    g.beginPath(); g.moveTo(cx, cy - r);
+    g.bezierCurveTo(cx + r * .95, cy - r * .05, cx + r * .6, cy + r, cx, cy + r);
+    g.bezierCurveTo(cx - r * .6, cy + r, cx - r * .95, cy - r * .05, cx, cy - r); g.fill();
+  }
+  if (key === 'compass') { spark(g, cx, cy, r * .62, r * .18, Math.PI / 4); spark(g, cx, cy, r, r * .2); }
+  if (key === 'invert') {
+    line([cx - r, cy], [cx + r, cy]);
+    line([cx - r * .5, cy - r * .45], [cx - r, cy], [cx - r * .5, cy + r * .45]);
+    line([cx + r * .5, cy - r * .45], [cx + r, cy], [cx + r * .5, cy + r * .45]);
+  }
+  if (key === 'bridge') {
+    g.beginPath(); g.arc(cx, cy + r * .2, r * .75, Math.PI, 0); g.stroke();
+    line([cx - r * .75, cy + r * .2], [cx - r * .75, cy + r]); line([cx + r * .75, cy + r * .2], [cx + r * .75, cy + r]);
+  }
+  if (key === 'imprint') {
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const x = cx + dx * r * .52, y = cy + dy * r * .52, q = r * .4;
+      g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q, y); g.lineTo(x, y + q); g.lineTo(x - q, y); g.closePath(); g.fill();
+    }
+  }
+  if (key === 'colossus') spark(g, cx, cy, r * 1.05, r * .28);
+  if (key === 'mult') { line([cx - r * .7, cy - r * .7], [cx + r * .7, cy + r * .7]); line([cx + r * .7, cy - r * .7], [cx - r * .7, cy + r * .7]); }
+  if (key === 'pick') { g.beginPath(); g.arc(cx, cy + r * .9, r * 1.15, Math.PI * 1.22, Math.PI * 1.78); g.stroke(); line([cx, cy - r * .2], [cx, cy + r]); }
+  if (key === 'merchant') { g.beginPath(); g.arc(cx, cy, r * .88, 0, Math.PI * 2); g.stroke(); dot(g, cx, cy, r * .36); }
+  if (key === 'brush') {
+    line([cx + r * .85, cy - r * .85], [cx - r * .05, cy + r * .05]);
+    g.beginPath(); g.moveTo(cx - r * .25, cy - r * .1); g.lineTo(cx + r * .1, cy + r * .25); g.lineTo(cx - r * .95, cy + r * .95); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+
+function goldCoin(g, x, y, r, mask) {
+  g.fillStyle = mask ? '#fff' : GOLD; dot(g, x, y, r);
+  if (!mask) { g.strokeStyle = GOLD_DARK; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r * .66, 0, Math.PI * 2); g.stroke(); }
+}
+
+// The centre of a unique face: pips for ordinary values, a drawing for the special effects.
+function uniqueContent(g, key, value, ink, mask) {
+  const cy = 148;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (!specialUniques.has(key) || (key !== 'pick' && key !== 'brush' && key !== 'imprint' && !Number.isFinite(Number(value)))) {
+    if (mask) return;
+    g.fillStyle = ink;
+    if (isPipValue(value)) drawPips(g, value);
+    else { g.font = '700 96px Georgia, serif'; g.fillText(String(value), 128, cy + 4); }
+    return;
+  }
+  if (key === 'merchant') {
+    const spots = { 1: [[128, cy]], 2: [[100, cy], [156, cy]], 3: [[100, cy - 22], [156, cy - 22], [128, cy + 26]], 4: [[100, cy - 24], [156, cy - 24], [100, cy + 28], [156, cy + 28]] }[value] ?? [[128, cy]];
+    spots.forEach(([x, y]) => goldCoin(g, x, y, 24, mask));
+    return;
+  }
+  if (key === 'imprint' && value === 'double') { g.fillStyle = mask ? '#fff' : GOLD; g.font = '700 78px Georgia, serif'; g.fillText('×2', 128, cy); return; }
+  if (key === 'imprint' && value === 'gold') {
+    goldCoin(g, 98, cy, 28, mask);
+    if (!mask) { g.fillStyle = ink; g.font = '700 54px Georgia, serif'; g.fillText('+2', 168, cy + 2); }
+    return;
+  }
+  if (mask) return;
+  g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 16; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (key === 'colossus') { g.font = '700 96px Georgia, serif'; g.fillText(String(value), 128, cy + 4); }
+  else if (key === 'mult') { g.fillStyle = '#A9472A'; g.font = '700 52px Georgia, serif'; g.fillText(`+0,${String(value).padStart(2, '0')}×`, 128, cy); }
+  else if (key === 'pick') {
+    if (value === 'row') { g.beginPath(); g.moveTo(62, cy - 18); g.lineTo(194, cy - 18); g.moveTo(62, cy + 18); g.lineTo(194, cy + 18); g.stroke(); }
+    else if (value === 'cross') for (const a of [0, 1, 2, 3]) drawArrow(g, a * Math.PI / 2, 44, 20, cy);
+    else drawArrow(g, { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[value] ?? 0, 50, 28, cy);
+  } else if (key === 'brush') {
+    const [axis, shade] = String(value).split(':');
+    const colors = shade === 'rainbow' ? rainbowGlazes.slice(0, 4) : [dieGlazes[Number(shade) || 0][0]];
+    const row = axis === 'row', length = row ? 172 : 140, step = length / colors.length;
+    colors.forEach((color, i) => {
+      g.fillStyle = color;
+      if (row) g.fillRect(42 + i * step, cy - 22, step + .5, 44); else g.fillRect(106, 80 + i * step, 44, step + .5);
+    });
+  } else if (key === 'imprint') {
+    if (value === 'fragile') {
+      g.setLineDash([12, 10]); g.lineWidth = 6; roundedRect(g, 70, cy - 56, 116, 112, 14); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#B8956A'; for (let i = 0; i < 26; i++) dot(g, 84 + noise() * 88, cy - 40 + noise() * 80, 3 + noise() * 3);
+    } else {
+      g.fillStyle = dieGlazes[Number(String(value).split(':')[1]) || 0][0];
+      g.beginPath(); g.moveTo(128, cy - 58); g.bezierCurveTo(170, cy - 6, 168, cy + 50, 128, cy + 50); g.bezierCurveTo(88, cy + 50, 86, cy - 6, 128, cy - 58); g.fill();
+    }
+  }
+}
+
+// Unique dice are white porcelain with a thick gold frame and a maker's mark, unlike any ordinary die.
+function paintUnique(g, spec, face, stone, mask) {
+  const value = spec.faces[face];
+  const tinted = !stone && spec.tint != null;
+  const metal = mask ? '#fff' : stone ? stoneColors[1] : GOLD;
+  if (mask) { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); }
+  else if (stone) bodies.stone()(g, false);
+  else { g.fillStyle = tinted ? dieGlazes[spec.tint][0] : PORCELAIN; g.fillRect(0, 0, 256, 256); speckle(g, 40, .03); }
+  if (!stone || !mask) { g.strokeStyle = metal; g.lineWidth = 26; g.strokeRect(13, 13, 230, 230); }
+  // The maker's mark is a deeper gold than the frame so it reads against the white porcelain.
+  if (!stone || !mask) emblem(g, spec.unique, 128, 54, 26, mask || stone ? metal : '#8C6A12');
+  const ink = stone ? stoneColors[1] : tinted ? CREAM : spec.echo ? '#157769' : INK;
+  uniqueContent(g, spec.unique, value, ink, mask || false);
+  if (spec.sealed && !stone) { g.fillStyle = mask ? '#fff' : GOLD; g.font = '700 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×2', 128, 214); }
+  if (spec.numberChanged && !mask) { g.strokeStyle = ink; g.lineWidth = 4; g.setLineDash([12, 9]); roundedRect(g, 40, 40, 176, 176, 18); g.stroke(); g.setLineDash([]); }
+}
+
+// The upgrade token sold in the market for a combo: porcelain with a gold frame.
+function paintCombo(g, spec) {
+  g.fillStyle = PORCELAIN; g.fillRect(0, 0, 256, 256); speckle(g, 40, .03);
+  g.strokeStyle = GOLD; g.lineWidth = 18; g.strokeRect(9, 9, 238, 238);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
+  g.font = '700 26px Georgia, serif'; g.fillText(String(spec.name || 'Combo').toUpperCase(), 128, 74, 200);
+  g.font = '700 60px Georgia, serif'; g.fillText(`${spec.level || 1}`, 92, 146);
+  g.fillStyle = GOLD; g.font = '700 44px Georgia, serif'; g.fillText('→', 132, 144);
+  g.fillStyle = '#A9472A'; g.font = '700 60px Georgia, serif'; g.fillText(`${spec.nextLevel || 2}`, 174, 146);
+  g.fillStyle = GOLD; star(g, 128, 206, 18);
+}
+
+// Draws one face. `size` is the canvas size in pixels; `mask` gives the metalness map instead of the colour.
+function dieFace(spec, face, stone, size = 128, mask = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  g.scale(size / 256, size / 256);
+  seed = 7 + face * 131 + (spec.glaze ?? 0) * 17;
+  if (spec.combo) paintCombo(g, spec);
+  else if (spec.unique) paintUnique(g, spec, face, stone, mask);
+  else paintFace(g, lookFor(spec, face, stone), mask);
+  return canvas;
+}
+
+const needsMetal = (spec, stone) => !stone && Boolean(spec.unique || spec.combo || spec.gild || spec.boost || spec.wild || spec.eternal || spec.obsidian || spec.sealed || spec.glaze === 6);
+
+// Shallow dimples where the pips sit, shared by every face that shows the same value.
+const pipNormals = new Map();
+function pipNormal(value) {
+  if (!isPipValue(value)) return null;
+  if (pipNormals.has(value)) return pipNormals.get(value);
+  const size = 128;
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let depth = 0;
+    for (const [px, py] of pipSpots[value]) {
+      const r = Math.hypot(x / size - px, y / size - py) / pipRadius;
+      if (r < 1) depth = Math.max(depth, (Math.cos(Math.PI * r) + 1) / 2);
+    }
+    height[y * size + x] = -depth;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  const image = g.createImageData(size, size);
+  const k = 3.5;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const left = Math.max(0, x - 1), right = Math.min(size - 1, x + 1), up = Math.max(0, y - 1), down = Math.min(size - 1, y + 1);
+    const nx = (height[y * size + left] - height[y * size + right]) * k, ny = (height[down * size + x] - height[up * size + x]) * k;
+    const length = Math.hypot(nx, ny, 1), i = (y * size + x) * 4;
+    image.data[i] = (nx / length * .5 + .5) * 255; image.data[i + 1] = (ny / length * .5 + .5) * 255;
+    image.data[i + 2] = (1 / length * .5 + .5) * 255; image.data[i + 3] = 255;
+  }
+  g.putImageData(image, 0, 0);
   const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  map.colorSpace = THREE.NoColorSpace;
+  pipNormals.set(value, map);
+  return map;
+}
+
+function texture(canvas, color = true) {
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   map.anisotropy = 4;
   return map;
 }
 
-function dieFace(spec, face, stone) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (spec.combo) {
-    comboFace(ctx, spec, face, stone);
-    return canvas;
-  }
-  if (spec.unique) {
-    relicFace(ctx, spec, face, stone);
-    return canvas;
-  }
-  const tinted = !stone && spec.tint != null;
-  const gilded = !stone && hasFace(spec.gild, face);
-  const glaze = stone ? stoneGlaze : tinted ? glazes[spec.tint] : glazes[spec.glaze];
-  const wash = ctx.createLinearGradient(5, 7, 124, 115);
-  if (spec.rainbow && !tinted && !stone) rainbow.forEach((color, i) => wash.addColorStop(i / (rainbow.length - 1), color));
-  else {
-    wash.addColorStop(0, glaze.light);
-    if (spec.second != null && !stone && !tinted) {
-      wash.addColorStop(.49, glaze.color);
-      wash.addColorStop(.51, glazes[spec.second].light);
-      wash.addColorStop(1, glazes[spec.second].color);
-    } else wash.addColorStop(1, glaze.color);
-  }
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, 128, 128);
-  if (spec.obsidian) {
-    const obs = ctx.createLinearGradient(0, 0, 128, 128);
-    obs.addColorStop(0, '#1f182e');
-    obs.addColorStop(0.5, '#0b0912');
-    obs.addColorStop(1, '#2a1d42');
-    ctx.strokeStyle = obs;
-    ctx.lineWidth = 18;
-    ctx.strokeRect(5, 5, 118, 118);
-    ctx.strokeStyle = '#9b7be8';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, 100, 100, 10);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : spec.obsidian ? '#b79cff' : stone ? '#d0d0cba0' : spec.eternal ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
-  ctx.lineWidth = (spec.eternal && !stone) || spec.obsidian ? 2.6 : 1.8;
-  ctx.beginPath();
-  ctx.roundRect(11, 11, 106, 106, 11);
-  ctx.stroke();
-  for (const x of [23, 105]) for (const y of [23, 105]) {
-    ctx.beginPath();
-    ctx.arc(x, y, 5.8, 0, 2 * Math.PI);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, y, 2, 0, 2 * Math.PI);
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.fill();
-  }
-  if (gilded) {
-    const disc = ctx.createRadialGradient(54, 50, 6, 64, 64, 45);
-    disc.addColorStop(0, '#fff7c2');
-    disc.addColorStop(0.55, '#f2c75c');
-    disc.addColorStop(1, '#b87b16');
-    ctx.beginPath();
-    ctx.arc(64, 64, 44, 0, Math.PI * 2);
-    ctx.fillStyle = disc;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffe999';
-    ctx.stroke();
-  }
-  const dark = gilded || glaze.darkPips || spec.rainbow && !tinted;
-  const ink = gilded ? '#2c1e05' : stone || dark ? '#212f3e' : '#fff1d4';
-  if (!stone && hasFace(spec.wild, face) && !spec.numberChanged) {
-    ctx.font = '54px Georgia';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = ink;
-    ctx.fillText('★', 64, 64);
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(spec.faces[face], 64, 100);
-  } else for (const pip of pips[spec.faces[face]]) {
-    const x = 37 + pip % 3 * 27, y = 37 + Math.floor(pip / 3) * 27;
-    ctx.beginPath();
-    ctx.arc(x, y + 1.3, 7.9, 0, 2 * Math.PI);
-    ctx.fillStyle = '#18273277';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, 7.1, 0, 2 * Math.PI);
-    ctx.fillStyle = ink;
-    ctx.fill();
-  }
-  if (!stone && (hasFace(spec.boost, face) || spec.sealed)) {
-    ctx.fillStyle = '#182433';
-    ctx.beginPath();
-    ctx.roundRect(75, 90, 35, 20, 5);
-    ctx.fill();
-    ctx.fillStyle = '#ffda87';
-    ctx.font = 'bold 15px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const mult = (hasFace(spec.boost, face) ? (spec.boostMult || 2) : 1) * (spec.sealed ? 2 : 1);
-    ctx.fillText(`×${mult}`, 92, 100);
-  }
-  if (!stone && spec.eternal) {
-    ctx.fillStyle = '#10121a';
-    ctx.strokeStyle = '#fff1d4';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(43, 9, 42, 21, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fff1d4';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('∞', 64, 19);
-  }
-  return canvas;
-}
-
 const portraits = new WeakMap();
 
+// Flat picture of the most telling face, with rounded corners and a soft glaze highlight, for menus and the market.
 export function diePortrait(spec) {
   if (!portraits.has(spec)) {
     const mark = spec.gild | spec.boost | spec.wild;
-    const face = spec.faces.findIndex((_, index) => hasFace(mark, index));
-    portraits.set(spec, dieFace(spec, Math.max(0, face), false).toDataURL());
+    const marked = spec.faces.findIndex((_, index) => hasFace(mark, index));
+    const face = Math.max(0, marked);
+    const size = 192;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d');
+    g.save();
+    g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.clip();
+    g.drawImage(dieFace(spec, face, false, size), 0, 0);
+    if (needsMetal(spec, false)) {
+      // The flat picture has no light to reflect, so metal parts get a warm sheen instead.
+      const sheen = g.createLinearGradient(0, 0, size, size);
+      sheen.addColorStop(0, 'rgba(255,255,255,.16)'); sheen.addColorStop(.5, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,.12)');
+      g.fillStyle = sheen; g.fillRect(0, 0, size, size);
+    }
+    const shade = g.createRadialGradient(size * .32, size * .26, size * .05, size * .5, size * .5, size * .78);
+    shade.addColorStop(0, 'rgba(255,255,255,.22)'); shade.addColorStop(.55, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(0,0,0,.18)');
+    g.fillStyle = shade; g.fillRect(0, 0, size, size);
+    g.restore();
+    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.stroke();
+    portraits.set(spec, canvas.toDataURL());
   }
   return portraits.get(spec);
 }
 
 export class DiceArt {
   constructor() {
-    this.geometry = new RoundedBoxGeometry(.86, .86, .86, 3, .106);
-    this.relicGeometry = Object.fromEntries(Object.entries(relics).map(([key, art]) => [key, new RoundedBoxGeometry(.86, .86, .86, 3, art.cut)]));
+    this.geometry = new RoundedBoxGeometry(.86, .86, .86, 4, .12);
+    this.relicGeometry = Object.fromEntries(Object.entries(relicCuts).map(([key, cut]) => [key, new RoundedBoxGeometry(.86, .86, .86, 4, cut)]));
     this.cache = new Map();
   }
 
   create(spec, stone = false) {
-    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, Boolean(spec.obsidian), stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.tint, spec.echo, spec.sealed]]);
+    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, Boolean(spec.obsidian), stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.boostMult, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.tint, spec.echo, spec.sealed]]);
     let item = this.cache.get(key);
     if (!item) {
-      const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial({ map: texture(dieFace(spec, face, stone)),
-        roughness: stone ? .66 : .32, clearcoat: stone ? 0 : .27, clearcoatRoughness: .36 }));
+      const metal = needsMetal(spec, stone);
+      const iridescent = !stone && !spec.unique && Boolean(spec.eternal);
+      const rough = stone ? .93 : spec.unique ? .14 : spec.obsidian ? .04 : spec.eternal ? .16 : spec.glaze === 5 ? .1 : .18;
+      // Material slots +x, −x, +y, −y, +z, −z show these face indices.
+      const materials = [2, 3, 0, 5, 1, 4].map(face => {
+        const special = spec.unique && specialUniques.has(spec.unique);
+        return new THREE.MeshPhysicalMaterial({
+          map: texture(dieFace(spec, face, stone)),
+          metalnessMap: metal ? texture(dieFace(spec, face, stone, 128, true), false) : null,
+          metalness: metal ? 1 : 0,
+          normalMap: special || spec.combo ? null : pipNormal(spec.faces[face]),
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          roughness: rough,
+          // A softer coat keeps reflections from washing out pips and marks at the playing angle.
+          clearcoat: stone ? 0 : .6,
+          clearcoatRoughness: .2,
+          envMapIntensity: .8,
+          iridescence: iridescent ? 1 : 0,
+          iridescenceIOR: 1.8,
+          iridescenceThicknessRange: [120, 420],
+        });
+      });
       item = { count: 0, materials };
       this.cache.set(key, item);
     }
     item.count++;
-    const mesh = new THREE.Mesh(spec.unique ? this.relicGeometry[spec.unique] : this.geometry, item.materials);
+    const mesh = new THREE.Mesh(spec.unique ? this.relicGeometry[spec.unique] ?? this.geometry : this.geometry, item.materials);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.art = key;
     return mesh;
@@ -359,7 +461,8 @@ export class DiceArt {
     const key = mesh.userData.art;
     const item = this.cache.get(key);
     if (!item || --item.count) return;
-    item.materials.forEach(material => { material.map.dispose(); material.dispose(); });
+    // Normal maps are shared between dice, so only the face and metal maps are freed.
+    item.materials.forEach(material => { material.map.dispose(); material.metalnessMap?.dispose(); material.dispose(); });
     this.cache.delete(key);
   }
 
@@ -370,121 +473,122 @@ export class DiceArt {
 
 const tiles = new Map();
 
-const tileMotifs = {
-  chisel: 'M38 83 78 43 87 51 47 91 32 96Z M74 38 80 32 97 48 92 55 M40 64H26 M48 52 41 42 M58 42V28',
-  midas: 'M31 86 63 54 73 64 41 96 26 101Z M60 48 69 39 88 58 79 68 M90 28V48 M80 38H100 M94 71V88 M85 80H103',
-  aces: 'M65 31 92 43V71Q88 90 65 100 40 90 37 71V43Z M55 57 65 48V79 M55 81H77',
-  colonnade: 'M27 51 64 31 101 51Z M29 94H99 M35 85H93 M43 55V82 M64 55V82 M85 55V82',
-  acanthus: 'M63 98C60 77 52 57 34 43Q68 43 67 71Q71 42 93 32Q98 57 74 77 M68 97Q79 76 98 77Q91 93 68 97 M60 90Q39 89 29 72Q49 70 60 90',
-  cobalt: 'M64 55 73 64 64 73 55 64Z M45 46Q25 64 45 82 M82 46Q102 64 82 82 M35 35Q7 64 35 93 M93 35Q121 64 93 93',
-  frieze: 'M26 88H102V98H26Z M32 80 27 47 49 64 64 35 79 64 101 47 96 80Z M64 57 70 69 64 78 58 69Z',
-  prism: 'M61 30 91 86H36Z M24 56 49 66 67 66 102 46 M68 67 105 66 M68 68 101 89',
-  patience: 'M40 30H88 M40 98H88 M45 32Q46 54 64 64Q46 75 45 96 M83 32Q82 54 64 64Q82 75 83 96 M52 88 64 78 76 88Z',
-  mortar: 'M42 35 70 29 94 47 99 71 85 93 54 99 33 82 28 58Z M66 30 54 51 69 64 52 77 54 97 M69 64 95 50 M52 77 33 80',
-  basalt: 'M37 84Q44 77 44 60A20 20 0 0 1 84 60Q84 77 91 84Z M55 91Q64 107 73 91 M64 33V26 M34 48 27 41 M94 48 101 41',
-  alhambra: 'M33 97V62Q33 45 64 29Q95 45 95 62V97Z M48 97V67Q48 57 64 47Q80 57 80 67V97 M23 97H105 M64 68V97',
-  sixes: 'M64 28L94 45V83L64 100L34 83V45Z M74 44Q50 42 50 66Q50 84 65 84Q79 84 79 70Q79 58 64 58Q54 58 50 66',
-  fourfold: 'M36 36H58V58H36Z M70 36H92V58H70Z M36 70H58V92H36Z M70 70H92V92H70Z',
-  doublePair: 'M32 64A18 18 0 1 1 68 64A18 18 0 1 1 32 64 M60 64A18 18 0 1 1 96 64A18 18 0 1 1 60 64',
-  corners: 'M34 50V34H50 M78 34H94V50 M34 78V94H50 M78 94H94V78 M64 56L72 64L64 72L56 64Z',
-  glazedSteps: 'M32 88H54V68H74V48H96V36 M32 98H96',
-  saffron: 'M64 28V40 M64 88V100 M28 64H40 M88 64H100 M39 39L47 47 M81 81L89 89 M89 39L81 47 M47 81L39 89 M50 64A14 14 0 1 1 78 64A14 14 0 1 1 50 64',
-  emerald: 'M64 30Q76 50 74 72H54Q52 50 64 30Z M42 84H86 M48 94H80 M64 72V84',
-  terracotta: 'M54 32H74 M57 32L55 44Q42 56 44 74Q46 92 64 96Q82 92 84 74Q86 56 73 44L71 32 M53 48Q40 48 40 60Q40 68 46 70 M75 48Q88 48 88 60Q88 68 82 70',
-  lattice: 'M32 86V60Q32 46 43 44Q54 46 54 60V86 M53 86V56Q53 40 64 38Q75 40 75 56V86 M74 86V60Q74 46 85 44Q96 46 96 60V86 M28 86H100',
-  livingGlaze: 'M34 78L44 48L58 40 M94 78L84 48L70 40 M36 86H92 M64 28L76 52L64 76L52 52Z',
-  symmetry: 'M36 90V48Q36 34 52 34V90Z M92 90V48Q92 34 76 34V90Z M64 52L70 62L64 72L58 62Z',
-  chiselDust: 'M36 86L68 54L76 62L44 94L32 96Z M42 36L46 46 M64 28V40 M84 36L78 46 M70 86H96',
-  stainedGlass: 'M34 64H94 M64 34V94 M40 64A24 24 0 1 1 88 64A24 24 0 1 1 40 64 M54 64L64 54L74 64L64 74Z',
-  nasridStar: 'M39 39H89V89H39Z M64 29L99 64L64 99L29 64Z M56 64L64 56L72 64L64 72Z',
-};
-
-const tilePalettes = {
-  chisel: ['#27527e', '#9ab8c5', '#efe2bf'], midas: ['#86441c', '#d49b42', '#fff0c5'],
-  aces: ['#8e3744', '#c5665e', '#f9dfca'], sixes: ['#3c2b14', '#e0a938', '#fff5d8'],
-  fourfold: ['#364d24', '#9ab858', '#f2f5df'], colonnade: ['#34566a', '#7ca897', '#e7efe0'],
-  acanthus: ['#205b3d', '#79a454', '#edf1ce'], doublePair: ['#1e3a6e', '#e59a3c', '#f8ebd2'],
-  corners: ['#2c3645', '#d9b25f', '#e9edf2'], glazedSteps: ['#133a54', '#2bb5a8', '#e2f4f0'],
-  cobalt: ['#1c408c', '#507bbf', '#dbeafa'], saffron: ['#994400', '#f59e0b', '#fef3c7'],
-  emerald: ['#064e3b', '#34d399', '#dcfce7'], terracotta: ['#7c2d12', '#ea580c', '#ffedd5'],
-  frieze: ['#6a3d73', '#b87ca2', '#f0ddeb'], prism: ['#1f5b69', '#579ba3', '#dcefe5'],
-  patience: ['#715436', '#bc9666', '#f1e5be'], lattice: ['#1e1b4b', '#38bdf8', '#e0f2fe'],
-  mortar: ['#584556', '#c08653', '#f3e0cf'], basalt: ['#383f52', '#8b9ca2', '#e2e7e4'],
-  livingGlaze: ['#262b36', '#22d3ee', '#e2e8f0'], symmetry: ['#4c1d95', '#c084fc', '#f3e8ff'],
-  chiselDust: ['#291d2e', '#fbbf24', '#ede4f5'], alhambra: ['#6e3030', '#c99553', '#f6e0b2'],
-  stainedGlass: ['#581c87', '#f472b6', '#fef08a'], nasridStar: ['#0f2454', '#facc15', '#e0f7fa'],
+// Power tiles: a pictogram of what triggers the tile above, and what it gives below.
+// Reward colours: cobalt adds base points, terracotta adds to the multiplier, gold gives coins, grey changes a rule.
+const tileInk = { ink: '#1E2A52', base: '#24418F', mult: '#A9472A', gold: '#8C6A12', rule: '#6E625A', cobalt: '#24418F', saffron: '#D99A22', emerald: '#3F7A5C', terra: '#A9472A', stone: '#D9B48F' };
+// Frame colour by rarity: common, uncommon, rare, epic, legendary.
+const rarityFrames = ['#7D8794', '#3F7A5C', '#24418F', '#6E3B5C', '#B08A2E', '#C9A227'];
+function dieIcon(g, cx, cy, s, value, fill = '#FFFFFF', pip = tileInk.ink, stroke = tileInk.ink) {
+  roundedRect(g, cx - s / 2, cy - s / 2, s, s, s * .18); g.fillStyle = fill; g.fill();
+  g.lineWidth = Math.max(2, s * .05); g.strokeStyle = stroke; g.stroke();
+  g.fillStyle = pip;
+  for (const [px, py] of pipSpots[value]) dot(g, cx - s / 2 + px * s, cy - s / 2 + py * s, s * .085);
+}
+const stoneIcon = (g, cx, cy, s, value) => dieIcon(g, cx, cy, s, value, tileInk.stone, '#7A4B2E', '#9C7350');
+function coin(g, cx, cy, r) {
+  g.fillStyle = GOLD; dot(g, cx, cy, r);
+  g.strokeStyle = GOLD_DARK; g.lineWidth = 3;
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(cx, cy, r * .62, 0, Math.PI * 2); g.stroke();
+}
+function chiselIcon(g, cx, cy, s) {
+  g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 4);
+  roundedRect(g, -s * .1, -s * .5, s * .2, s * .52, s * .06); g.fillStyle = '#8A5A36'; g.fill();
+  g.beginPath(); g.moveTo(-s * .08, s * .04); g.lineTo(s * .08, s * .04); g.lineTo(s * .11, s * .46); g.lineTo(-s * .11, s * .46); g.closePath();
+  g.fillStyle = '#7C8794'; g.fill();
+  g.restore();
+}
+const squares = (g, colors, cx, cy, s = 38, gap = 6) => colors.forEach((color, i) => {
+  const x = cx - (colors.length * (s + gap) - gap) / 2 + i * (s + gap);
+  roundedRect(g, x, cy - s / 2, s, s, 6); g.fillStyle = color; g.fill();
+});
+function gridIcon(g, cx, cy, cols, rows, s, fillAt) {
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = cx - (cols * (s + 5) - 5) / 2 + c * (s + 5), y = cy - (rows * (s + 5) - 5) / 2 + r * (s + 5), fill = fillAt(c, r);
+    roundedRect(g, x, y, s, s, 4);
+    if (fill) { g.fillStyle = fill; g.fill(); } else { g.strokeStyle = tileInk.ink; g.lineWidth = 2.5; g.stroke(); }
+  }
+}
+function hourglassIcon(g, cx, cy, s) {
+  g.fillStyle = tileInk.ink; g.fillRect(cx - s * .36, cy - s * .5, s * .72, 7); g.fillRect(cx - s * .36, cy + s * .5 - 7, s * .72, 7);
+  g.beginPath(); g.moveTo(cx - s * .3, cy - s * .42); g.lineTo(cx + s * .3, cy - s * .42); g.lineTo(cx, cy); g.closePath(); g.fillStyle = tileInk.terra; g.fill();
+  g.beginPath(); g.moveTo(cx - s * .3, cy + s * .42); g.lineTo(cx + s * .3, cy + s * .42); g.lineTo(cx, cy); g.closePath(); g.strokeStyle = tileInk.ink; g.lineWidth = 3; g.stroke();
+}
+function nasrid(g, cx, cy, r) {
+  for (const turn of [0, Math.PI / 4]) {
+    g.save(); g.translate(cx, cy); g.rotate(turn); g.fillStyle = turn ? tileInk.cobalt : GOLD;
+    g.fillRect(-r * .7, -r * .7, r * 1.4, r * 1.4); g.restore();
+  }
+  g.fillStyle = '#F4EFE6'; dot(g, cx, cy, r * .32);
+}
+function rainbowDie(g, cx, cy, s) {
+  const h = s / 2;
+  [[tileInk.cobalt, -1, -1], [tileInk.saffron, 0, -1], [tileInk.emerald, -1, 0], [tileInk.terra, 0, 0]].forEach(([color, ix, iy]) => { g.fillStyle = color; g.fillRect(cx + ix * h, cy + iy * h, h, h); });
+  roundedRect(g, cx - h, cy - h, s, s, s * .18); g.lineWidth = 5; g.strokeStyle = tileInk.ink; g.stroke();
+  g.fillStyle = CREAM; dot(g, cx, cy, s * .1);
+}
+const four = [tileInk.cobalt, tileInk.saffron, tileInk.emerald, tileInk.terra];
+// [pictogram, reward label, reward kind]. Labels in words go through the translation table.
+const tilePictures = {
+  chisel: [g => chiselIcon(g, 128, 104, 118), '+1', 'rule'],
+  midas: [g => { chiselIcon(g, 104, 104, 100); coin(g, 172, 128, 26); }, '+2', 'gold'],
+  aces: [g => dieIcon(g, 128, 104, 92, 1), '+5', 'base'],
+  sixes: [g => dieIcon(g, 128, 104, 92, 6), '+4', 'base'],
+  fourfold: [g => [2, 3, 4, 5].forEach((value, i) => dieIcon(g, 62 + i * 44, 104, 40, value)), '+7', 'base'],
+  colonnade: [g => [0, 1, 2].forEach(i => dieIcon(g, 128, 58 + i * 46, 42, 4)), '+3', 'base'],
+  acanthus: [g => [3, 4, 5].forEach((value, i) => dieIcon(g, 78 + i * 50, 134 - i * 30, 46, value)), '+5', 'base'],
+  doublePair: [g => [[96, 80, 2], [144, 80, 2], [96, 128, 5], [144, 128, 5]].forEach(([x, y, value]) => dieIcon(g, x, y, 42, value)), '+12', 'base'],
+  corners: [g => gridIcon(g, 128, 104, 4, 3, 30, (c, r) => (c === 0 || c === 3) && (r === 0 || r === 2) ? tileInk.cobalt : null), '+5', 'base'],
+  glazedSteps: [g => [3, 4, 5].forEach((value, i) => dieIcon(g, 78 + i * 50, 134 - i * 30, 46, value, tileInk.cobalt, CREAM)), '+0,15×', 'mult'],
+  cobalt: [g => dieIcon(g, 128, 104, 92, 4, tileInk.cobalt, CREAM), '+0,15×', 'mult'],
+  saffron: [g => dieIcon(g, 128, 104, 92, 4, tileInk.saffron, tileInk.ink), '+4', 'base'],
+  emerald: [g => dieIcon(g, 128, 104, 92, 4, tileInk.emerald, CREAM), '+0,12×', 'mult'],
+  terracotta: [g => dieIcon(g, 128, 104, 92, 4, tileInk.terra, CREAM), '+6', 'base'],
+  frieze: [g => squares(g, [tileInk.cobalt, tileInk.cobalt, tileInk.cobalt, tileInk.cobalt], 128, 104), '+0,25×', 'mult'],
+  prism: [g => squares(g, four, 128, 104), '+0,15×', 'mult'],
+  patience: [g => hourglassIcon(g, 128, 104, 104), '+1', 'gold'],
+  lattice: [g => { squares(g, [tileInk.cobalt, tileInk.cobalt, tileInk.cobalt], 128, 92); squares(g, [tileInk.cobalt, tileInk.saffron, tileInk.terra], 128, 140, 30, 6); }, '3 bastan', 'rule'],
+  mortar: [g => {
+    stoneIcon(g, 128, 104, 92, 5);
+    g.strokeStyle = GOLD; g.lineWidth = 5; g.beginPath(); g.moveTo(84, 70); g.lineTo(112, 100); g.lineTo(104, 116); g.lineTo(146, 140); g.lineTo(172, 132); g.stroke();
+  }, 'suman', 'rule'],
+  basalt: [g => { stoneIcon(g, 98, 104, 58, 3); stoneIcon(g, 160, 104, 58, 5); }, '+0,08×', 'mult'],
+  livingGlaze: [g => {
+    stoneIcon(g, 128, 104, 92, 4);
+    g.save(); roundedRect(g, 82, 58, 92, 92, 16); g.clip(); g.fillStyle = tileInk.cobalt; g.fillRect(82, 58, 92, 40); g.restore();
+  }, 'color', 'rule'],
+  symmetry: [g => {
+    [[86, 82], [86, 128], [170, 82], [170, 128]].forEach(([x, y]) => dieIcon(g, x, y, 40, 2));
+    g.setLineDash([8, 7]); g.strokeStyle = tileInk.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(128, 52); g.lineTo(128, 156); g.stroke(); g.setLineDash([]);
+  }, '+0,45×', 'mult'],
+  chiselDust: [g => {
+    chiselIcon(g, 108, 96, 96);
+    g.fillStyle = tileInk.stone; for (const [x, y, r] of [[160, 140, 10], [178, 122, 7], [150, 158, 6], [184, 150, 8]]) dot(g, x, y, r);
+  }, '+0,12×', 'mult'],
+  alhambra: [g => gridIcon(g, 128, 104, 4, 3, 30, (c, r) => four[(c + r) % 4]), '×1,35', 'mult'],
+  stainedGlass: [g => rainbowDie(g, 128, 104, 92), '+0,20×', 'mult'],
+  nasridStar: [g => nasrid(g, 128, 104, 52), '×1,30', 'mult'],
 };
 
 export function tileArt(key) {
   if (tiles.has(key)) return tiles.get(key);
-  const { rarity } = powers[key];
-  const { color } = rarities[rarity];
-  const [ink, accent, clay] = tilePalettes[key];
+  const [draw, reward, kind] = tilePictures[key] ?? [() => {}, '', 'rule'];
+  const frame = rarityFrames[powers[key]?.rarity ?? 0] ?? rarityFrames[0];
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  const glaze = ctx.createLinearGradient(8, 6, 117, 126);
-  glaze.addColorStop(0, '#fff8e8');
-  glaze.addColorStop(1, clay);
-  ctx.fillStyle = glaze;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(5, 5, 118, 118);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = rarity ? color : accent;
-  ctx.strokeRect(5, 5, 118, 118);
-  const rosette = new Path2D();
-  for (let point = 0; point < 16; point++) {
-    const angle = point * Math.PI / 8;
-    const radius = point % 2 ? 43 : 56;
-    const x = 64 + radius * Math.cos(angle), y = 64 + radius * Math.sin(angle);
-    if (point === 0) rosette.moveTo(x, y); else rosette.lineTo(x, y);
-  }
-  rosette.closePath();
-  ctx.fillStyle = accent;
-  ctx.fill(rosette);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.6;
-  ctx.stroke(rosette);
-  ctx.beginPath();
-  ctx.arc(64, 64, 44, 0, Math.PI * 2);
-  ctx.fillStyle = glaze;
-  ctx.fill();
-  ctx.stroke();
-  if (key === 'stainedGlass') {
-    const quadColors = ['rgba(30,64,175,0.22)', 'rgba(217,119,6,0.24)', 'rgba(4,120,87,0.22)', 'rgba(185,28,28,0.22)'];
-    for (let q = 0; q < 4; q++) {
-      ctx.beginPath();
-      ctx.moveTo(64, 64);
-      ctx.arc(64, 64, 43, q * Math.PI / 2, (q + 1) * Math.PI / 2);
-      ctx.closePath();
-      ctx.fillStyle = quadColors[q];
-      ctx.fill();
-    }
-  }
-  const corner = new Path2D('M16 17Q24 16 32 17Q26 20 24 25Q20 26 17 32Q16 24 16 17Z M20 20Q26 27 30 30');
-  ctx.fillStyle = ink;
-  ctx.strokeStyle = accent;
-  for (let quadrant = 0; quadrant < 4; quadrant++) {
-    ctx.save();
-    ctx.translate(64, 64);
-    ctx.rotate(quadrant * Math.PI / 2);
-    ctx.translate(-64, -64);
-    ctx.fill(corner);
-    ctx.stroke(corner);
-    ctx.restore();
-  }
-  const motif = new Path2D(tileMotifs[key]);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = '#fff7e3';
-  ctx.stroke(motif);
-  ctx.lineWidth = 5.5;
-  ctx.strokeStyle = ink;
-  ctx.stroke(motif);
-  const result = { map: texture(canvas), url: canvas.toDataURL(), accent };
+  canvas.width = canvas.height = 192;
+  const g = canvas.getContext('2d');
+  g.scale(192 / 256, 192 / 256);
+  seed = 11;
+  g.fillStyle = '#F4EFE6'; g.fillRect(0, 0, 256, 256); speckle(g, 40, .025);
+  g.strokeStyle = frame; g.lineWidth = 12; g.strokeRect(6, 6, 244, 244);
+  g.lineWidth = 2; g.strokeRect(18, 18, 220, 220);
+  draw(g);
+  const label = /^[+×]/.test(reward) ? reward : t(reward);
+  const small = label.length > 6 || kind === 'rule';
+  g.font = `700 ${small ? 34 : 46}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = tileInk[kind];
+  if (kind === 'gold') { coin(g, 98, 208, 18); g.fillText(label, 150, 210); } else g.fillText(label, 128, 210, 216);
+  const result = { map: texture(canvas), url: canvas.toDataURL(), accent: frame };
   tiles.set(key, result);
   return result;
 }
@@ -495,117 +599,51 @@ export function cellTileArt(mod) {
   if (!mod) return null;
   const key = mod.type === 'glaze' ? `glaze-${mod.color}` : mod.type;
   if (cellTiles.has(key)) return cellTiles.get(key);
+  const glazeColor = dieGlazes[mod.color]?.[0] ?? dieGlazes[0][0];
+  // Special cells are cream tiles with a coloured frame that names their effect, readable even under a die.
   const styles = {
-    fragile: { bg0: '#f5e7cb', bg1: '#dfd0af', border: '#b45309', accent: '#d97706', ink: '#6b2f09' },
-    double: { bg0: '#fff8e2', bg1: '#e6d7b8', border: '#1d4ed8', accent: '#f59e0b', ink: '#1e3a8a' },
-    gold: { bg0: '#fff8d6', bg1: '#f2dc8c', border: '#b45309', accent: '#eab308', ink: '#713f12' },
-    portal: { bg0: '#2e1065', bg1: '#1e1b4b', border: '#a855f7', accent: '#22d3ee', ink: '#e9d5ff' },
-    petrify: { bg0: '#cbd5e1', bg1: '#94a3b8', border: '#475569', accent: '#334155', ink: '#0f172a' },
-    locked: { bg0: '#e2e8f0', bg1: '#cbd5e1', border: '#334155', accent: '#dc2626', ink: '#1e293b' },
-    glaze: (() => {
-      const g = glazes[mod.color] || glazes[0];
-      return { bg0: g.light, bg1: '#ede9df', border: g.color, accent: g.color, ink: g.ink };
-    })(),
+    fragile: { bg: '#F2ECDF', border: '#A9472A', accent: '#B8956A', ink: '#5A3410' },
+    double: { bg: '#F4EFE6', border: GOLD, accent: GOLD, ink: INK },
+    gold: { bg: '#F4EFE6', border: GOLD, accent: GOLD, ink: '#5A3410' },
+    portal: { bg: '#2B2140', border: '#6E3B5C', accent: '#D99A22', ink: CREAM },
+    petrify: { bg: stoneColors[0], border: stoneColors[1], accent: '#7A4B2E', ink: '#4A2F1E' },
+    locked: { bg: '#E6DED0', border: INK, accent: '#A9472A', ink: INK },
+    glaze: { bg: '#F4EFE6', border: glazeColor, accent: glazeColor, ink: INK },
   };
   const s = styles[mod.type] || styles.double;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  const base = ctx.createLinearGradient(0, 0, 128, 128);
-  base.addColorStop(0, s.bg0);
-  base.addColorStop(1, s.bg1);
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 128, 128);
-  // Strong perimeter frame + corner notches so it stays visible even under a die.
-  ctx.strokeStyle = s.border;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(5, 5, 118, 118);
-  ctx.strokeStyle = s.accent;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(14, 14, 100, 100);
-  for (const [cx, cy] of [[14, 14], [114, 14], [14, 114], [114, 114]]) {
-    ctx.fillStyle = s.accent;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  ctx.scale(.5, .5);
+  seed = 5;
+  ctx.fillStyle = s.bg; ctx.fillRect(0, 0, 256, 256); speckle(ctx, 50, .04);
+  ctx.strokeStyle = s.border; ctx.lineWidth = 20; ctx.strokeRect(10, 10, 236, 236);
+  ctx.strokeStyle = s.accent; ctx.lineWidth = 4; ctx.strokeRect(30, 30, 196, 196);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (mod.type === 'fragile') {
-    ctx.strokeStyle = s.ink;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([7, 5]);
-    ctx.strokeRect(34, 34, 60, 60);
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(28, 30); ctx.lineTo(56, 58); ctx.lineTo(48, 72); ctx.lineTo(98, 100);
-    ctx.moveTo(96, 32); ctx.lineTo(66, 62); ctx.lineTo(74, 82); ctx.lineTo(34, 98);
-    ctx.stroke();
+    ctx.strokeStyle = s.ink; ctx.lineWidth = 7; ctx.setLineDash([14, 10]); ctx.strokeRect(68, 68, 120, 120); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(56, 60); ctx.lineTo(112, 116); ctx.lineTo(96, 144); ctx.lineTo(196, 200);
+    ctx.moveTo(192, 64); ctx.lineTo(132, 124); ctx.lineTo(148, 164); ctx.lineTo(68, 196); ctx.stroke();
   } else if (mod.type === 'double') {
-    ctx.fillStyle = s.accent;
-    ctx.beginPath();
-    ctx.arc(64, 64, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = s.ink;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#fff9e6';
-    ctx.font = 'bold 34px Georgia, serif';
-    ctx.fillText('×2', 64, 66);
+    ctx.fillStyle = GOLD; dot(ctx, 128, 128, 68);
+    ctx.fillStyle = INK; ctx.font = '700 68px Georgia, serif'; ctx.fillText('×2', 128, 132);
   } else if (mod.type === 'gold') {
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(64, 64, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = s.ink;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-    ctx.fillStyle = s.ink;
-    ctx.font = 'bold 32px Georgia, serif';
-    ctx.fillText('+2', 64, 65);
+    coin(ctx, 128, 128, 68);
+    ctx.fillStyle = s.ink; ctx.font = '700 60px Georgia, serif'; ctx.fillText('+2', 128, 132);
   } else if (mod.type === 'glaze') {
-    const g = glazes[mod.color] || glazes[0];
-    ctx.fillStyle = g.color;
-    ctx.beginPath();
-    ctx.arc(64, 64, 36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = g.light;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(64, 64, 24, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = g.light;
-    ctx.beginPath();
-    ctx.arc(64, 64, 10, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = glazeColor;
+    ctx.beginPath(); ctx.moveTo(128, 52); ctx.bezierCurveTo(186, 124, 184, 200, 128, 200); ctx.bezierCurveTo(72, 200, 70, 124, 128, 52); ctx.fill();
   } else if (mod.type === 'portal') {
-    for (const [r, col, w] of [[42, '#a855f7', 5], [30, '#22d3ee', 4], [18, '#e9d5ff', 3]]) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.arc(64, 64, r, 0, Math.PI * 2);
-      ctx.stroke();
+    for (const [r, color, w] of [[84, '#6E3B5C', 10], [60, s.accent, 8], [36, CREAM, 6]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(128, 128, r, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.fillStyle = '#22d3ee';
-    ctx.beginPath();
-    ctx.arc(64, 64, 8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = s.accent; dot(ctx, 128, 128, 16);
   } else if (mod.type === 'petrify') {
-    ctx.fillStyle = '#475569';
-    ctx.beginPath();
-    ctx.arc(64, 64, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(42, 42); ctx.lineTo(64, 64); ctx.lineTo(86, 46);
-    ctx.moveTo(64, 64); ctx.lineTo(52, 88);
-    ctx.stroke();
+    ctx.fillStyle = '#9C7350'; dot(ctx, 128, 128, 68);
+    ctx.strokeStyle = s.ink; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(84, 84); ctx.lineTo(128, 128); ctx.lineTo(172, 92); ctx.moveTo(128, 128); ctx.lineTo(104, 176); ctx.stroke();
   } else if (mod.type === 'locked') {
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(24, 24, 80, 80);
+    ctx.strokeStyle = s.accent; ctx.lineWidth = 10; ctx.strokeRect(48, 48, 160, 160);
   }
   const result = { map: texture(canvas), url: canvas.toDataURL(), accent: s.accent };
   cellTiles.set(key, result);
@@ -614,274 +652,35 @@ export function cellTileArt(mod) {
 
 const plates = new Map();
 
-const comboPlatesConfig = {
-  pair: { glaze: { color: '#d97706', light: '#fef3c7', ink: '#78350f' } },
-  trio: { glaze: { color: '#7e22ce', light: '#f3e8ff', ink: '#4c1d95' } },
-  quartet: { glaze: { color: '#b91c1c', light: '#fee2e2', ink: '#7f1d1d' } },
-  straight: { glaze: { color: '#1d4ed8', light: '#dbeafe', ink: '#1e3a8a' } },
-  longStraight: { glaze: { color: '#047857', light: '#dcfce7', ink: '#064e3b' } },
-  line: { glaze: { color: '#475569', light: '#f8fafc', ink: '#1e293b' } },
-  mono: { glaze: { color: '#b45309', light: '#fef08a', ink: '#713f12' } },
-  chromatic: { rainbow: true, glaze: { color: '#6366f1', light: '#e0e7ff', ink: '#312e81' } },
-  panel: { glaze: { color: '#1e1b4b', light: '#fbbf24', ink: '#0f172a' } },
-};
-
+// Mastery plates: a cobalt-rimmed Manises plate with the pattern of its combo and one gold dot per level.
 export function plateArt(key, level = 1) {
   const cacheKey = `${key}-${level}`;
   if (plates.has(cacheKey)) return plates.get(cacheKey);
-
-  const spec = comboPlatesConfig[key] || comboPlatesConfig.pair;
   const canvas = document.createElement('canvas');
-  const size = 256;
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const cx = 128, cy = 128;
-
-  // 1. Plato exterior: borde de latón/oro
-  const rimGrad = ctx.createLinearGradient(0, 0, size, size);
-  rimGrad.addColorStop(0, '#5a3d12');
-  rimGrad.addColorStop(0.25, '#d4af37');
-  rimGrad.addColorStop(0.5, '#fff2a8');
-  rimGrad.addColorStop(0.75, '#c59b27');
-  rimGrad.addColorStop(1, '#5a3d12');
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
-  ctx.fillStyle = rimGrad;
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 114, 0, Math.PI * 2);
-  ctx.fillStyle = '#22150a';
-  ctx.fill();
-
-  const marliGrad = ctx.createRadialGradient(cx, cy, 90, cx, cy, 114);
-  marliGrad.addColorStop(0, '#1a1410');
-  marliGrad.addColorStop(1, '#3a2818');
-  ctx.beginPath();
-  ctx.arc(cx, cy, 112, 0, Math.PI * 2);
-  ctx.fillStyle = marliGrad;
-  ctx.fill();
-
-  ctx.fillStyle = '#f1c563';
-  for (let i = 0; i < 32; i++) {
-    const angle = (i * Math.PI * 2) / 32;
-    const px = cx + Math.cos(angle) * 103;
-    const py = cy + Math.sin(angle) * 103;
-    ctx.beginPath();
-    ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  const rim = '#24418F', ink = rim, glazeColors = ['#24418F', '#D99A22', '#3F7A5C', '#A9472A'];
+  g.fillStyle = '#F4EFE6'; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = rim; g.lineWidth = 20; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#F4EFE6';
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; dot(g, 128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108, 4); }
+  const shown = Math.min(level, 8);
+  g.fillStyle = GOLD;
+  for (let i = 0; i < shown; i++) dot(g, 128 + (i - (shown - 1) / 2) * 20, 206, 7);
+  const square = (x, y, s, color) => { g.fillStyle = color; g.fillRect(x - s / 2, y - s / 2, s, s); };
+  g.fillStyle = ink;
+  if (key === 'pair') { dot(g, 100, 124, 14); dot(g, 156, 124, 14); }
+  if (key === 'trio') { dot(g, 90, 124, 13); dot(g, 128, 124, 13); dot(g, 166, 124, 13); }
+  if (key === 'quartet') { dot(g, 104, 100, 13); dot(g, 152, 100, 13); dot(g, 104, 148, 13); dot(g, 152, 148, 13); }
+  if (key === 'straight' || key === 'longStraight') {
+    const n = key === 'straight' ? 3 : 4;
+    for (let i = 0; i < n; i++) g.fillRect(128 - n * 15 + i * 30, 164 - (i + 1) * 22, 22, (i + 1) * 22);
   }
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 94, 0, Math.PI * 2);
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // 2. Fondo del plato (cerámica esmaltada cóncava)
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 92, 0, Math.PI * 2);
-  ctx.clip();
-
-  if (spec.rainbow) {
-    const rainbowColors = ['#ef8a76', '#f1c563', '#a0cf9d', '#69a7db', '#9874c1', '#de8aaf'];
-    for (let i = 0; i < 12; i++) {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, 95, (i * Math.PI) / 6, ((i + 1) * Math.PI) / 6);
-      ctx.closePath();
-      ctx.fillStyle = rainbowColors[i % rainbowColors.length];
-      ctx.fill();
-    }
-    const rShade = ctx.createRadialGradient(cx, cy, 20, cx, cy, 95);
-    rShade.addColorStop(0, 'rgba(255,255,255,0.25)');
-    rShade.addColorStop(0.7, 'rgba(0,0,0,0.1)');
-    rShade.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = rShade;
-    ctx.fill();
-  } else {
-    const dishGrad = ctx.createRadialGradient(cx - 20, cy - 25, 15, cx, cy, 95);
-    dishGrad.addColorStop(0, spec.glaze.light);
-    dishGrad.addColorStop(0.65, spec.glaze.color);
-    dishGrad.addColorStop(1, spec.glaze.ink);
-    ctx.fillStyle = dishGrad;
-    ctx.fillRect(0, 0, size, size);
-  }
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineWidth = 1.2;
-  for (let r = 35; r <= 80; r += 22) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // 3. Roseta / Motivo central
-  ctx.beginPath();
-  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
-  const medGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 48);
-  medGrad.addColorStop(0, 'rgba(17, 24, 39, 0.95)');
-  medGrad.addColorStop(1, 'rgba(10, 15, 25, 0.98)');
-  ctx.fillStyle = medGrad;
-  ctx.fill();
-  ctx.strokeStyle = '#f1c563';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.strokeStyle = '#ffd779';
-  ctx.fillStyle = '#fff4ce';
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (key === 'pair') {
-    for (const sign of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(sign * 14, 0, 10, 22, sign * 0.35, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(sign * 14, 0, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (key === 'trio') {
-    for (let i = 0; i < 3; i++) {
-      const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
-      const x = Math.cos(a) * 16, y = Math.sin(a) * 16;
-      ctx.beginPath();
-      ctx.arc(x, y, 10, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (key === 'quartet') {
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      const x = Math.cos(a) * 17, y = Math.sin(a) * 17;
-      ctx.beginPath();
-      ctx.arc(x, y, 9, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (key === 'straight') {
-    ctx.beginPath();
-    ctx.moveTo(-20, 18);
-    ctx.lineTo(-12, 18); ctx.lineTo(-12, 9);
-    ctx.lineTo(-4, 9); ctx.lineTo(-4, 0);
-    ctx.lineTo(4, 0); ctx.lineTo(4, -9);
-    ctx.lineTo(12, -9); ctx.lineTo(12, -18);
-    ctx.lineTo(20, -18);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(16, -22, 3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (key === 'longStraight') {
-    ctx.beginPath();
-    for (let p = 0; p < 16; p++) {
-      const a = (p * Math.PI) / 8;
-      const r = p % 2 === 0 ? 25 : 13;
-      const x = Math.cos(a) * r, y = Math.sin(a) * r;
-      if (p === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 4, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (key === 'line') {
-    ctx.beginPath();
-    ctx.moveTo(-25, 0); ctx.lineTo(25, 0);
-    ctx.stroke();
-    for (const x of [-16, 0, 16]) {
-      ctx.beginPath();
-      ctx.moveTo(x, -9); ctx.lineTo(x + 7, 0); ctx.lineTo(x, 9); ctx.lineTo(x - 7, 0);
-      ctx.closePath();
-      ctx.fillStyle = '#f1c563';
-      ctx.fill();
-      ctx.stroke();
-    }
-  } else if (key === 'mono') {
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
-      ctx.lineTo(Math.cos(a) * 25, Math.sin(a) * 25);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#f1c563';
-    ctx.fill();
-    ctx.stroke();
-  } else if (key === 'chromatic') {
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      const x = Math.cos(a) * 14, y = Math.sin(a) * 14;
-      ctx.beginPath();
-      ctx.arc(x, y, 10, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff4ce';
-    ctx.fill();
-  } else if (key === 'panel') {
-    ctx.beginPath();
-    for (let p = 0; p < 32; p++) {
-      const a = (p * Math.PI) / 16;
-      const r = p % 2 === 0 ? 26 : 16;
-      const x = Math.cos(a) * r, y = Math.sin(a) * r;
-      if (p === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fillStyle = '#f1c563';
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // 4. Cartela de Nivel
-  const cartW = 74, cartH = 26;
-  const cartX = cx - cartW / 2, cartY = cy + 54;
-  ctx.beginPath();
-  ctx.roundRect(cartX, cartY, cartW, cartH, 8);
-  ctx.fillStyle = '#0f172a';
-  ctx.fill();
-  ctx.strokeStyle = level > 1 ? '#ffd779' : '#a1782e';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.font = 'bold 13px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = level > 1 ? '#ffd779' : '#e2e8f0';
-  ctx.fillText(`NIV. ${level}`, cx, cartY + cartH / 2 + 1);
-
-  // 5. Brillo especular
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 90, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.beginPath();
-  ctx.ellipse(cx - 10, cy - 50, 70, 32, -0.2, 0, Math.PI * 2);
-  const shineGrad = ctx.createLinearGradient(cx, cy - 80, cx, cy - 20);
-  shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-  shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = shineGrad;
-  ctx.fill();
-  ctx.restore();
-
-  const tex = texture(canvas);
-  const result = { map: tex, url: canvas.toDataURL(), canvas };
+  if (key === 'line') for (let i = 0; i < 4; i++) square(83 + i * 30, 124, 22, ink);
+  if (key === 'mono') for (let i = 0; i < 4; i++) square(83 + i * 30, 124, 22, glazeColors[0]);
+  if (key === 'chromatic') for (let i = 0; i < 4; i++) square(83 + i * 30, 124, 22, glazeColors[i]);
+  if (key === 'panel') for (let i = 0; i < 9; i++) square(98 + (i % 3) * 30, 94 + Math.floor(i / 3) * 30, 22, ink);
+  const result = { map: texture(canvas), url: canvas.toDataURL(), canvas };
   plates.set(cacheKey, result);
   return result;
 }
@@ -900,7 +699,7 @@ export function createPlateMesh(comboKey, level = 1, size = 1) {
   const height = 0.07 * size;
   const geometry = new THREE.CylinderGeometry(radius, radius * 0.9, height, 32);
 
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0xc89d3a, roughness: 0.35, metalness: 0.8 });
+  const sideMat = new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: .25, clearcoat: 1, clearcoatRoughness: .1 });
   const topMat = new THREE.MeshStandardMaterial({
     map: art.map,
     roughness: 0.22,

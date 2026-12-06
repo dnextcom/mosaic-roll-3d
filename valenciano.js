@@ -609,4 +609,7 @@ export default {
   "Relanzar la mano (R)": "Rellançar la mà (R)",
   "Relanzar la mano por {0} de oro": "Rellançar la mà per {0} d’or",
   "Necesitas {0} de oro": "Necessites {0} d’or",
+  "3 bastan": "3 basten",
+  "suman": "sumen",
+  "color": "color",
 };

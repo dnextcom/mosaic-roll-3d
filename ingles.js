@@ -613,4 +613,7 @@ export default {
   "Relanzar la mano (R)": "Reroll the hand (R)",
   "Relanzar la mano por {0} de oro": "Reroll the hand for {0} gold",
   "Necesitas {0} de oro": "You need {0} gold",
+  "3 bastan": "3 will do",
+  "suman": "score",
+  "color": "colour",
 };

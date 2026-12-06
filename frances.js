@@ -697,4 +697,7 @@ export default {
   "Relanzar la mano (R)": "Relancer la main (R)",
   "Relanzar la mano por {0} de oro": "Relancer la main pour {0} or",
   "Necesitas {0} de oro": "Il vous faut {0} or",
+  "3 bastan": "3 suffisent",
+  "suman": "comptent",
+  "color": "couleur",
 };
