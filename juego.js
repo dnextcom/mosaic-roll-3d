@@ -1,5 +1,6 @@
 import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-34';
 import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-34';
+import { furnish } from './decorado.js?v=esmaltes-34';
 import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
 import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
@@ -2081,6 +2082,8 @@ function populatePatio() {
     const art = new DiceArt();
     table = new Table(canvas, $('world-labels'), art);
     await table.load();
+    // The workshop around the table loads after the game is playable; a failure leaves the bare bench.
+    furnish(table).catch(error => console.warn('Workshop decoration unavailable', error));
     market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
     populatePatio();
     title();

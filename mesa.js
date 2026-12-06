@@ -1,6 +1,7 @@
 import { t, language, scoreText } from './idioma.js?v=esmaltes-34';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-34';
 import { projectBoard } from './unicos.js?v=esmaltes-34';
 import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-34';
@@ -24,6 +25,61 @@ const twinGap = .52;
 const orientations = [null, new THREE.Quaternion(), new THREE.Quaternion().setFromAxisAngle(xAxis, -Math.PI / 2),
   new THREE.Quaternion().setFromAxisAngle(zAxis, Math.PI / 2), new THREE.Quaternion().setFromAxisAngle(zAxis, -Math.PI / 2),
   new THREE.Quaternion().setFromAxisAngle(xAxis, Math.PI / 2), new THREE.Quaternion().setFromAxisAngle(xAxis, Math.PI)];
+
+// Procedural textures for the workshop: wood grain, felt and Manises tiles. A fixed seed keeps them identical on every load.
+let grain = 3;
+const noise = () => (grain = grain * 16807 % 2147483647) / 2147483647;
+function paintedTexture(draw, { repeat = 0, size = 256 } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(repeat, repeat); }
+  return map;
+}
+const speckle = (g, size, count, alpha) => {
+  for (let i = 0; i < count; i++) {
+    g.fillStyle = `rgba(0,0,0,${alpha * (.4 + noise())})`;
+    g.beginPath(); g.arc(noise() * size, noise() * size, .4 + noise() * 1.4, 0, Math.PI * 2); g.fill();
+  }
+};
+function woodMaterial(base, line, repeat, roughness) {
+  const map = paintedTexture((g, size) => {
+    g.fillStyle = base; g.fillRect(0, 0, size, size);
+    g.strokeStyle = line;
+    for (let i = 0; i < 70; i++) {
+      g.globalAlpha = .08 + noise() * .2; g.lineWidth = .6 + noise() * 1.6;
+      const y = noise() * size;
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(size * .3, y + (noise() - .5) * 14, size * .7, y + (noise() - .5) * 14, size, y); g.stroke();
+    }
+    g.globalAlpha = 1;
+    speckle(g, size, 900, .05);
+  }, { repeat });
+  return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat: .2, clearcoatRoughness: .5 });
+}
+function feltMaterial(color) {
+  const map = paintedTexture((g, size) => {
+    g.fillStyle = color; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${noise() * .035})`; g.fillRect(noise() * size, noise() * size, 1, 1); }
+  }, { repeat: 3 });
+  return new THREE.MeshStandardMaterial({ map, roughness: 1 });
+}
+// Cream Manises tile with a cobalt flower and a saffron centre.
+function manisesMaterial() {
+  const map = paintedTexture((g, size) => {
+    g.fillStyle = '#F2ECDF'; g.fillRect(0, 0, size, size);
+    speckle(g, size, 60, .06);
+    g.fillStyle = '#24418F';
+    for (const [cx, cy] of [[0, 0], [size, 0], [0, size], [size, size]]) { g.beginPath(); g.arc(cx, cy, size * .2, 0, Math.PI * 2); g.fill(); }
+    for (const [cx, cy, rx, ry] of [[.5, .3, .06, .14], [.5, .7, .06, .14], [.3, .5, .14, .06], [.7, .5, .14, .06]]) {
+      g.beginPath(); g.ellipse(cx * size, cy * size, rx * size, ry * size, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#D99A22'; g.beginPath(); g.arc(size / 2, size / 2, size * .06, 0, Math.PI * 2); g.fill();
+  });
+  return new THREE.MeshPhysicalMaterial({ map, roughness: .2, clearcoat: 1, clearcoatRoughness: .1 });
+}
 
 function mesh(geometry, material, x, y, z, shadow = true) {
   const result = new THREE.Mesh(geometry, material);
@@ -56,12 +112,17 @@ export class Table {
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
+    // A soft room reflection lets the glaze, the gold marks and the brass catch the light.
+    const environment = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = environment.fromScene(new RoomEnvironment(), .04).texture;
+    this.scene.environmentIntensity = .45;
+    environment.dispose();
     // Skins may tint the room behind the table through the --scene custom property.
-    this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || 0x22150f);
+    this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || 0xe9e1d4);
     this.camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
     this.ray = new THREE.Raycaster();
     this.rayPoint = new THREE.Vector2();
@@ -107,46 +168,36 @@ export class Table {
   }
 
   async load() {
-    const loader = new THREE.TextureLoader();
-    const [mat, tile] = await Promise.all([loader.loadAsync('./mesa.jpg'), loader.loadAsync('./azulejo.jpg')]);
-    for (const texture of [mat, tile]) {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    }
-
-    const material = (color, roughness = .69, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-    this.wood = material(0x462c22);
-    this.cobalt = material(0x163653, .49);
-    this.slates = material(0x243848);
-    this.brass = material(0xa36d36, .39, .36);
-    this.clay = material(0xa38264);
+    this.wood = woodMaterial('#4A2F1E', '#2C1B10', 2, .45);
+    this.cobalt = this.wood;
+    this.slates = feltMaterial('#22304F');
+    this.grout = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: .95 });
+    this.brass = new THREE.MeshStandardMaterial({ color: 0xb8954a, roughness: .32, metalness: 1 });
+    this.clay = new THREE.MeshPhysicalMaterial({ color: 0xf2ecdf, roughness: .25, clearcoat: 1, clearcoatRoughness: .12 });
     this.gold = new THREE.MeshBasicMaterial({ color: 0xffcb69, toneMapped: false });
     this.aqua = new THREE.MeshBasicMaterial({ color: 0x6aebdc, toneMapped: false });
-    this.porcelain = new THREE.MeshStandardMaterial({ map: tile, roughness: .59 });
+    this.porcelain = manisesMaterial();
     this.tileMaterials = [this.clay, this.clay, this.porcelain, this.clay, this.clay, this.clay];
 
-    const hemisphere = new THREE.HemisphereLight(0xf6e6cf, 0x657f9f, 1.72);
-    const lamp = new THREE.DirectionalLight(0xffead4, 2.35);
-    lamp.position.set(-3, 8, 3.4);
+    const hemisphere = new THREE.HemisphereLight(0xfff4e6, 0x6a5a48, .55);
+    const lamp = new THREE.DirectionalLight(0xfff0d8, 2.9);
+    lamp.position.set(-5, 9, 4);
     lamp.castShadow = true;
-    lamp.shadow.mapSize.set(1024, 1024);
-    Object.assign(lamp.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: .5, far: 22 });
-    lamp.shadow.bias = -.00035;
-    lamp.shadow.normalBias = .022;
-    const fill = new THREE.DirectionalLight(0x9bbdeb, .66);
-    fill.position.set(4, 4, -4);
-    this.scene.add(hemisphere, lamp, fill);
-    const floor = mesh(new THREE.PlaneGeometry(40, 40), material(0x142132), 0, -.93, 0, false);
+    lamp.shadow.mapSize.set(2048, 2048);
+    Object.assign(lamp.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: .5, far: 30 });
+    lamp.shadow.bias = -.0004;
+    lamp.shadow.normalBias = .02;
+    this.scene.add(hemisphere, lamp);
+    const floor = mesh(new THREE.PlaneGeometry(40, 40), woodMaterial('#A47E5A', '#7A5A3E', 6, .7), 0, -.89, 0, false);
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
-    this.scene.add(mesh(new RoundedBoxGeometry(10.8, .43, 11.2, 2, .12), this.wood, 0, -.67, -.40));
-    const tablecloth = new THREE.MeshStandardMaterial({ map: mat, roughness: .81 });
-    this.scene.add(mesh(new RoundedBoxGeometry(10.0, .08, 10.5, 1, .03),
-      [this.cobalt, this.cobalt, tablecloth, this.cobalt, this.cobalt, this.cobalt], 0, -.41, -.40, false));
+    // One walnut board holds the whole game: plates, power tiles, mosaic, hand and unique pockets.
+    this.scene.add(mesh(new RoundedBoxGeometry(10.8, .43, 11.2, 3, .07), this.wood, 0, -.67, -.40));
 
-    this.scene.add(mesh(new RoundedBoxGeometry(4.84, .24, 1.27, 2, .105), this.cobalt, 0, -.22, 2.83));
-    this.scene.add(mesh(new RoundedBoxGeometry(4.68, .073, 1.13, 1, .035), this.brass, 0, -.083, 2.83));
-    this.scene.add(mesh(new RoundedBoxGeometry(4.56, .086, 1.025, 1, .036), this.slates, 0, -.044, 2.83));
+    // The hand: a felt strip set into the board with a fine brass edge.
+    this.scene.add(mesh(new RoundedBoxGeometry(4.84, .24, 1.27, 2, .07), this.wood, 0, -.22, 2.83));
+    this.scene.add(mesh(new RoundedBoxGeometry(4.68, .073, 1.13, 1, .02), this.brass, 0, -.083, 2.83));
+    this.scene.add(mesh(new RoundedBoxGeometry(4.6, .086, 1.06, 1, .02), this.slates, 0, -.044, 2.83, false));
     const socketGeometry = new RoundedBoxGeometry(.99, .102, .91, 2, .045);
     for (let slot = 0; slot < 4; slot++) {
       const location = this.slot(slot);
@@ -154,11 +205,6 @@ export class Table {
       socket.userData.id = HAND + slot;
       this.tray.push(socket);
       this.scene.add(socket);
-    }
-    for (const side of [-1, 1]) {
-      const ornament = mesh(new RoundedBoxGeometry(.61, .12, .61, 2, .05), this.tileMaterials, side * 3.79, -.307, -1.64);
-      ornament.rotation.y = angle(side * 21);
-      this.scene.add(ornament);
     }
 
     this.focusRing = this.createCellFrame(this.aqua, .075, 1.24, .585, .032);

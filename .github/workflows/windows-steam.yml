@@ -55,7 +55,7 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path build-win/app | Out-Null
           $files = @(
-            'index.html', 'estilo.css', 'juego.js', 'mesa.js', 'reglas.js',
+            'index.html', 'estilo.css', 'juego.js', 'mesa.js', 'decorado.js', 'reglas.js',
             'catalogo.js', 'arte.js', 'mercado.js', 'taller.js', 'unicos.js', 'guia.js',
             'coleccion.js', 'idioma.js', 'valenciano.js', 'ingles.js', 'frances.js', 'mando.js', 'nube.js',
             'iconos.js', 'musica.js', 'musica-umbria.mp3', 'portada.jpg', 'mesa.jpg', 'azulejo.jpg', 'partida.webp'
@@ -63,6 +63,7 @@ jobs:
           foreach ($f in $files) {
             Copy-Item $f -Destination build-win/app/
           }
+          Copy-Item modelos -Destination build-win/app/modelos -Recurse
           Copy-Item vendor -Destination build-win/app/vendor -Recurse
 
       - name: Generar icono de Windows (.ico) desde azulejo.jpg
