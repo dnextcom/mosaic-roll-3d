@@ -7,7 +7,7 @@ import { uniqueDice } from './unicos.js?v=esmaltes-35';
 import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-35';
 import { icon } from './iconos.js?v=esmaltes-35';
 import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-35';
-import { showGuide, showGuideOnce } from './guia.js?v=esmaltes-35';
+import { showGuide } from './guia.js?v=esmaltes-35';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -134,7 +134,11 @@ export class MarketUI {
     if (mode === 'oven') {
       this.refreshForge();
       if (this.run.market.forged) this.showForged();
-      showGuideOnce('oven');
+      if ((this.run.difficulty ?? 0) === 0 && this.run.stage === 0 && !this.run.market.ovenGuided) {
+        this.run.market.ovenGuided = true;
+        this.callbacks.changed();
+        showGuide('oven');
+      }
     }
   }
 
