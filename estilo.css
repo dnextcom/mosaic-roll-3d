@@ -201,6 +201,12 @@ kbd {
   display: inline-flex; align-items: baseline; gap: 6px; max-width: min(360px, 62vw); padding: 7px 12px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--chip); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-size: 13px; line-height: 1.3;
 }
+/* The commission reads as two lines: what to do, and the reward on the right. */
+.order { display: inline-grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kicker reward" "text reward"; align-items: center; column-gap: 10px; row-gap: 3px; }
+.order .order-kicker { grid-area: kicker; }
+.order strong { grid-area: text; }
+.order .order-reward { grid-area: reward; font-size: 15px; }
+.boss { display: inline-grid; gap: 3px; }
 .order-kicker, .boss-kicker { flex: none; color: var(--sub); font: 700 11px/1 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; }
 .order strong, .boss strong { font-weight: 600; }
 .order-reward { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--gold-ink); font-weight: 800; white-space: nowrap; }
