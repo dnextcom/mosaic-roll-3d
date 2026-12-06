@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-34';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-35';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -362,7 +362,7 @@ export class DiceArt {
     let item = this.cache.get(key);
     if (!item) {
       const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial({ map: texture(dieFace(spec, face, stone)),
-        roughness: stone ? .78 : .46, clearcoat: stone ? 0 : .12, clearcoatRoughness: .5, envMapIntensity: stone ? .25 : .55 }));
+        color: stone ? 0xffffff : 0xd2cec8, roughness: stone ? .88 : .68, clearcoat: 0, envMapIntensity: stone ? .05 : .08 }));
       item = { count: 0, materials };
       this.cache.set(key, item);
     }
