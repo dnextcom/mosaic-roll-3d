@@ -1,17 +1,17 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-2';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-2';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-2';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-2';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-2';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-3';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-3';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-3';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-3';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-3';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-2';
-import { uniqueDice } from './unicos.js?v=taller-2';
-import { MarketUI } from './mercado.js?v=taller-2';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-2';
-import { icon, hydrateIcons } from './iconos.js?v=taller-2';
-import { Music } from './musica.js?v=taller-2';
-import { createGamepadController } from './mando.js?v=taller-2';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-2';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-3';
+import { uniqueDice } from './unicos.js?v=taller-3';
+import { MarketUI } from './mercado.js?v=taller-3';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-3';
+import { icon, hydrateIcons } from './iconos.js?v=taller-3';
+import { Music } from './musica.js?v=taller-3';
+import { createGamepadController } from './mando.js?v=taller-3';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-3';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.

@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=taller-2';
+import { t, language, scoreText } from './idioma.js?v=taller-3';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, cellTileArt } from './arte.js?v=taller-2';
-import { projectBoard } from './unicos.js?v=taller-2';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=taller-2';
-import { stainedTarget, tileLimit } from './reglas.js?v=taller-2';
+import { DiceArt, tileArt, cellTileArt } from './arte.js?v=taller-3';
+import { projectBoard } from './unicos.js?v=taller-3';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=taller-3';
+import { stainedTarget, tileLimit } from './reglas.js?v=taller-3';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -435,7 +435,8 @@ export class Table {
   reset() {
     const portrait = this.isPortrait();
     this.azimuth = portrait ? 9 : 16;
-    this.elevation = portrait ? 65 : 59;
+    // Phones held upright are narrow: a steeper view lets the table use their height too.
+    this.elevation = portrait ? 73 : 59;
     this.zoom = 1;
     this.updateCamera();
   }
@@ -471,7 +472,7 @@ export class Table {
     area([new THREE.Vector3(-half, 0, zPower), new THREE.Vector3(half, 0, zPower)], .55, .3);
     area([this.cell(0), this.cell(this.rows * this.cols - 1)], .62, .95);
     area([this.slot(0), this.slot(3)], .62, .95);
-    area([this.uniqueSlot(0), this.uniqueSlot(2)], .6, .95);
+    if (this.hasUniques !== false) area([this.uniqueSlot(0), this.uniqueSlot(2)], .6, .95);
     const corners = [];
     for (const part of parts) for (const x of [part.x0, part.x1]) for (const y of [0, part.height]) for (const z of [part.z0, part.z1]) corners.push(new THREE.Vector3(x, y, z));
     const x0 = Math.min(...parts.map(part => part.x0)), x1 = Math.max(...parts.map(part => part.x1));
@@ -547,7 +548,7 @@ export class Table {
       if (!extra.source || targets.includes(extra.source.mesh)) targets.push(extra.mesh);
     }
     targets.push(...this.cells);
-    if (!boardOnly) targets.push(...this.tray, ...this.uniqueTray, ...this.powerMeshes, ...this.plateMeshes);
+    if (!boardOnly) targets.push(...this.tray, ...(this.hasUniques === false ? [] : this.uniqueTray), ...this.powerMeshes, ...this.plateMeshes);
     const hit = this.ray.intersectObjects(targets, false)[0];
     return hit?.object.userData.id ?? -1;
   }
@@ -625,6 +626,13 @@ export class Table {
   sync(state, now, { roll = false, dissolve = false } = {}) {
     const { rows, cols } = state;
     if (rows !== this.rows || cols !== this.cols) this.configure(rows, cols);
+    // The unique pockets appear with the first unique die; until then the camera frames only the board and the hand.
+    const hasUniques = Boolean(state.uniques?.length);
+    if (hasUniques !== this.hasUniques) {
+      this.hasUniques = hasUniques;
+      this.uniqueRackGroup.visible = hasUniques;
+      this.updateCamera();
+    }
     this.syncCellMods(state.cellMods, state.bossData, state.board);
     this.mount(state.powers, state.comboLevels);
     const { board } = projectBoard(state);

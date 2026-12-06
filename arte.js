@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { hasFace, powers } from './catalogo.js?v=taller-2';
-import { t } from './idioma.js?v=taller-2';
+import { hasFace, powers } from './catalogo.js?v=taller-3';
+import { t } from './idioma.js?v=taller-3';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
