@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=taller-1';
+import { t, language, scoreText } from './idioma.js?v=taller-2';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, cellTileArt } from './arte.js?v=taller-1';
-import { projectBoard } from './unicos.js?v=taller-1';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=taller-1';
-import { stainedTarget } from './reglas.js?v=taller-1';
+import { DiceArt, tileArt, cellTileArt } from './arte.js?v=taller-2';
+import { projectBoard } from './unicos.js?v=taller-2';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=taller-2';
+import { stainedTarget, tileLimit } from './reglas.js?v=taller-2';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -345,19 +345,24 @@ export class Table {
     this.powerEntries = [];
 
     const zPower = this.cell(0).z - 1.25;
+    const gap = .96;
+    const slotX = index => (index - (tileLimit - 1) / 2) * gap;
+    // Five inlays always sit in the walnut behind the mosaic; empty ones show a dark recess framed in brass.
+    this.powerShelf.add(mesh(new RoundedBoxGeometry(tileLimit * gap + .16, .36, 1.07, 2, .06), this.cobalt, 0, 0, zPower));
+    const rimGeometry = new THREE.BoxGeometry(.9, .012, .9), recessGeometry = new THREE.BoxGeometry(.82, .014, .82);
+    for (let index = powers.length; index < tileLimit; index++) {
+      this.powerShelf.add(mesh(rimGeometry, this.brass, slotX(index), .181, zPower, false));
+      this.powerShelf.add(mesh(recessGeometry, this.grout, slotX(index), .183, zPower, false));
+    }
     if (powers.length) {
-      const gap = 1.02;
-      // Power tiles sit almost flush in the walnut, framed by a fine brass line.
-      this.powerShelf.add(mesh(new RoundedBoxGeometry(powers.length * gap + .15, .36, 1.11, 2, .06), this.cobalt, 0, 0, zPower));
-      this.powerShelf.add(mesh(new THREE.BoxGeometry(powers.length * gap + .02, .012, .98), this.brass, 0, .18, zPower, false));
-      const powerHaloGeom = new THREE.TorusGeometry(0.58, 0.025, 8, 32);
+      const powerHaloGeom = new THREE.TorusGeometry(0.56, 0.025, 8, 32);
       powers.forEach((id, index) => {
         const art = tileArt(id);
         const accentColor = new THREE.Color(art.accent || '#ffcb69');
         const surface = new THREE.MeshPhysicalMaterial({ map: art.map, roughness: .16, clearcoat: 1, clearcoatRoughness: .06, emissive: accentColor, emissiveIntensity: 0 });
-        const x = (index - (powers.length - 1) / 2) * gap;
+        const x = slotX(index);
         const baseY = .21;
-        const piece = mesh(new RoundedBoxGeometry(.9, .07, .9, 2, .02),
+        const piece = mesh(new RoundedBoxGeometry(.86, .07, .86, 2, .02),
           [this.brass, this.brass, surface, this.brass, this.brass, this.brass], x, baseY, zPower);
         piece.userData.id = POWER + index;
         const haloMat = new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0, depthWrite: false });
@@ -445,16 +450,81 @@ export class Table {
 
   zoomBy(factor) { this.zoom = clamp(this.zoom * factor, .83, 1.42); this.updateCamera(); }
 
+  // Screen rectangles the HUD and the dock leave free, in canvas pixels; the camera uses whichever shows the table largest.
+  setFrames(frames) {
+    const key = JSON.stringify(frames.map(frame => [frame.left, frame.top, frame.right, frame.bottom].map(Math.round)));
+    if (key === this.framesKey) return;
+    this.framesKey = key;
+    this.frames = frames;
+    this.updateCamera();
+  }
+
+  // Corners of each part of the table (power inlays, mosaic, hand, unique pockets), so the camera frames what is there
+  // rather than one big box whose empty corners would push it back.
+  contentCorners() {
+    const parts = [];
+    const area = (points, pad, height) => {
+      const xs = points.map(point => point.x), zs = points.map(point => point.z);
+      parts.push({ x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, z0: Math.min(...zs) - pad, z1: Math.max(...zs) + pad, height });
+    };
+    const zPower = this.cell(0).z - 1.25, half = tileLimit * .96 / 2;
+    area([new THREE.Vector3(-half, 0, zPower), new THREE.Vector3(half, 0, zPower)], .55, .3);
+    area([this.cell(0), this.cell(this.rows * this.cols - 1)], .62, .95);
+    area([this.slot(0), this.slot(3)], .62, .95);
+    area([this.uniqueSlot(0), this.uniqueSlot(2)], .6, .95);
+    const corners = [];
+    for (const part of parts) for (const x of [part.x0, part.x1]) for (const y of [0, part.height]) for (const z of [part.z0, part.z1]) corners.push(new THREE.Vector3(x, y, z));
+    const x0 = Math.min(...parts.map(part => part.x0)), x1 = Math.max(...parts.map(part => part.x1));
+    const z0 = Math.min(...parts.map(part => part.z0)), z1 = Math.max(...parts.map(part => part.z1));
+    return { corners, center: new THREE.Vector3((x0 + x1) / 2, .2, (z0 + z1) / 2) };
+  }
+
   updateCamera() {
-    const portrait = this.isPortrait();
     const pitch = angle(this.elevation);
     const yaw = angle(this.azimuth);
-    const distance = (10.55 + (this.rows - 2) * 1.47 + (this.cols - 3) * .71) * this.zoom;
-    const target = new THREE.Vector3(0, -.03, (portrait ? -.06 : .06) - (this.rows - 2) * .60);
-    this.camera.position.set(Math.sin(yaw) * Math.cos(pitch) * distance, Math.sin(pitch) * distance,
-      Math.cos(yaw) * Math.cos(pitch) * distance).add(target);
-    this.camera.lookAt(target);
-    this.camera.updateMatrixWorld();
+    const width = this.width || 1, height = this.height || 1;
+    const { corners, center } = this.contentCorners();
+    const direction = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const point = new THREE.Vector3();
+    const frames = (this.frames?.length ? this.frames : [{ left: 0, top: 0, right: width, bottom: height }])
+      .map(frame => ({ left: Math.max(0, frame.left), top: Math.max(0, frame.top), right: Math.min(width, frame.right), bottom: Math.min(height, frame.bottom) }))
+      .filter(frame => frame.right - frame.left > width * .25 && frame.bottom - frame.top > height * .25);
+    if (!frames.length) frames.push({ left: 0, top: 0, right: width, bottom: height });
+    // Shift the projection so its centre is the middle of the frame.
+    const aim = frame => {
+      const cx = (frame.left + frame.right) / 2, cy = (frame.top + frame.bottom) / 2;
+      const fullWidth = 2 * Math.max(cx, width - cx), fullHeight = 2 * Math.max(cy, height - cy);
+      this.camera.setViewOffset(fullWidth, fullHeight, fullWidth / 2 - cx, fullHeight / 2 - cy, width, height);
+    };
+    const place = distance => {
+      this.camera.position.copy(direction).multiplyScalar(distance).add(center);
+      this.camera.lookAt(center);
+      this.camera.updateMatrixWorld();
+    };
+    // Closest distance at which every corner fits in the frame, found by halving the interval.
+    const fit = frame => {
+      aim(frame);
+      let near = 4, far = 80;
+      for (let step = 0; step < 24; step++) {
+        const distance = (near + far) / 2;
+        place(distance);
+        let fits = true;
+        for (const corner of corners) {
+          point.copy(corner).project(this.camera);
+          const x = (point.x + 1) / 2 * width, y = (1 - point.y) / 2 * height;
+          if (point.z > 1 || x < frame.left || x > frame.right || y < frame.top || y > frame.bottom) { fits = false; break; }
+        }
+        if (fits) far = distance; else near = distance;
+      }
+      return far;
+    };
+    let best = null;
+    for (const frame of frames) {
+      const distance = fit(frame);
+      if (!best || distance < best.distance) best = { frame, distance };
+    }
+    aim(best.frame);
+    place(best.distance * this.zoom);
     this.dirty = true;
   }
 
