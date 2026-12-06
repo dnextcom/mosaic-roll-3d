@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-34';
+import { t, language, scoreText } from './idioma.js?v=taller-1';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, cellTileArt } from './arte.js?v=esmaltes-34';
-import { projectBoard } from './unicos.js?v=esmaltes-34';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-34';
-import { stainedTarget } from './reglas.js?v=esmaltes-34';
+import { DiceArt, tileArt, cellTileArt } from './arte.js?v=taller-1';
+import { projectBoard } from './unicos.js?v=taller-1';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=taller-1';
+import { stainedTarget } from './reglas.js?v=taller-1';
 
 export const HAND = 32;
 export const POWER = 48;

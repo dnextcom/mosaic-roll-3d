@@ -1,8 +1,8 @@
 // Short page-by-page guides: one big picture, a title and one sentence per page.
-import { t, message } from './idioma.js?v=esmaltes-34';
-import { diePicture, plateArt } from './arte.js?v=esmaltes-34';
-import { colorDie } from './catalogo.js?v=esmaltes-34';
-import { difficulties, rerollPrice } from './reglas.js?v=esmaltes-34';
+import { t, message } from './idioma.js?v=taller-1';
+import { diePicture, plateArt } from './arte.js?v=taller-1';
+import { colorDie } from './catalogo.js?v=taller-1';
+import { difficulties, rerollPrice } from './reglas.js?v=taller-1';
 
 const seenKey = name => `mosaic-roll/3d-web-v2/guide-${name}`;
 const arrow = { arrow: true };
