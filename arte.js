@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-36';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-37';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -351,7 +351,8 @@ export function diePortrait(spec) {
 }
 
 export class DiceArt {
-  constructor() {
+  constructor({ matte = false } = {}) {
+    this.matte = matte;
     this.geometry = new RoundedBoxGeometry(.86, .86, .86, 3, .106);
     this.relicGeometry = Object.fromEntries(Object.entries(relics).map(([key, art]) => [key, new RoundedBoxGeometry(.86, .86, .86, 3, art.cut)]));
     this.cache = new Map();
@@ -361,8 +362,11 @@ export class DiceArt {
     const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, Boolean(spec.obsidian), stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.tint, spec.echo, spec.sealed]]);
     let item = this.cache.get(key);
     if (!item) {
-      const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial({ map: texture(dieFace(spec, face, stone)),
-        color: stone ? 0xffffff : 0xd2cec8, roughness: stone ? .88 : .68, clearcoat: 0, envMapIntensity: stone ? .05 : .08 }));
+      const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial(
+        this.matte
+          ? { map: texture(dieFace(spec, face, stone)), color: stone ? 0xffffff : 0xd2cec8, roughness: stone ? .88 : .68, clearcoat: 0, envMapIntensity: stone ? .05 : .08 }
+          : { map: texture(dieFace(spec, face, stone)), roughness: stone ? .66 : .32, clearcoat: stone ? 0 : .27, clearcoatRoughness: .36 }
+      ));
       item = { count: 0, materials };
       this.cache.set(key, item);
     }
