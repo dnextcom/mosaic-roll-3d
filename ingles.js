@@ -698,4 +698,5 @@ export default {
   "¿Cuál sustituye?": "Which one does it replace?",
   "Taller de cerámica": "Ceramics workshop",
   "Combina dados de cerámica y mejora tu bolsa en el zoco.": "Combine ceramic dice and improve your bag at the souk.",
+  "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Drag on an empty part of the table to turn it · tap a die, then a cell · tap a piece to see what it does",
 };

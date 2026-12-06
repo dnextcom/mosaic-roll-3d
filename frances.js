@@ -779,4 +779,5 @@ export default {
   "¿Cuál sustituye?": "Lequel remplace-t-il ?",
   "Taller de cerámica": "Atelier de céramique",
   "Combina dados de cerámica y mejora tu bolsa en el zoco.": "Combinez des dés en céramique et améliorez votre sac au souk.",
+  "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Faites glisser sur un espace vide de la table pour la tourner · touchez un dé puis une case · touchez une pièce pour voir ce qu’elle fait",
 };

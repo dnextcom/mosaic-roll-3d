@@ -385,6 +385,9 @@ kbd {
 .tile-entry p { margin-top: 2px; font-size: 13px; line-height: 1.35; }
 .tile-empty { height: 54px; border: 1.5px dashed var(--line-strong); border-radius: 14px; }
 .key-tip { margin-top: 18px; color: var(--sub); font-size: 12px; line-height: 1.8; }
+/* On touch screens keyboard and mouse hints give way to the touch ones. */
+[data-input="touch"] kbd, [data-input="touch"] .keys, [data-input="touch"] .key-tip:not(.touch-tip) { display: none !important; }
+:root:not([data-input="touch"]) .touch-tip { display: none; }
 
 /* =====================================================================
    Dialogs: a sheet of paper over a dimmed table

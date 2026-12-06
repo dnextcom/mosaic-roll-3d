@@ -694,4 +694,5 @@ export default {
   "¿Cuál sustituye?": "Quin substitueix?",
   "Taller de cerámica": "Taller de ceràmica",
   "Combina dados de cerámica y mejora tu bolsa en el zoco.": "Combina daus de ceràmica i millora la teua bossa al soc.",
+  "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Arrossega en un buit de la taula per a girar-la · toca un dau i després una casella · toca una peça per a veure què fa",
 };

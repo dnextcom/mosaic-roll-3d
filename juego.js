@@ -31,6 +31,15 @@ const workshop = $('workshop');
 const codex = $('codex');
 const decimal = value => value.toLocaleString(language, { maximumFractionDigits: 2 });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Touch screens hide keyboard and mouse hints (<kbd>, shortcut lists). The mode follows the last pointer used,
+// and a printable key switches back, so a tablet with a keyboard shows them again.
+function setInput(mode) {
+  if (document.documentElement.dataset.input !== mode) document.documentElement.dataset.input = mode;
+}
+setInput(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'mouse');
+addEventListener('pointerdown', event => setInput(event.pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true, passive: true });
+addEventListener('keydown', event => { if (event.key.length === 1) setInput('mouse'); }, { capture: true });
 const patterns = [
   ['Línea llena', [1, 5, 2], `+${comboPoints.line}`], ['Pareja', [2, 2], `+${comboPoints.pair}`],
   ['Trío', [3, 3, 3], `+${comboPoints.trio}`], ['Escalera', [2, 3, 4], `+${comboPoints.straight}`],
