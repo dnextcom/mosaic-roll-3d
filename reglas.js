@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=taller-4';
-import { projectBoard, uniqueDice } from './unicos.js?v=taller-4';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-34';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-34';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -209,7 +209,6 @@ function startStage(state, random) {
   const baseChisels = (state.difficulty ?? 0) >= 5 ? 1 : 2;
   state.chisels = baseChisels + (has(state, 'chisel') ? 1 : 0);
   state.chiselCount = 0;
-  state.rerolls = 0;
   // The short-handed boss sends the fourth die of the tray back to the bag.
   if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
   state.board = Array(state.rows * state.cols).fill(null);
@@ -338,32 +337,6 @@ export function recall(state, cell) {
   state.hand[die.slot] = die;
   state.board[cell] = null;
   return true;
-}
-
-// Rerolling the hand costs 3, 5, 8, 13… gold within a mosaic: each price is the sum of the two before it.
-export function rerollPrice(count = 0) {
-  let price = 3, next = 5;
-  for (let i = 0; i < count; i++) [price, next] = [next, price + next];
-  return price;
-}
-
-export const canReroll = state => state.phase === 'play' && state.hand.some(Boolean) && state.gold >= rerollPrice(state.rerolls ?? 0);
-
-// Throws again every die still in the hand; dice already on the board keep their faces.
-export function reroll(state, random = Math.random) {
-  if (!canReroll(state)) return false;
-  const price = rerollPrice(state.rerolls ?? 0);
-  state.gold -= price;
-  state.rerolls = (state.rerolls ?? 0) + 1;
-  const slots = [];
-  state.hand.forEach((die, slot) => {
-    if (!die) return;
-    const face = Math.floor(random() * 6);
-    die.face = face;
-    die.value = state.bag[die.id].faces[face];
-    slots.push(slot);
-  });
-  return { price, slots };
 }
 
 export function chip(state, cell, random = Math.random) {
@@ -633,18 +606,13 @@ export function preview(state) {
   return score;
 }
 
-// Gold paid on entering the market: a base for the mosaic, the turns left over and the boss bounty.
-export function shopGold(state) {
-  const diff = state.difficulty ?? 0;
-  const stage = diff >= 2 ? 7 + Math.min(4, Math.floor(state.stage / 4)) : 10 + Math.min(6, Math.floor(state.stage / 4));
-  const turns = diff >= 2 ? (has(state, 'patience') ? state.turns : Math.floor(state.turns / 2)) : state.turns * (has(state, 'patience') ? 2 : 1);
-  const boss = bossAt(state) ? (diff >= 2 ? Math.ceil(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
-  return { stage, turns, boss, total: stage + turns + boss };
-}
-
 function openShop(state, random) {
   state.phase = 'shop';
-  state.gold += shopGold(state).total;
+  const diff = state.difficulty ?? 0;
+  const baseGold = diff >= 2 ? 7 + Math.min(4, Math.floor(state.stage / 4)) : 10 + Math.min(6, Math.floor(state.stage / 4));
+  const turnGold = diff >= 2 ? (has(state, 'patience') ? state.turns : Math.floor(state.turns / 2)) : state.turns * (has(state, 'patience') ? 2 : 1);
+  const bossGold = bossAt(state) ? (diff >= 2 ? Math.ceil(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
+  state.gold += baseGold + turnGold + bossGold;
   state.market = market(state.stage, state.powers, random, state.bag, state.uniques, state.comboLevels);
   ensureBoss(state, state.stage + 1, random);
   const held = state.hand.filter(die => die && !state.bag[die.id]?.unique).map(die => die.id);
@@ -908,7 +876,6 @@ export function validSave(state) {
       !state.comboLevels || typeof state.comboLevels !== 'object' ||
       !state.comboCounts || typeof state.comboCounts !== 'object' ||
       !Number.isInteger(state.chiselCount) || state.chiselCount < 0 ||
-      (state.rerolls != null && (!Number.isSafeInteger(state.rerolls) || state.rerolls < 0)) ||
       !Array.isArray(state.uniques) || state.uniques.length > 3) return false;
   const active = [...state.board, ...state.hand].filter(Boolean);
   return state.bag.every(spec => spec === null || validSpec(spec)) &&
