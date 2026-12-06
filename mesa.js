@@ -112,14 +112,14 @@ export class Table {
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1;
+    this.renderer.toneMappingExposure = .92;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     // A soft room reflection lets the glaze, the gold marks and the brass catch the light.
     const environment = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = environment.fromScene(new RoomEnvironment(), .04).texture;
-    this.scene.environmentIntensity = .45;
+    this.scene.environmentIntensity = .24;
     environment.dispose();
     // Skins may tint the room behind the table through the --scene custom property.
     this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || 0xe9e1d4);
@@ -179,8 +179,8 @@ export class Table {
     this.porcelain = manisesMaterial();
     this.tileMaterials = [this.clay, this.clay, this.porcelain, this.clay, this.clay, this.clay];
 
-    const hemisphere = new THREE.HemisphereLight(0xfff4e6, 0x6a5a48, .55);
-    const lamp = new THREE.DirectionalLight(0xfff0d8, 2.9);
+    const hemisphere = new THREE.HemisphereLight(0xfff4e6, 0x6a5a48, .5);
+    const lamp = new THREE.DirectionalLight(0xfff0d8, 2.2);
     lamp.position.set(-5, 9, 4);
     lamp.castShadow = true;
     lamp.shadow.mapSize.set(2048, 2048);

@@ -362,7 +362,7 @@ export class DiceArt {
     let item = this.cache.get(key);
     if (!item) {
       const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial({ map: texture(dieFace(spec, face, stone)),
-        roughness: stone ? .66 : .32, clearcoat: stone ? 0 : .27, clearcoatRoughness: .36 }));
+        roughness: stone ? .78 : .46, clearcoat: stone ? 0 : .12, clearcoatRoughness: .5, envMapIntensity: stone ? .25 : .55 }));
       item = { count: 0, materials };
       this.cache.set(key, item);
     }
