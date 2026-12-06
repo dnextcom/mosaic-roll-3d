@@ -1,17 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-38';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-38';
-import { furnish } from './decorado.js?v=esmaltes-38';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-38';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-38';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-39';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-39';
+import { furnish } from './decorado.js?v=esmaltes-39';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-39';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-39';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-39';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-38';
-import { uniqueDice } from './unicos.js?v=esmaltes-38';
-import { MarketUI } from './mercado.js?v=esmaltes-38';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-38';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-38';
-import { Music } from './musica.js?v=esmaltes-38';
-import { createGamepadController } from './mando.js?v=esmaltes-38';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-38';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-39';
+import { uniqueDice } from './unicos.js?v=esmaltes-39';
+import { MarketUI } from './mercado.js?v=esmaltes-39';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-39';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-39';
+import { Music } from './musica.js?v=esmaltes-39';
+import { createGamepadController } from './mando.js?v=esmaltes-39';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-39';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -31,6 +32,14 @@ const workshop = $('workshop');
 const codex = $('codex');
 const decimal = value => value.toLocaleString(language, { maximumFractionDigits: 2 });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Touch screens hide keyboard and mouse hints (<kbd>, shortcut lists). The mode follows the last pointer used,
+// and a printable key switches back, so a tablet with a keyboard shows them again.
+function setInput(mode) {
+  if (document.documentElement.dataset.input !== mode) document.documentElement.dataset.input = mode;
+}
+setInput(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'mouse');
+addEventListener('pointerdown', event => setInput(event.pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true, passive: true });
+addEventListener('keydown', event => { if (event.key.length === 1) setInput('mouse'); }, { capture: true });
 const patterns = [
   ['Línea llena', [1, 5, 2], `+${comboPoints.line}`], ['Pareja', [2, 2], `+${comboPoints.pair}`],
   ['Trío', [3, 3, 3], `+${comboPoints.trio}`], ['Escalera', [2, 3, 4], `+${comboPoints.straight}`],
@@ -446,6 +455,7 @@ function startRun(deck, difficulty = 0) {
   run = newRun(deck, difficulty);
   save();
   enter(run.hand.filter(Boolean).map(die => die.id));
+  showGuideOnce('intro', () => canvas.focus({ preventScroll: true }));
 }
 
 let selectedDeckKey = 'classic';
@@ -1161,6 +1171,10 @@ function showWorkshop(mode, content) {
 }
 
 function help() {
+  showGuide('intro', null, { label: t('Ver todas las reglas'), open: rules });
+}
+
+function rules() {
   showDialog('help', windowMarkup({ title: t('Cómo jugar'), eyebrow: message`${campaignLength} mosaicos · hasta 4 × 4`, emblem: 'moon',
     body: `<p class="lede">${message`Supera ${campaignLength} mosaicos alcanzando su meta de puntos antes de quedarte sin turnos. Al ganar puedes seguir en modo libre.`}</p>
     <ol class="precepts">
@@ -1695,6 +1709,7 @@ canvas.addEventListener('wheel', event => {
 canvas.addEventListener('webglcontextrestored', () => { if (table) table.dirty = true; });
 
 document.addEventListener('keydown', event => {
+  if (guideOpen()) return;
   if (event.key === 'Escape' && modal === 'workshop') {
     if (!market.back()) title();
     return;

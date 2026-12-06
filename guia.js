@@ -1,14 +1,44 @@
 // Short page-by-page guides: one big picture, a title and one sentence per page.
-import { t, message } from './idioma.js?v=esmaltes-38';
-import { diePicture } from './arte.js?v=esmaltes-38';
-import { colorDie } from './catalogo.js?v=esmaltes-38';
-import { difficulties, OVEN_COST } from './reglas.js?v=esmaltes-38';
+import { t, message } from './idioma.js?v=esmaltes-39';
+import { diePicture, plateArt } from './arte.js?v=esmaltes-39';
+import { colorDie } from './catalogo.js?v=esmaltes-39';
+import { difficulties, OVEN_COST } from './reglas.js?v=esmaltes-39';
 
 const seenKey = name => `mosaic-roll/3d-web-v2/guide-${name}`;
 const arrow = { arrow: true };
 
 // Faces are indices into the die's faces: colorDie(0) shows 4 on face 3, colorDie(3) shows 5 on face 4.
 const guides = {
+  intro: {
+    last: 'A jugar',
+    pages: () => [
+      {
+        pics: [diePicture(colorDie(0), 3), diePicture(colorDie(1), 2), diePicture(colorDie(2), 4)],
+        title: 'Coloca tus dados',
+        text: 'Arrastra un dado de la mano a una casilla, o tócalo y toca la casilla. Puedes moverlo hasta que puntúes.',
+      },
+      {
+        pics: [plateArt('pair').url, plateArt('straight').url],
+        title: 'Los números suman',
+        text: 'Parejas, tríos, escaleras y líneas llenas dan puntos base.',
+      },
+      {
+        pics: [plateArt('mono').url, plateArt('chromatic').url],
+        title: 'Los colores multiplican',
+        text: 'Una línea de un solo color, o de colores todos distintos, multiplica la jugada.',
+      },
+      {
+        pics: [diePicture(colorDie(3), 4), arrow, diePicture(colorDie(3), 4, true)],
+        title: 'Lo puntuado se vuelve piedra',
+        text: 'La piedra ocupa su casilla. Tócala para romperla con el cincel.',
+      },
+      {
+        pics: [{ word: '55' }],
+        title: 'Llega a la meta',
+        text: 'Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.',
+      },
+    ],
+  },
   oven: {
     last: 'Entendido',
     pages: () => [
