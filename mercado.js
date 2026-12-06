@@ -43,6 +43,24 @@ function effectSentence(recipe, after) {
 
 // The most telling face of a die: the first one carrying a mark.
 const markedFace = spec => Math.max(0, spec.faces.findIndex((_, face) => hasFace(spec.gild | spec.boost | spec.wild, face)));
+const abilities = ['gild', 'boost', 'wild'];
+const faceChanged = (before, after, face) => before.faces[face] !== after.faces[face] || abilities.some(key => hasFace(before[key], face) !== hasFace(after[key], face));
+// The face that best shows what the kiln changes: the first changed face, else the first marked one.
+const telling = (before, after) => {
+  const changed = after.faces.findIndex((_, face) => faceChanged(before, after, face));
+  return changed >= 0 ? changed : markedFace(after);
+};
+
+// The six faces as small numbers, so dice of the same glaze can be told apart.
+// Gold, ×2 and ★ show the faces with an ability; `from` highlights the faces that differ from another die.
+function faceChips(spec, from = null) {
+  const chips = spec.faces.map((value, face) => {
+    const wild = hasFace(spec.wild, face), boost = hasFace(spec.boost, face);
+    const classes = [hasFace(spec.gild, face) && 'gild', wild && 'wild', from && faceChanged(from, spec, face) && 'changed'].filter(Boolean).join(' ');
+    return `<i${classes ? ` class="${classes}"` : ''}>${wild ? '★' : value}${boost ? `<sup>×${spec.boostMult || 2}</sup>` : ''}</i>`;
+  }).join('');
+  return `<span class="faces" aria-hidden="true">${chips}</span>`;
+}
 
 export class MarketUI {
   constructor(art, element, callbacks) {
@@ -286,7 +304,7 @@ export class MarketUI {
       const spec = run.bag[id];
       const picked = id === this.picked;
       return `<li><button type="button" class="mini${picked ? ' picked' : ''}" data-market="pick" data-key="${id}" aria-pressed="${picked}"
-        aria-label="${message`${displayDie(spec)}, caras ${spec.faces.join(' ')}`}"${forged ? ' disabled' : ''}><img src="${diePortrait(spec)}" alt=""></button></li>`;
+        aria-label="${message`${displayDie(spec)}, caras ${spec.faces.join(' ')}`}"${forged ? ' disabled' : ''}><img src="${diePortrait(spec)}" alt="">${faceChips(spec)}</button></li>`;
     }).join('') || `<li class="zempty">${t('Sin dados disponibles')}</li>`;
     const state = forged ? t('En reposo hasta el próximo zoco') : cost > 0 ? message`Una vez por visita · ${cost} de oro` : t('Una vez por visita');
     const preview = this.previewParts();
@@ -294,9 +312,11 @@ export class MarketUI {
         <div class="kiln-top"><span class="chip">${state}</span>
           <button type="button" class="qbtn" data-market="oven-help" aria-label="${t('Cómo funciona el horno')}" title="${t('Cómo funciona el horno')}">?</button></div>
         <div class="kiln-pics">
-          <div class="slot-lg${preview.before ? ' full' : ''}">${preview.before ? `<img src="${preview.before}" alt="${t('Antes')}">` : ''}</div>
+          <figure class="kiln-die"><div class="slot-lg${preview.before ? ' full' : ''}">${preview.before ? `<img src="${preview.before}" alt="${t('Antes')}">` : ''}</div>
+            ${preview.beforeSpec ? `<figcaption><b>${displayDie(preview.beforeSpec)}</b>${faceChips(preview.beforeSpec)}</figcaption>` : ''}</figure>
           <span class="arrow" aria-hidden="true">→</span>
-          <div class="slot-lg${preview.after ? ' full' : ''}${this.fired ? ' fired' : ''}">${preview.after ? `<img src="${preview.after}" alt="${t('Después')}">` : ''}</div>
+          <figure class="kiln-die"><div class="slot-lg${preview.after ? ' full' : ''}${this.fired ? ' fired' : ''}">${preview.after ? `<img src="${preview.after}" alt="${t('Después')}">` : ''}</div>
+            ${preview.afterSpec ? `<figcaption><b>${displayDie(preview.afterSpec)}</b>${faceChips(preview.afterSpec, preview.beforeSpec)}</figcaption>` : ''}</figure>
         </div>
         <p class="pv-text${preview.warn ? ' warn' : ''}" id="pv-text" aria-live="polite">${preview.text}</p>
       </div>
@@ -309,17 +329,19 @@ export class MarketUI {
     const run = this.run;
     if (this.fired) {
       const { before, after, recipe } = this.fired;
-      return { before: diePicture(before, markedFace(after)), after: diePicture(after, markedFace(after)), text: `${t(upgrades[recipe].name)}: ${message`${displayDie(after)} ha vuelto a tu bolsa.`}` };
+      const face = telling(before, after);
+      return { before: diePicture(before, face), after: diePicture(after, face), beforeSpec: before, afterSpec: after,
+        text: `${t(upgrades[recipe].name)}: ${message`${displayDie(after)} ha vuelto a tu bolsa.`}` };
     }
     if (run.market.forged) return { text: t('El horno ya coció en este zoco.') };
     if (this.picked == null) return { text: t('Elige una receta y un dado del banco.') };
     const before = run.bag[this.picked];
     const state = this.forgeState();
     const after = enchant(before, this.recipe, this.color, steady);
-    if (!after) return { before: diePicture(before, markedFace(before)), text: state.text, warn: true };
-    const face = markedFace(after);
+    if (!after) return { before: diePicture(before, markedFace(before)), beforeSpec: before, text: state.text, warn: true };
+    const face = telling(before, after);
     const chance = this.recipe === 'uniform' || (this.recipe === 'wild' && after.wild !== 63);
-    return { before: diePicture(before, face), after: diePicture(after, face), text: state.warn ? state.text : `${effectSentence(this.recipe, after)}${chance ? ` ${t('(ejemplo)')}` : ''}`, warn: state.warn };
+    return { before: diePicture(before, face), after: diePicture(after, face), beforeSpec: before, afterSpec: after, text: state.warn ? state.text : `${effectSentence(this.recipe, after)}${chance ? ` ${t('(ejemplo)')}` : ''}`, warn: state.warn };
   }
 
   forgeState() {
