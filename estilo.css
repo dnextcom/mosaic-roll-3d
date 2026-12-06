@@ -744,4 +744,7 @@ dialog.guide { margin: auto; width: min(440px, calc(100vw - 28px)); max-width: n
   .where h1 { font-size: 24px; }
   .score-line b { font-size: 34px; }
   .plaques { display: none; }
+  .rail { left: auto; right: max(12px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 84px); display: flex; gap: 6px; transform: none; }
+  .rail .qbtn { width: 36px; height: 36px; }
+  #top, #reset-camera { display: none; }
 }
