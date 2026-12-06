@@ -1252,7 +1252,7 @@ function pause() {
       action('help', t('Cómo jugar'), 'help') +
       action('music', message`Música: ${musicOn ? t('sí') : t('no')}`, musicOn ? 'music' : 'music-off') +
       (document.fullscreenEnabled ? action('fullscreen', t('Pantalla completa'), 'expand') : '') +
-      action('title', t('Volver al patio'), 'door') }));
+      action('title', t('Volver al inicio'), 'door') }));
 }
 
 function showOptions() {
@@ -1523,7 +1523,7 @@ function showOutcome() {
     const diffName = `${t(difficulties[run.difficulty ?? 0]?.name ?? 'Normal')} (Niv. ${(run.difficulty ?? 0) + 1})`;
     showDialog('outcome', windowMarkup({ title: t('¡Campaña completada!'), eyebrow: `${message`${campaignLength} de ${campaignLength} mosaicos`} · ${t(decks[run.deck].name)} · ${t(diffName)}`,
       body: `<div class="stats">${stat(total, t('Puntos'))}${stat(run.orders.length, t('Encargos'))}</div>${extraPraise}`,
-      actions: action('endless', t('Modo libre'), 'play', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al patio'), 'door') }), 'victory');
+      actions: action('endless', t('Modo libre'), 'play', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al inicio'), 'door') }), 'victory');
     return;
   }
   if (!musicHalted) {
@@ -1534,7 +1534,7 @@ function showOutcome() {
   const boss = bossAt(run);
   showDialog('outcome', windowMarkup({ title: heading, eyebrow: `${run.endless ? message`Mosaico ${run.stage + 1}` : `${t('Mosaico')} ${run.stage + 1}/${campaignLength}`} · ${boss ? message`Jefe: ${t(bosses[boss.key].name)}` : t(stageAt(run.stage, run.difficulty ?? 0).name)}`,
     body: `<div class="stats">${stat(`${run.points}/${run.goal}`, t('Este mosaico'))}${stat(total + run.points, t('Total partida'))}</div>`,
-    actions: action('restart', t('Volver a jugar'), 'refresh', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al patio'), 'door') }), 'defeat');
+    actions: action('restart', t('Volver a jugar'), 'refresh', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al inicio'), 'door') }), 'defeat');
 }
 
 function back() {
@@ -1779,7 +1779,8 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!ready() || pointer || event.altKey || event.ctrlKey || event.metaKey) return;
-  if ((event.key === 'r' || event.key === 'R') && !event.repeat) {
+  // T («tirar») throws the hand again; R stays for centring the camera.
+  if ((event.key === 't' || event.key === 'T') && !event.repeat) {
     event.preventDefault();
     rerollHand();
     return;
@@ -2045,7 +2046,8 @@ function handleOverlayPadAction(code, scope) {
     if (code === 'RT') { workshop.querySelector('[data-market="collection"]')?.click(); return true; }
     if (code === 'X') { workshop.querySelector('[data-market="forge"]:not(:disabled)')?.click(); return true; }
     if (code === 'Y') {
-      const nextBtn = workshop.querySelector('[data-market="to-oven"]:not(:disabled), [data-market="advance"]:not(:disabled)');
+      // First «Seguir» opens the next-mosaic sheet; pressing again starts it.
+      const nextBtn = workshop.querySelector('#znext:not([hidden]) [data-market="advance"], [data-market="next"]');
       if (nextBtn) nextBtn.click();
       return true;
     }
@@ -2135,7 +2137,7 @@ function populatePatio() {
     const art = new DiceArt();
     table = new Table(canvas, $('world-labels'), art);
     await table.load();
-    market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
+    market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() });
     populatePatio();
     title();
     cloudSync.syncOnStart().then(changed => {

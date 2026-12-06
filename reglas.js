@@ -633,13 +633,18 @@ export function preview(state) {
   return score;
 }
 
+// Gold paid on entering the market: a base for the mosaic, the turns left over and the boss bounty.
+export function shopGold(state) {
+  const diff = state.difficulty ?? 0;
+  const stage = diff >= 2 ? 7 + Math.min(4, Math.floor(state.stage / 4)) : 10 + Math.min(6, Math.floor(state.stage / 4));
+  const turns = diff >= 2 ? (has(state, 'patience') ? state.turns : Math.floor(state.turns / 2)) : state.turns * (has(state, 'patience') ? 2 : 1);
+  const boss = bossAt(state) ? (diff >= 2 ? Math.ceil(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
+  return { stage, turns, boss, total: stage + turns + boss };
+}
+
 function openShop(state, random) {
   state.phase = 'shop';
-  const diff = state.difficulty ?? 0;
-  const baseGold = diff >= 2 ? 7 + Math.min(4, Math.floor(state.stage / 4)) : 10 + Math.min(6, Math.floor(state.stage / 4));
-  const turnGold = diff >= 2 ? (has(state, 'patience') ? state.turns : Math.floor(state.turns / 2)) : state.turns * (has(state, 'patience') ? 2 : 1);
-  const bossGold = bossAt(state) ? (diff >= 2 ? Math.ceil(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
-  state.gold += baseGold + turnGold + bossGold;
+  state.gold += shopGold(state).total;
   state.market = market(state.stage, state.powers, random, state.bag, state.uniques, state.comboLevels);
   ensureBoss(state, state.stage + 1, random);
   const held = state.hand.filter(die => die && !state.bag[die.id]?.unique).map(die => die.id);
