@@ -1,16 +1,17 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-34';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-34';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-1';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-1';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-1';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-1';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-1';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-34';
-import { uniqueDice } from './unicos.js?v=esmaltes-34';
-import { MarketUI } from './mercado.js?v=esmaltes-34';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-34';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-34';
-import { Music } from './musica.js?v=esmaltes-34';
-import { createGamepadController } from './mando.js?v=esmaltes-34';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-34';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-1';
+import { uniqueDice } from './unicos.js?v=taller-1';
+import { MarketUI } from './mercado.js?v=taller-1';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-1';
+import { icon, hydrateIcons } from './iconos.js?v=taller-1';
+import { Music } from './musica.js?v=taller-1';
+import { createGamepadController } from './mando.js?v=taller-1';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-1';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -30,6 +31,15 @@ const workshop = $('workshop');
 const codex = $('codex');
 const decimal = value => value.toLocaleString(language, { maximumFractionDigits: 2 });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Touch screens hide keyboard and mouse hints (<kbd>, shortcut lists). The mode follows the last pointer used,
+// and a printable key switches back, so a tablet with a keyboard shows them again.
+function setInput(mode) {
+  if (document.documentElement.dataset.input !== mode) document.documentElement.dataset.input = mode;
+}
+setInput(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'mouse');
+addEventListener('pointerdown', event => setInput(event.pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true, passive: true });
+addEventListener('keydown', event => { if (event.key.length === 1) setInput('mouse'); }, { capture: true });
 const patterns = [
   ['Línea llena', [1, 5, 2], `+${comboPoints.line}`], ['Pareja', [2, 2], `+${comboPoints.pair}`],
   ['Trío', [3, 3, 3], `+${comboPoints.trio}`], ['Escalera', [2, 3, 4], `+${comboPoints.straight}`],
@@ -107,6 +117,18 @@ function tickCounters(now) {
 function resetCounters() {
   counters.clear();
   for (const id of ['score', 'gold-count']) delete $(id).dataset.value;
+}
+
+// Large centred warning that rises and fades on its own, like the score numbers.
+function announce(text) {
+  const holder = $('popups');
+  holder.querySelector('.notice')?.remove();
+  const element = document.createElement('span');
+  element.className = 'notice';
+  element.textContent = text;
+  element.addEventListener('animationend', () => element.remove(), { once: true });
+  holder.append(element);
+  $('notice-live').textContent = text;
 }
 
 function popup(text, cells = [], kind = '', extra = null) {
@@ -445,6 +467,7 @@ function startRun(deck, difficulty = 0) {
   run = newRun(deck, difficulty);
   save();
   enter(run.hand.filter(Boolean).map(die => die.id));
+  showGuideOnce('intro', () => canvas.focus({ preventScroll: true }));
 }
 
 let selectedDeckKey = 'classic';
@@ -534,7 +557,7 @@ function updateDifficultyDetails(level, maxAvailable) {
   const stepNumEl = $('diff-stepper-num');
   if (stepNumEl) stepNumEl.textContent = message`Nivel ${displayNum} de 6`;
   const stepNameEl = $('diff-stepper-name');
-  if (stepNameEl) stepNameEl.textContent = `${t(diffDef.name)} · ${t(diffDef.title)}`;
+  if (stepNameEl) stepNameEl.textContent = t(diffDef.name);
 
   const badgeEl = $('diff-card-badge');
   if (badgeEl) {
@@ -548,21 +571,8 @@ function updateDifficultyDetails(level, maxAvailable) {
 
   const rulesList = $('diff-rules-list');
   if (rulesList) {
-    const rules = [
-      { text: t('Reglas estándar del alfarero: metas base de 55 a 350 puntos.'), lvl: 0 },
-      { text: t('Metas de puntuación +20% en cada mosaico y 1 casilla especial aleatoria.'), lvl: 1 },
-      { text: t('Economía austera: ~30% menos de oro base en el zoco y turnos sobrantes a la mitad.'), lvl: 2 },
-      { text: t('Horno de pago: cocer una mejora cuesta 3 de oro (el horno es saltable).'), lvl: 3 },
-      { text: t('Metas de puntuación +20% acumulativo (+44% sobre base) y hasta 2 casillas especiales.'), lvl: 4 },
-      { text: t('El Juicio del Sultán: empiezas con solo 1 cincel por mosaico (-1) y los jefes exigen +15% de puntos adicional.'), lvl: 5 }
-    ];
-    rulesList.innerHTML = rules.map(r => {
-      const isActive = r.lvl <= level;
-      return `<li class="diff-rule-item${isActive ? ' rule-active' : ' rule-inactive'}">
-        <span class="rule-bullet">${isActive ? icon('check') : '•'}</span>
-        <span class="rule-text">${r.text}</span>
-      </li>`;
-    }).join('');
+    const changes = levelChanges.slice(1, level + 1).filter((_, index) => !(level >= 4 && index === 0));
+    rulesList.innerHTML = changes.length ? changes.map(text => `<li>${t(text)}</li>`).join('') : `<li class="diff-plain">${t('Reglas normales')}</li>`;
   }
 
   const playBtn = $('diff-play-btn');
@@ -586,6 +596,23 @@ function openBagScreen() {
   }
 }
 
+// One line per bag for the picker; the catalogue keeps each bag's full description.
+const bagLines = {
+  classic: 'Tres dados de cada color.',
+  saffron: 'Doce dados amarillos: monocolor fácil.',
+  even: 'Solo 2, 4 y 6: parejas fáciles, sin escaleras.',
+  relics: 'Tres dados únicos al azar y el resto de mármol.',
+};
+// What each level adds, in a few words. Level 5 replaces level 2's goals, so the list never repeats a rule.
+const levelChanges = [
+  null,
+  'Metas +20% y 1 casilla especial',
+  'Menos oro en el zoco',
+  'El horno cuesta 3 de oro',
+  'Metas +44% y hasta 2 casillas especiales',
+  '1 cincel menos y jefes +15%',
+];
+
 // New runs begin by choosing a starting bag, like the decks of a deck-builder.
 function chooseBag() {
   const prog = getProgression();
@@ -595,10 +622,10 @@ function chooseBag() {
     if (!isUnlocked) {
       const prevKey = DECK_ORDER[index - 1] ?? 'classic';
       const prevName = decks[prevKey]?.name ?? '';
-      return `<div class="bag-card locked" tabindex="-1">
-        <div class="bag-lock">${icon('lock')}</div>
+      return `<div class="bag-card locked">
+        <span class="bag-lock">${icon('lock')}</span>
         <strong class="bag-name">${t(deck.name)}</strong>
-        <span class="bag-lock-text">${message`Supera la campaña con la ${t(prevName)} para desbloquear.`}</span>
+        <span class="bag-text">${message`Gana con la ${t(prevName)}`}</span>
       </div>`;
     }
     const maxCompleted = prog.completed[key] ?? -1;
@@ -606,9 +633,8 @@ function chooseBag() {
     return `<button class="bag-card unlocked" type="button" data-action="pick-bag" data-bag="${key}">
       <span class="bag-dice" aria-hidden="true">${deckSample(key).map(spec => `<img src="${diePortrait(spec)}" alt="">`).join('')}</span>
       <strong class="bag-name">${t(deck.name)}</strong>
-      <span class="bag-text">${t(deck.text)}</span>
+      <span class="bag-text">${t(bagLines[key] ?? deck.text)}</span>
       ${completedBadge}
-      <span class="bag-cta"><span>${t('Elegir bolsa')}</span>${icon('arrow')}</span>
     </button>`;
   }).join('');
 
@@ -617,32 +643,27 @@ function chooseBag() {
     <div class="bags-screen" id="bags-screen">
       <header class="book-head">
         <div class="book-heading">
-          <span class="book-kicker">${message`Paso 1 de 2 · Nueva partida`}</span>
+          <span class="book-kicker">${message`Paso ${1} de 2`}</span>
           <h2 id="dialog-title">${t('Elige tu bolsa')}</h2>
         </div>
         <button class="btn btn-quiet btn-small" type="button" data-action="back">${icon('close')}${t('Cancelar')}</button>
       </header>
       <div class="bag-grid">${cards}</div>
-      <p class="bag-foot">${icon('crown')}${message`Cada ${BOSS_EVERY} mosaicos te espera un jefe con una regla especial. Vencerlo da ${BOSS_GOLD} de oro extra.`}</p>
     </div>
 
     <!-- Pantalla 2: Selección de Dificultad (oculta de inicio) -->
     <div class="diff-screen" id="diff-screen" hidden>
       <header class="book-head">
         <div class="book-heading">
-          <span class="book-kicker">${message`Paso 2 de 2 · Preparación`}</span>
-          <h2>${t('Elige la dificultad')}</h2>
+          <span class="book-kicker">${message`Paso ${2} de 2`}</span>
+          <h2>${t('Dificultad')}</h2>
         </div>
         <button class="btn btn-quiet btn-small" type="button" data-action="back">${icon('close')}<span>${t('Cancelar')}</span></button>
       </header>
       <div class="diff-body">
         <div class="chosen-bag-card">
           <span class="chosen-bag-dice" id="chosen-bag-dice" aria-hidden="true"></span>
-          <div class="chosen-bag-info">
-            <span class="chosen-bag-tag">${t('Bolsa seleccionada')}</span>
-            <strong class="chosen-bag-name" id="chosen-bag-name"></strong>
-            <p class="chosen-bag-desc" id="chosen-bag-desc"></p>
-          </div>
+          <strong class="chosen-bag-name" id="chosen-bag-name"></strong>
           <button class="btn btn-quiet btn-small chosen-bag-change" type="button" data-action="back-to-bags">
             ${icon('undo')}<span>${t('Cambiar')}</span>
           </button>
@@ -664,17 +685,7 @@ function chooseBag() {
           </button>
         </div>
 
-        <div class="diff-card" id="diff-card">
-          <div class="diff-card-head">
-            <span class="diff-card-badge" id="diff-card-badge">Nivel 1</span>
-            <h3 class="diff-card-title" id="diff-card-title"></h3>
-          </div>
-          <p class="diff-card-summary" id="diff-card-summary"></p>
-          <div class="diff-rules-section">
-            <span class="diff-rules-label">${t('Reglas activas en este nivel:')}</span>
-            <ul class="diff-rules-list" id="diff-rules-list"></ul>
-          </div>
-        </div>
+        <ul class="diff-rules-list" id="diff-rules-list"></ul>
 
         <div class="diff-footer">
           <button type="button" class="btn btn-gold btn-big diff-play-btn" id="diff-play-btn" data-action="start-with-diff">
@@ -799,6 +810,11 @@ function render() {
   $('pause').disabled = Boolean(resolution);
   $('collection-button').disabled = Boolean(resolution);
   $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]) || Boolean(run.board[selected].locked);
+  const rerollCost = rerollPrice(run.rerolls ?? 0);
+  $('reroll').hidden = Boolean(resolution) || run.phase !== 'play' || !run.hand.some(Boolean);
+  $('reroll').classList.toggle('is-short', run.gold < rerollCost);
+  $('reroll-price').textContent = rerollCost;
+  $('reroll').setAttribute('aria-label', message`Relanzar la mano por ${rerollCost} de oro`);
   $('hint').textContent = hint(score.count);
   table.mount(run.powers, run.comboLevels);
   table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps], score.stainedCell);
@@ -877,6 +893,27 @@ function applyCell(cell, direct = true) {
     vibrate([15]);
     table.sync(run, now);
   }
+  save();
+  render();
+  return true;
+}
+
+// Throws the whole hand again for gold; the price grows 3, 5, 8, 13… within the mosaic.
+function rerollHand() {
+  if (!ready()) return false;
+  if (!canReroll(run)) {
+    if (run.hand.some(Boolean)) announce(message`Necesitas ${rerollPrice(run.rerolls ?? 0)} de oro`);
+    return false;
+  }
+  const result = reroll(run);
+  selected = armed = -1;
+  const now = performance.now();
+  const ids = result.slots.map(slot => run.hand[slot].id);
+  if (!reducedMotion.matches) lockUntil = now + ROLL_TIME;
+  table.sync(run, now, { roll: new Set(reducedMotion.matches ? [] : ids) });
+  note('roll');
+  vibrate([12]);
+  popup(`−${result.price}`, [], 'gold', { anchor: { x: table.width / 2, y: table.height * .8 } });
   save();
   render();
   return true;
@@ -1097,8 +1134,10 @@ function scoringFrame(now) {
   table.lightCells(step.cells);
   table.pulsePlate(step.combo ?? null);
   const platePoint = step.combo ? table.plateAnchor(comboKeys.indexOf(step.combo)) : null;
-  if (platePoint && step.points) popup(`+${step.points}`, [], '', { anchor: platePoint });
-  else if (platePoint && step.add) popup(`+${decimal(step.add / 100)}×`, [], 'mult', { anchor: platePoint });
+  // Combo points rise from the dice that made the combo (or from its plate when one is on the table).
+  const comboAt = platePoint ? { anchor: platePoint } : null;
+  if (step.combo && step.points) popup(`+${step.points}`, step.cells ?? [], '', comboAt);
+  else if (step.combo && step.add) popup(`+${decimal(step.add / 100)}×`, step.cells ?? [], 'mult', comboAt);
   else if (step.reward) popup(message`+${step.reward} oro`, [], 'gold');
   else if (step.phase === 'Total') { popup(`+${resolution.score.total}`, [], 'total', { heat, fire }); shake(heat >= 3); }
   if (!reducedMotion.matches || step.phase === 'Total') note(step.phase === 'Total' ? 'score' : step.phase === 'Multiplicador' ? 'color' : 'count');
@@ -1180,6 +1219,10 @@ function showWorkshop(mode, content) {
 }
 
 function help() {
+  showGuide('intro', null, { label: t('Ver todas las reglas'), open: rules });
+}
+
+function rules() {
   showDialog('help', windowMarkup({ title: t('Cómo jugar'), eyebrow: message`${campaignLength} mosaicos · hasta 4 × 4`, emblem: 'moon',
     body: `<p class="lede">${message`Supera ${campaignLength} mosaicos alcanzando su meta de puntos antes de quedarte sin turnos. Al ganar puedes seguir en modo libre.`}</p>
     <ol class="precepts">
@@ -1206,7 +1249,7 @@ function pause() {
       action('help', t('Cómo jugar'), 'help') +
       action('music', message`Música: ${musicOn ? t('sí') : t('no')}`, musicOn ? 'music' : 'music-off') +
       (document.fullscreenEnabled ? action('fullscreen', t('Pantalla completa'), 'expand') : '') +
-      action('title', t('Volver al patio'), 'door') }));
+      action('title', t('Volver al inicio'), 'door') }));
 }
 
 function showOptions() {
@@ -1477,7 +1520,7 @@ function showOutcome() {
     const diffName = `${t(difficulties[run.difficulty ?? 0]?.name ?? 'Normal')} (Niv. ${(run.difficulty ?? 0) + 1})`;
     showDialog('outcome', windowMarkup({ title: t('¡Campaña completada!'), eyebrow: `${message`${campaignLength} de ${campaignLength} mosaicos`} · ${t(decks[run.deck].name)} · ${t(diffName)}`,
       body: `<div class="stats">${stat(total, t('Puntos'))}${stat(run.orders.length, t('Encargos'))}</div>${extraPraise}`,
-      actions: action('endless', t('Modo libre'), 'play', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al patio'), 'door') }), 'victory');
+      actions: action('endless', t('Modo libre'), 'play', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al inicio'), 'door') }), 'victory');
     return;
   }
   if (!musicHalted) {
@@ -1488,7 +1531,7 @@ function showOutcome() {
   const boss = bossAt(run);
   showDialog('outcome', windowMarkup({ title: heading, eyebrow: `${run.endless ? message`Mosaico ${run.stage + 1}` : `${t('Mosaico')} ${run.stage + 1}/${campaignLength}`} · ${boss ? message`Jefe: ${t(bosses[boss.key].name)}` : t(stageAt(run.stage, run.difficulty ?? 0).name)}`,
     body: `<div class="stats">${stat(`${run.points}/${run.goal}`, t('Este mosaico'))}${stat(total + run.points, t('Total partida'))}</div>`,
-    actions: action('restart', t('Volver a jugar'), 'refresh', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al patio'), 'door') }), 'defeat');
+    actions: action('restart', t('Volver a jugar'), 'refresh', 'gold') + action('collection', t('Ver bolsa y azulejos'), 'bag') + action('title', t('Volver al inicio'), 'door') }), 'defeat');
 }
 
 function back() {
@@ -1689,7 +1732,7 @@ canvas.addEventListener('pointerup', event => {
         note('pick');
       }
       render();
-      if (!run.chisels) $('hint').textContent = t('Has agotado las cargas del cincel.');
+      if (!run.chisels) announce(t('Has agotado las cargas del cincel.'));
     } else if (((gesture.target >= HAND && gesture.target < POWER) || gesture.target >= UNIQUE) && !gesture.movable && selected < HAND) {
       returnDie();
     } else if (gesture.target < HAND && (selected >= HAND || selected >= UNIQUE) && canTarget(gesture.target)) {
@@ -1714,6 +1757,8 @@ canvas.addEventListener('wheel', event => {
 canvas.addEventListener('webglcontextrestored', () => { if (table) table.dirty = true; });
 
 document.addEventListener('keydown', event => {
+  // The guide handles its own keys while it is open.
+  if (guideOpen()) return;
   if (event.key === 'Escape' && modal === 'workshop') {
     if (!market.back()) title();
     return;
@@ -1731,6 +1776,12 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!ready() || pointer || event.altKey || event.ctrlKey || event.metaKey) return;
+  // T («tirar») throws the hand again; R stays for centring the camera.
+  if ((event.key === 't' || event.key === 'T') && !event.repeat) {
+    event.preventDefault();
+    rerollHand();
+    return;
+  }
   if (/^[1-4]$/.test(event.key)) {
     if (!event.repeat) {
       const slot = Number(event.key) - 1;
@@ -1783,6 +1834,7 @@ $('collection-button').addEventListener('click', () => showCollection());
 $('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); showCell(-1); });
 $('die-tooltip').addEventListener('click', () => { $('die-tooltip').hidden = true; });
 $('recall').addEventListener('click', returnDie);
+$('reroll').addEventListener('click', rerollHand);
 $('skip-score').addEventListener('click', () => finishScore());
 $('confirm').addEventListener('click', scoreTurn);
 $('codex-toggle').addEventListener('click', () => setCodex(!codexOpen));
@@ -1991,7 +2043,8 @@ function handleOverlayPadAction(code, scope) {
     if (code === 'RT') { workshop.querySelector('[data-market="collection"]')?.click(); return true; }
     if (code === 'X') { workshop.querySelector('[data-market="forge"]:not(:disabled)')?.click(); return true; }
     if (code === 'Y') {
-      const nextBtn = workshop.querySelector('[data-market="to-oven"]:not(:disabled), [data-market="advance"]:not(:disabled)');
+      // First «Seguir» opens the next-mosaic sheet; pressing again starts it.
+      const nextBtn = workshop.querySelector('#znext:not([hidden]) [data-market="advance"], [data-market="next"]');
       if (nextBtn) nextBtn.click();
       return true;
     }
@@ -2081,7 +2134,7 @@ function populatePatio() {
     const art = new DiceArt();
     table = new Table(canvas, $('world-labels'), art);
     await table.load();
-    market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
+    market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() });
     populatePatio();
     title();
     cloudSync.syncOnStart().then(changed => {
