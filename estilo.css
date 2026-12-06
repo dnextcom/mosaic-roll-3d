@@ -189,6 +189,8 @@ kbd {
   padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); pointer-events: none;
 }
 .hud > * { pointer-events: auto; }
+/* The workshop behind the table is busy, so a soft fade of the room colour sits behind the HUD (and the tool row on phones). */
+.hud::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 190px; background: radial-gradient(ellipse 520px 170px at 0 0, rgba(233, 225, 212, .9), rgba(233, 225, 212, .55) 55%, rgba(233, 225, 212, 0)); pointer-events: none; }
 /* A cream halo keeps the HUD text readable where it crosses the dark walnut. */
 .where-label, .where h1, .score-line, .res { text-shadow: 0 0 12px rgba(246, 241, 232, .95), 0 0 3px rgba(246, 241, 232, .9); }
 .where { display: grid; gap: 2px; min-width: 0; }
@@ -735,6 +737,7 @@ dialog.guide { margin: auto; width: min(440px, calc(100vw - 28px)); max-width: n
 @media (max-width: 760px) {
   /* On phones the tools sit in a row under the score, clear of the board and the hand. */
   .rail { left: auto; right: max(12px, env(safe-area-inset-right)); top: calc(max(14px, env(safe-area-inset-top)) + 100px); display: flex; gap: 6px; transform: none; }
+  .hud::before { height: calc(max(14px, env(safe-area-inset-top)) + 150px); background: linear-gradient(rgba(233, 225, 212, .9), rgba(233, 225, 212, .62) 58%, rgba(233, 225, 212, 0)); }
   .order, .boss { max-width: 50vw; }
   .rail .qbtn { width: 38px; height: 38px; }
   .rail .qbtn .ico { width: 17px; height: 17px; }
