@@ -1,17 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-3';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-3';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-3';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-3';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-3';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-4';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-4';
+import { furnish } from './decorado.js?v=taller-4';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-4';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-4';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-4';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-3';
-import { uniqueDice } from './unicos.js?v=taller-3';
-import { MarketUI } from './mercado.js?v=taller-3';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-3';
-import { icon, hydrateIcons } from './iconos.js?v=taller-3';
-import { Music } from './musica.js?v=taller-3';
-import { createGamepadController } from './mando.js?v=taller-3';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-3';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-4';
+import { uniqueDice } from './unicos.js?v=taller-4';
+import { MarketUI } from './mercado.js?v=taller-4';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-4';
+import { icon, hydrateIcons } from './iconos.js?v=taller-4';
+import { Music } from './musica.js?v=taller-4';
+import { createGamepadController } from './mando.js?v=taller-4';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-4';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -2140,6 +2141,8 @@ function populatePatio() {
     const art = new DiceArt();
     table = new Table(canvas, $('world-labels'), art);
     await table.load();
+    // The workshop around the table loads after the game is playable; a failure leaves the bare bench.
+    furnish(table).catch(error => console.warn('Workshop decoration unavailable', error));
     market = new MarketUI(art, workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() });
     populatePatio();
     title();

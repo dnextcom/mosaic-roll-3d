@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=taller-3';
+import { uniqueDice } from './unicos.js?v=taller-4';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
