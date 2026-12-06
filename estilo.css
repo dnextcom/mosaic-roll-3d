@@ -1315,32 +1315,31 @@ body[data-screen="workshop"] { overflow: hidden; }
 /* Paginated guide dialog (oven instructions) */
 dialog.guide {
   margin: auto; width: min(440px, calc(100vw - 28px)); max-width: none; max-height: calc(100svh - 28px);
-  padding: 0; border: 0; background: transparent; color: #1e2a52; overflow: visible;
+  padding: 0; border: 0; background: transparent; color: var(--ivory); overflow: visible;
 }
-dialog.guide::backdrop { background: rgba(6, 10, 26, .72); }
+dialog.guide::backdrop { background: rgba(4, 8, 22, .78); backdrop-filter: blur(4px); }
 .guide-card {
-  display: grid; justify-items: center; gap: 10px; padding: 22px 20px 18px; border-radius: 20px;
-  background: #f6f1e8; text-align: center; border: 1px solid rgba(240, 214, 144, .45);
-  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .75);
+  display: grid; justify-items: center; gap: 10px; padding: 24px 22px 20px; border-radius: 10px;
+  background: linear-gradient(180deg, #0e1a44, #060a1e); text-align: center; border: 1px solid var(--gold-2);
+  box-shadow: inset 0 0 0 3px rgba(6, 10, 30, .92), inset 0 0 0 4px var(--line-soft), 0 24px 60px -20px rgba(0, 0, 0, .9);
 }
-.guide-pics { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 112px; }
-.guide-pics img { width: clamp(72px, 22vw, 102px); height: auto; filter: drop-shadow(0 6px 8px rgba(40, 28, 14, .25)); }
-.guide-arrow { font: 400 36px/1 var(--font-serif); color: #56586e; }
-.guide-word { font: 400 clamp(50px, 14vw, 68px)/1 var(--font-serif); color: #1e2a52; }
+.guide-pics { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 112px; }
+.guide-pics img { width: clamp(72px, 22vw, 102px); height: auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .6)); }
+.guide-arrow { font: 400 36px/1 var(--font-serif); color: var(--gold-3); }
+.guide-word { font: italic 700 clamp(50px, 14vw, 68px)/1 var(--font-serif); color: var(--gold-3); }
 .guide-coin {
   display: grid; place-items: center; width: clamp(54px, 15vw, 68px); aspect-ratio: 1; border-radius: 50%; color: #3b2a07;
   background: radial-gradient(circle at 38% 32%, #f3dc8e, #c9a227 62%, #8c6a12); box-shadow: inset 0 0 0 4px rgba(126, 95, 15, .55);
-  font: 400 clamp(28px, 8vw, 38px)/1 var(--font-serif);
+  font: 700 clamp(28px, 8vw, 38px)/1 var(--font-serif);
 }
-.guide-card h2 { margin-top: 4px; font: 400 clamp(26px, 7vw, 32px)/1.1 var(--font-serif); color: #1e2a52; }
-.guide-card p { max-width: 34ch; font: 500 16px/1.42 var(--font-kufi); color: #2f3554; }
+.guide-card h2 { margin-top: 4px; font: italic 700 clamp(24px, 6.5vw, 30px)/1.1 var(--font-serif); color: var(--gold-3); }
+.guide-card p { max-width: 34ch; font: 400 16px/1.42 var(--font-kufi); color: var(--ivory-2); }
 .guide-dots { display: flex; gap: 8px; margin: 4px 0; }
-.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(30, 42, 82, .22); }
-.guide-dots i.on { background: #1e2a52; }
-.guide-bar { display: flex; justify-content: space-between; gap: 10px; width: 100%; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(240, 214, 144, .22); }
+.guide-dots i.on { background: var(--gold-3); }
+.guide-bar { display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 4px; }
 .guide-bar .btn { min-width: 116px; }
-.guide-bar .btn-quiet { color: #1e2a52; border-color: rgba(30, 42, 82, .3); background: transparent; }
-.guide-more { padding: 4px 8px; border: 0; background: none; color: #24418f; font: 600 14px/1.2 var(--font-kufi); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.guide-more { padding: 4px 8px; border: 0; background: none; color: var(--turq-3); font: 600 14px/1.2 var(--font-kufi); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .kiln-panel {
   display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; overflow: hidden; padding: 16px 18px 18px;
