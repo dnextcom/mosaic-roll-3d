@@ -1,17 +1,17 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-1';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-1';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-1';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-1';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-1';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=taller-2';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=taller-2';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=taller-2';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=taller-2';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=taller-2';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-1';
-import { uniqueDice } from './unicos.js?v=taller-1';
-import { MarketUI } from './mercado.js?v=taller-1';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-1';
-import { icon, hydrateIcons } from './iconos.js?v=taller-1';
-import { Music } from './musica.js?v=taller-1';
-import { createGamepadController } from './mando.js?v=taller-1';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-1';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt, rerollPrice, canReroll, reroll } from './reglas.js?v=taller-2';
+import { uniqueDice } from './unicos.js?v=taller-2';
+import { MarketUI } from './mercado.js?v=taller-2';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=taller-2';
+import { icon, hydrateIcons } from './iconos.js?v=taller-2';
+import { Music } from './musica.js?v=taller-2';
+import { createGamepadController } from './mando.js?v=taller-2';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=taller-2';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -40,6 +40,7 @@ function setInput(mode) {
 setInput(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'mouse');
 addEventListener('pointerdown', event => setInput(event.pointerType === 'mouse' ? 'mouse' : 'touch'), { capture: true, passive: true });
 addEventListener('keydown', event => { if (event.key.length === 1) setInput('mouse'); }, { capture: true });
+addEventListener('resize', () => requestAnimationFrame(() => frameTable()));
 const patterns = [
   ['Línea llena', [1, 5, 2], `+${comboPoints.line}`], ['Pareja', [2, 2], `+${comboPoints.pair}`],
   ['Trío', [3, 3, 3], `+${comboPoints.trio}`], ['Escalera', [2, 3, 4], `+${comboPoints.straight}`],
@@ -346,29 +347,13 @@ function title() {
   if (table) button.focus({ preventScroll: true });
 }
 
-// The stage is full-bleed with the HUD floating over it, so the camera pulls back a little
-// further than the framed original to keep the dice tray and the board clear of the overlays.
-function cameraZoom() {
-  const aspect = innerWidth / Math.max(1, innerHeight);
-  return aspect >= 1 ? (innerHeight < 700 ? 1.42 : 1.36) : aspect > .62 ? 1.12 : .88;
-}
-
-let framedZoom = 0;
-
+// The table fits itself between the HUD and the dock (mesa.js), so centring only resets the angle and the zoom.
 function centerCamera() {
   table.reset();
-  framedZoom = cameraZoom();
-  table.zoomBy(framedZoom);
 }
-
-// Rotating a phone or resizing the window changes the framing the camera needs.
-addEventListener('resize', () => {
-  if (playing && table && framedZoom && cameraZoom() !== framedZoom) centerCamera();
-});
 
 function topCamera() {
   table.top();
-  table.zoomBy(cameraZoom());
 }
 
 function clearSelection() {
@@ -705,6 +690,26 @@ function nextMosaic() {
   enter(rolled);
 }
 
+// The camera frames the table in the space the HUD and the dock leave free: below the HUD (phones held upright)
+// or between its left and right columns (wide screens and phones on their side).
+function frameTable() {
+  if (!table?.width) return;
+  const origin = canvas.getBoundingClientRect();
+  const box = id => { const rect = $(id)?.getBoundingClientRect(); return rect?.width ? rect : null; };
+  const where = document.querySelector('.where')?.getBoundingClientRect();
+  const score = $('medallion').getBoundingClientRect();
+  const rail = box('rail-tools');
+  const railRow = rail && rail.width > rail.height;
+  const bottom = $('hint').getBoundingClientRect().top - origin.top - 6;
+  const gap = 10;
+  table.setFrames([
+    { left: (rail && !railRow ? rail.right - origin.left : 0) + gap, right: table.width - gap, bottom,
+      top: Math.max($('crown').getBoundingClientRect().bottom, railRow ? rail.bottom : 0) - origin.top + gap },
+    { left: Math.max(where?.right ?? 0, rail && !railRow ? rail.right : 0) - origin.left + gap, top: gap, bottom,
+      right: Math.min(score.left, railRow ? rail.left : Infinity) - origin.left - gap },
+  ]);
+}
+
 function render() {
   const boss = bossAt(run);
   const stage = stageAt(run.stage, run.difficulty ?? 0, boss);
@@ -821,6 +826,7 @@ function render() {
   updateFocus();
   showUnique();
   checkCollectionAchievements();
+  frameTable();
 }
 
 function checkCollectionAchievements() {

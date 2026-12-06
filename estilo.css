@@ -189,6 +189,8 @@ kbd {
   padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); pointer-events: none;
 }
 .hud > * { pointer-events: auto; }
+/* A cream halo keeps the HUD text readable where it crosses the dark walnut. */
+.where-label, .where h1, .score-line, .res { text-shadow: 0 0 12px rgba(246, 241, 232, .95), 0 0 3px rgba(246, 241, 232, .9); }
 .where { display: grid; gap: 2px; min-width: 0; }
 .where-label { color: var(--sub); font: 700 12.5px/1.2 var(--font-sans); }
 .title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -217,6 +219,8 @@ kbd {
 .scoring .plaques { opacity: 0; pointer-events: none; }
 
 .score { flex: none; text-align: right; }
+/* On wide screens the table reaches under the score, so it sits on a soft chip to read over the walnut. */
+@media (min-width: 761px) { .score { padding: 6px 12px 8px; border-radius: 16px; background: var(--chip); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); } }
 .score-line { white-space: nowrap; }
 .score-line b { font: 400 clamp(40px, 9.5vw, 58px)/1 var(--font-serif); font-variant-numeric: tabular-nums; }
 .goal { font: 400 22px var(--font-serif); color: var(--sub); }

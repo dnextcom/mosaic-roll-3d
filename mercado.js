@@ -1,14 +1,14 @@
 // The «zoco»: one place with two stalls you move between freely (Puestos and Horno), each one phone screen tall.
 // Every item opens a sheet with a single action; the kiln shows the chosen die before and after on top.
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=taller-1';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, colorDie, hasFace } from './catalogo.js?v=taller-1';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, bossAt, bossText, bosses, BOSS_GOLD, shopGold } from './reglas.js?v=taller-1';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=taller-1';
-import { uniqueDice } from './unicos.js?v=taller-1';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesSentence } from './coleccion.js?v=taller-1';
-import { icon } from './iconos.js?v=taller-1';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=taller-1';
-import { showGuide, showGuideOnce } from './guia.js?v=taller-1';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=taller-2';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, colorDie, hasFace } from './catalogo.js?v=taller-2';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, bossAt, bossText, bosses, BOSS_GOLD, shopGold } from './reglas.js?v=taller-2';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=taller-2';
+import { uniqueDice } from './unicos.js?v=taller-2';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesSentence } from './coleccion.js?v=taller-2';
+import { icon } from './iconos.js?v=taller-2';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=taller-2';
+import { showGuide, showGuideOnce } from './guia.js?v=taller-2';
 
 const coin = '<i class="coin" aria-hidden="true"></i>';
 const price = value => `<span class="price">${coin}${value}</span>`;
