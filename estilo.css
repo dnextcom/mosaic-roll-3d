@@ -1,6 +1,6 @@
 /* =====================================================================
-   Bescuit: Dau i Forn · «Alhambra de noche»
-   Lapis-lazuli night, gold leaf, zellige stars and horseshoe arches.
+   Bescuit: Dau i Forn · «Taller»
+   Warm workshop: walnut, Manises tiles, ink-blue labels and gold leaf.
    ===================================================================== */
 
 @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
@@ -9,35 +9,36 @@
 :root {
   /* Backdrops read by the shared 3D modules (mesa.js / taller.js). */
   --scene: #E9E1D4;
-  --scene-workshop: #0b1334;
+  --scene-workshop: #E9E1D4;
 
-  --night-0: #03061a;
-  --night-1: #070c22;
-  --night-2: #0c1533;
-  --lapis-1: #112152;
-  --lapis-2: #1b3274;
-  --lapis-3: #2c4ca0;
-  --gold-0: #5c431a;
-  --gold-1: #a3803b;
-  --gold-2: #d2ae5e;
-  --gold-3: #f0d690;
-  --gold-4: #fff3cd;
-  --turq-1: #12756d;
-  --turq-2: #34b5a5;
-  --turq-3: #8ae6d6;
-  --ivory: #f3ead6;
+  --night-0: #0d1226;
+  --night-1: #131a35;
+  --night-2: #1a2244;
+  --lapis-1: #1e2a52;
+  --lapis-2: #24418f;
+  --lapis-3: #3556b0;
+  --gold-0: #5a430f;
+  --gold-1: #a07c1e;
+  --gold-2: #c9a227;
+  --gold-3: #e2c46a;
+  --gold-4: #f6e7b8;
+  --turq-1: #a9472a;
+  --turq-2: #d2704f;
+  --turq-3: #f0a98c;
+  --ivory: #f4eee2;
   --ivory-2: #d2c9b5;
   --ivory-3: #9a927f;
   --terra: #c65a3e;
   --terra-2: #f0a184;
   --violet: #cdb2ff;
-  --line: rgba(210, 174, 94, .42);
-  --line-soft: rgba(210, 174, 94, .2);
-  --glass: rgba(8, 14, 40, .78);
-  --glass-2: rgba(13, 22, 58, .9);
+  --line: rgba(201, 162, 39, .42);
+  --line-soft: rgba(201, 162, 39, .2);
+  --glass: rgba(19, 26, 53, .84);
+  --glass-2: rgba(26, 34, 68, .92);
 
-  --font-kufi: 'Reem Kufi', 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'Amiri', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* Manrope for controls and labels, Instrument Serif for names and numbers. */
+  --font-kufi: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
 
   --gold-leaf: linear-gradient(160deg, #fff3cd 0%, #e8c676 20%, #b88c3e 46%, #f2d891 64%, #a07633 86%, #d9b765 100%);
   --gold-flat: linear-gradient(180deg, #f3d891, #c9a253 55%, #a8823c);
@@ -2162,3 +2163,52 @@ dialog[data-kind="options"] { --w: min(480px, calc(100vw - 20px)); }
   .reroll { width: 60px; height: 60px; font-size: 8.5px; }
   .reroll [data-icon] { width: 17px; height: 17px; }
 }
+
+/* Over the warm wooden table the floating texts are dark ink with a cream halo. */
+.hint { color: #1e2a52; text-shadow: 0 0 10px rgba(246, 241, 232, .95), 0 0 2px rgba(246, 241, 232, .9); }
+.notice { color: #1e2a52; text-shadow: 0 0 22px rgba(246, 241, 232, .98), 0 0 3px rgba(246, 241, 232, .95), 0 2px 1px rgba(246, 241, 232, .8); }
+
+/* Short paginated guides (introduction and oven): a paper card with one picture row, a title and one sentence. */
+dialog.guide {
+  width: min(440px, calc(100vw - 28px)); max-width: none; max-height: calc(100svh - 28px); padding: 0; border: 0; background: transparent; color: #1e2a52; overflow: visible;
+}
+dialog.guide::backdrop { background: rgba(20, 14, 8, .55); }
+.guide-card {
+  display: grid; justify-items: center; gap: 10px; padding: 22px 20px 18px; border-radius: 22px; background: #f6f1e8; text-align: center;
+  border: 1px solid rgba(30, 42, 82, .2); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .55);
+}
+.guide-pics { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 128px; }
+.guide-pics img { width: clamp(76px, 24vw, 112px); height: auto; filter: drop-shadow(0 6px 8px rgba(40, 28, 14, .25)); }
+.guide-arrow { font: 400 38px/1 var(--font-serif); color: #56586e; }
+.guide-word { font: 400 clamp(54px, 15vw, 72px)/1 var(--font-serif); color: #1e2a52; }
+.guide-coin {
+  display: grid; place-items: center; width: clamp(56px, 16vw, 72px); aspect-ratio: 1; border-radius: 50%; color: #3b2a07;
+  background: radial-gradient(circle at 38% 32%, #f3dc8e, #c9a227 62%, #8c6a12); box-shadow: inset 0 0 0 4px rgba(126, 95, 15, .55);
+  font: 400 clamp(30px, 9vw, 40px)/1 var(--font-serif);
+}
+.guide-card h2 { margin-top: 4px; font: 400 clamp(28px, 7.4vw, 34px)/1.08 var(--font-serif); color: #1e2a52; }
+.guide-card p { max-width: 34ch; font: 500 17px/1.45 var(--font-kufi); color: #2f3554; }
+.guide-dots { display: flex; gap: 8px; margin: 6px 0 4px; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(30, 42, 82, .2); }
+.guide-dots i.on { background: #1e2a52; }
+.guide-bar { display: flex; justify-content: space-between; gap: 10px; width: 100%; }
+.guide-bar .btn { min-width: 120px; }
+.guide-bar .btn-quiet { color: #1e2a52; border-color: rgba(30, 42, 82, .3); background: transparent; }
+.guide-more { padding: 4px 8px; border: 0; background: none; color: #24418f; font: 600 14px/1.2 var(--font-kufi); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.guide-help {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 6px; padding: 0; vertical-align: middle; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent; color: var(--gold-3); font: 700 14px/1 var(--font-kufi); cursor: pointer;
+}
+.guide-help:hover { border-color: var(--gold-2); }
+
+/* Kiln before/after preview, over the oven so the result is clear without scrolling. */
+.kiln-preview {
+  position: absolute; z-index: 3; left: 50%; top: 42px; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px;
+  padding: 10px 14px 8px; border-radius: 16px; background: rgba(246, 241, 232, .94); color: #1e2a52; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .6);
+  pointer-events: none;
+}
+.kiln-preview-dice { display: flex; align-items: center; gap: 10px; }
+.kiln-preview-dice img { width: 64px; height: 64px; }
+.kiln-preview-dice span { font: 400 30px/1 var(--font-serif); color: #56586e; }
+.kiln-preview small { font: 600 12px/1.2 var(--font-kufi); color: #2f3554; text-align: center; max-width: 22ch; }
+.guide-orb { font: 700 18px/1 var(--font-kufi); color: var(--gold-3); }

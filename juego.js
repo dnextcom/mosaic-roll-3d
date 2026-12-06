@@ -1,5 +1,6 @@
 import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-34';
 import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-34';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-34';
 import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-34';
 import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-34';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
@@ -457,6 +458,7 @@ function startRun(deck, difficulty = 0) {
   run = newRun(deck, difficulty);
   save();
   enter(run.hand.filter(Boolean).map(die => die.id));
+  showGuideOnce('intro', () => canvas.focus({ preventScroll: true }));
 }
 
 let selectedDeckKey = 'classic';
@@ -1220,6 +1222,10 @@ function showWorkshop(mode, content) {
 }
 
 function help() {
+  showGuide('intro', null, { label: t('Ver todas las reglas'), open: rules });
+}
+
+function rules() {
   showDialog('help', windowMarkup({ title: t('Cómo jugar'), eyebrow: message`${campaignLength} mosaicos · hasta 4 × 4`, emblem: 'moon',
     body: `<p class="lede">${message`Supera ${campaignLength} mosaicos alcanzando su meta de puntos antes de quedarte sin turnos. Al ganar puedes seguir en modo libre.`}</p>
     <ol class="precepts">
@@ -1754,6 +1760,8 @@ canvas.addEventListener('wheel', event => {
 canvas.addEventListener('webglcontextrestored', () => { if (table) table.dirty = true; });
 
 document.addEventListener('keydown', event => {
+  // The guide handles its own keys while it is open.
+  if (guideOpen()) return;
   if (event.key === 'Escape' && modal === 'workshop') {
     if (!market.back()) title();
     return;

@@ -384,32 +384,36 @@ function texture(canvas, color = true) {
 
 const portraits = new WeakMap();
 
-// Flat picture of the most telling face, with rounded corners and a soft glaze highlight, for menus and the market.
+// Flat picture of one face, with rounded corners and a soft glaze highlight, for menus, the market and the guides.
+export function diePicture(spec, face = 0, stone = false) {
+  const size = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  g.save();
+  g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.clip();
+  g.drawImage(dieFace(spec, face, stone, size), 0, 0);
+  if (needsMetal(spec, stone)) {
+    // The flat picture has no light to reflect, so metal parts get a warm sheen instead.
+    const sheen = g.createLinearGradient(0, 0, size, size);
+    sheen.addColorStop(0, 'rgba(255,255,255,.16)'); sheen.addColorStop(.5, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,.12)');
+    g.fillStyle = sheen; g.fillRect(0, 0, size, size);
+  }
+  const shade = g.createRadialGradient(size * .32, size * .26, size * .05, size * .5, size * .5, size * .78);
+  shade.addColorStop(0, 'rgba(255,255,255,.22)'); shade.addColorStop(.55, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(0,0,0,.18)');
+  g.fillStyle = shade; g.fillRect(0, 0, size, size);
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.stroke();
+  return canvas.toDataURL();
+}
+
+// The most telling face of a die: the first one with an ability mark, if any.
 export function diePortrait(spec) {
   if (!portraits.has(spec)) {
     const mark = spec.gild | spec.boost | spec.wild;
     const marked = spec.faces.findIndex((_, index) => hasFace(mark, index));
-    const face = Math.max(0, marked);
-    const size = 192;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const g = canvas.getContext('2d');
-    g.save();
-    g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.clip();
-    g.drawImage(dieFace(spec, face, false, size), 0, 0);
-    if (needsMetal(spec, false)) {
-      // The flat picture has no light to reflect, so metal parts get a warm sheen instead.
-      const sheen = g.createLinearGradient(0, 0, size, size);
-      sheen.addColorStop(0, 'rgba(255,255,255,.16)'); sheen.addColorStop(.5, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,.12)');
-      g.fillStyle = sheen; g.fillRect(0, 0, size, size);
-    }
-    const shade = g.createRadialGradient(size * .32, size * .26, size * .05, size * .5, size * .5, size * .78);
-    shade.addColorStop(0, 'rgba(255,255,255,.22)'); shade.addColorStop(.55, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(0,0,0,.18)');
-    g.fillStyle = shade; g.fillRect(0, 0, size, size);
-    g.restore();
-    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2;
-    g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.stroke();
-    portraits.set(spec, canvas.toDataURL());
+    portraits.set(spec, diePicture(spec, Math.max(0, marked)));
   }
   return portraits.get(spec);
 }
