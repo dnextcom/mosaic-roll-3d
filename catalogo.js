@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-44';
+import { uniqueDice } from './unicos.js?v=esmaltes-45';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -40,7 +40,6 @@ export const powers = {
   doublePair: { name: 'Doble compás', price: 5, rarity: 1, text: '+12 puntos base si activas 2 o más parejas en la misma jugada.' },
   corners: { name: 'Bisel de esquina', price: 5, rarity: 1, text: '+5 puntos base por cada dado activo en las 4 esquinas del tablero.' },
   glazedSteps: { name: 'Peldaños vidriados', price: 5, rarity: 1, text: 'Cada escalera añade +0,15× al multiplicador además de sus puntos.' },
-  cobalt: { name: 'Resonancia cobalto', price: 6, rarity: 2, text: 'Cada dado cobalto en un combo numérico aumenta +1 las veces que se aplica ese combo.' },
   saffron: { name: 'Sol de azafrán', price: 6, rarity: 2, text: '+4 puntos base por cada dado activo que cuente como azafrán (si hay 3 o más, +2 de oro).' },
   emerald: { name: 'Jardín esmeralda', price: 6, rarity: 2, text: '+0,12× y +2 puntos base por cada dado activo que cuente como esmeralda.' },
   terracotta: { name: 'Arcilla viva', price: 6, rarity: 2, text: '+6 puntos base por cada dado activo que cuente como terracota (+2 extra si toca una piedra).' },
@@ -179,7 +178,6 @@ export const upgrades = {
   raise: { name: 'Talla +1', price: 0, slots: 1, text: 'Sube en uno todas las caras que estén por debajo de 6 (hasta 2 mejoras).' },
   uniform: { name: 'Talla armónica', price: 0, slots: 1, text: 'Copia a todas las caras un valor elegido al azar de este dado.' },
   eternal: { name: 'Esmalte eterno', price: 0, slots: 1, text: 'El dado conserva el color y sigue puntuando en cada jugada.' },
-  obsidian: { name: 'Temple de obsidiana', price: 0, slots: 1, text: 'Como piedra, aporta +4 base (primera mejora) o +8 base (segunda mejora) a dados vecinos.' },
   numberEcho: { name: 'Eco numérico', price: 0, slots: 1, text: 'Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.' },
   colorEcho: { name: 'Eco cromático', price: 0, slots: 1, text: 'Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.' },
 };
@@ -191,7 +189,7 @@ export const getDieSpec = (state, die) => die?.isUnique ? state.uniques?.[die.un
 const indices = [0, 1, 2, 3, 4, 5];
 
 export function plainDie(glaze, faces = [1, 2, 3, 4, 5, 6]) {
-  return { glaze, faces: [...faces], rarity: 0, boost: 0, boostMult: 1, gild: 0, goldYield: 3, wild: 0, eternal: false, rainbow: false, obsidian: false, obsidianBonus: 4, numberEcho: false, colorEcho: false, upgrades: {} };
+  return { glaze, faces: [...faces], rarity: 0, boost: 0, boostMult: 1, gild: 0, goldYield: 3, wild: 0, eternal: false, rainbow: false, numberEcho: false, colorEcho: false, upgrades: {} };
 }
 
 export const colorDie = glaze => plainDie(glaze, colorFaces[glaze]);
@@ -217,7 +215,7 @@ export function stockDie(rarity, random, glaze = pick(basicColors, random)) {
     die[trait] |= 1 << pick(indices, random);
   }
   if (rarity === 3) {
-    const trait = pick(['rainbow', 'eternal', 'obsidian'], random);
+    const trait = pick(['rainbow', 'eternal', 'numberEcho', 'colorEcho'], random);
     die[trait] = true;
     die.boost = 1 << pick(indices, random);
   }
@@ -292,9 +290,6 @@ export function canEnchant(spec, key, color) {
     case 'wild':
       if (tier === 0) return spec.wild !== 63;
       return spec.wild !== 63 || tier < 2;
-    case 'obsidian':
-      if (tier === 0) return !spec.obsidian;
-      return (spec.obsidianBonus || 4) < 8;
     case 'eternal':
       return !spec.eternal;
     case 'uniform':
@@ -355,10 +350,6 @@ export function enchant(spec, key, color, random) {
       } else {
         die.wild = 63;
       }
-      break;
-    case 'obsidian':
-      die.obsidian = true;
-      die.obsidianBonus = nextTier === 1 ? 4 : 8;
       break;
     case 'eternal':
       die.eternal = true;

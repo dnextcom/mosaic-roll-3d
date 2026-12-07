@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-44';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-45';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -230,22 +230,8 @@ function dieFace(spec, face, stone) {
   }
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, 128, 128);
-  if (spec.obsidian) {
-    const obs = ctx.createLinearGradient(0, 0, 128, 128);
-    obs.addColorStop(0, '#1f182e');
-    obs.addColorStop(0.5, '#0b0912');
-    obs.addColorStop(1, '#2a1d42');
-    ctx.strokeStyle = obs;
-    ctx.lineWidth = 18;
-    ctx.strokeRect(5, 5, 118, 118);
-    ctx.strokeStyle = '#9b7be8';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, 100, 100, 10);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : spec.obsidian ? '#b79cff' : stone ? '#d0d0cba0' : (spec.eternal || spec.numberEcho) ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
-  ctx.lineWidth = ((spec.eternal || spec.numberEcho) && !stone) || spec.obsidian ? 2.6 : 1.8;
+  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : stone ? '#d0d0cba0' : (spec.eternal || spec.numberEcho) ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
+  ctx.lineWidth = (spec.eternal || spec.numberEcho) && !stone ? 2.6 : 1.8;
   ctx.beginPath();
   ctx.roundRect(11, 11, 106, 106, 11);
   ctx.stroke();
@@ -380,7 +366,7 @@ export class DiceArt {
   }
 
   create(spec, stone = false) {
-    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, Boolean(spec.obsidian), stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.numberEcho, spec.colorEcho, spec.tint, spec.echo, spec.sealed]]);
+    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.numberEcho, spec.colorEcho, spec.tint, spec.echo, spec.sealed]]);
     let item = this.cache.get(key);
     if (!item) {
       const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial(
@@ -419,7 +405,6 @@ const tileMotifs = {
   aces: 'M65 31 92 43V71Q88 90 65 100 40 90 37 71V43Z M55 57 65 48V79 M55 81H77',
   colonnade: 'M27 51 64 31 101 51Z M29 94H99 M35 85H93 M43 55V82 M64 55V82 M85 55V82',
   acanthus: 'M63 98C60 77 52 57 34 43Q68 43 67 71Q71 42 93 32Q98 57 74 77 M68 97Q79 76 98 77Q91 93 68 97 M60 90Q39 89 29 72Q49 70 60 90',
-  cobalt: 'M64 55 73 64 64 73 55 64Z M45 46Q25 64 45 82 M82 46Q102 64 82 82 M35 35Q7 64 35 93 M93 35Q121 64 93 93',
   frieze: 'M26 88H102V98H26Z M32 80 27 47 49 64 64 35 79 64 101 47 96 80Z M64 57 70 69 64 78 58 69Z',
   prism: 'M61 30 91 86H36Z M24 56 49 66 67 66 102 46 M68 67 105 66 M68 68 101 89',
   patience: 'M40 30H88 M40 98H88 M45 32Q46 54 64 64Q46 75 45 96 M83 32Q82 54 64 64Q82 75 83 96 M52 88 64 78 76 88Z',
@@ -448,7 +433,7 @@ const tilePalettes = {
   fourfold: ['#364d24', '#9ab858', '#f2f5df'], colonnade: ['#34566a', '#7ca897', '#e7efe0'],
   acanthus: ['#205b3d', '#79a454', '#edf1ce'], doublePair: ['#1e3a6e', '#e59a3c', '#f8ebd2'],
   corners: ['#2c3645', '#d9b25f', '#e9edf2'], glazedSteps: ['#133a54', '#2bb5a8', '#e2f4f0'],
-  cobalt: ['#1c408c', '#507bbf', '#dbeafa'], saffron: ['#994400', '#f59e0b', '#fef3c7'],
+  saffron: ['#994400', '#f59e0b', '#fef3c7'],
   emerald: ['#064e3b', '#34d399', '#dcfce7'], terracotta: ['#7c2d12', '#ea580c', '#ffedd5'],
   frieze: ['#6a3d73', '#b87ca2', '#f0ddeb'], prism: ['#1f5b69', '#579ba3', '#dcefe5'],
   patience: ['#715436', '#bc9666', '#f1e5be'], lattice: ['#1e1b4b', '#38bdf8', '#e0f2fe'],

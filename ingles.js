@@ -75,7 +75,7 @@ export default {
   "El reloj de arena": "The Hourglass",
   "Tienes un turno menos para llegar a la meta.": "You have one fewer turn to reach the goal.",
   "La cal": "Whitewash",
-  "Los colores no multiplican: no hay monocolor, colores distintos ni resonancia cobalto.": "Colors grant no multipliers. Single-color and all-different combos are disabled, along with Cobalt Resonance.",
+  "Los colores no multiplican: no hay monocolor ni colores distintos.": "Colors grant no multipliers. Single-color and all-different combos are disabled.",
   "El sueño del sultán": "The Sultan’s Sleep",
   "Tus azulejos de poder no funcionan en este mosaico.": "Your power tiles are disabled for this mosaic.",
   "La balanza": "The Scales",

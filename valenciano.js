@@ -76,7 +76,7 @@ export default {
   "El reloj de arena": "El rellotge d'arena",
   "Tienes un turno menos para llegar a la meta.": "Tens un torn menys per a arribar a la meta.",
   "La cal": "La calç",
-  "Los colores no multiplican: no hay monocolor, colores distintos ni resonancia cobalto.": "Els colors no multipliquen: no hi ha monocolor, colors diferents ni ressonància cobalt.",
+  "Los colores no multiplican: no hay monocolor ni colores distintos.": "Els colors no multipliquen: no hi ha monocolor ni colors diferents.",
   "El sueño del sultán": "El somni del sultà",
   "Tus azulejos de poder no funcionan en este mosaico.": "Els teus taulells de poder no funcionen en aquest mosaic.",
   "La balanza": "La balança",

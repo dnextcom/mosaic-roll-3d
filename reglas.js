@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-44';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-44';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-45';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-45';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -80,7 +80,7 @@ export const bosses = {
     text: boss => `Los dados de ${glazes[boss.color].name.toLowerCase()} no suman puntos ni cuentan para los combos de color.` },
   scarcity: { name: 'La mano corta', text: () => 'Solo hay tres dados en la bandeja.' },
   hourglass: { name: 'El reloj de arena', text: () => 'Tienes un turno menos para llegar a la meta.' },
-  whitewash: { name: 'La cal', text: () => 'Los colores no multiplican: no hay monocolor, colores distintos ni resonancia cobalto.' },
+  whitewash: { name: 'La cal', text: () => 'Los colores no multiplican: no hay monocolor ni colores distintos.' },
   slumber: { name: 'El sueño del sultán', text: () => 'Tus azulejos de poder no funcionan en este mosaico.' },
   balance: { name: 'La balanza', text: () => 'Los dados con número impar no suman sus puntos.' },
   forced: { name: 'El dado impuesto', text: () => 'Al inicio de cada turno, coloca un dado de tu mano en una casilla al azar y no puedes quitarlo.' },
@@ -500,7 +500,7 @@ export function preview(state) {
   if (has(state, 'mortar')) for (const cell of stones) score.numberSteps.push({ name: 'Mortero Kintsugi', points: board[cell].value, cells: [cell] });
 
   const cornerSet = new Set([0, cols - 1, (rows - 1) * cols, rows * cols - 1]);
-  const basalt = [], cobalt = [], saffron = [], emerald = [], terracottaCells = [], cornerCells = [], freshCells = [];
+  const basalt = [], saffron = [], emerald = [], terracottaCells = [], cornerCells = [], freshCells = [];
   let terracottaPts = 0;
   board.forEach((die, cell) => {
     if (!die) return;
@@ -528,7 +528,6 @@ export function preview(state) {
     if (isFresh(die) && spec.unique === 'merchant') score.gold += Number(die.value) || 0;
     if (isFresh(die) && mod?.type === 'gold') score.gold += 2;
     const dieColors = colors(state, spec, die, cell, stainedCell);
-    if (dieColors.includes(0)) cobalt.push(...values.map(() => cell));
     if (dieColors.includes(1)) saffron.push(...values.map(() => cell));
     if (dieColors.includes(2)) emerald.push(...values.map(() => cell));
     const row = Math.floor(cell / cols), col = cell % cols;
@@ -538,14 +537,6 @@ export function preview(state) {
     if (dieColors.includes(3)) {
       terracottaCells.push(cell);
       terracottaPts += values.length * (hasStoneNeighbor ? 8 : 6);
-    }
-    const adjacent = orthogonal.filter(index => {
-      const neighbor = board[index];
-      return neighbor?.stone && getDieSpec(state, neighbor)?.obsidian;
-    });
-    if (adjacent.length) {
-      const bonus = getDieSpec(state, board[adjacent[0]])?.obsidianBonus || 4;
-      score.numberSteps.push({ name: 'Obsidiana', points: adjacent.length * bonus * values.length, cells: [cell, ...adjacent] });
     }
   });
   if (score.count >= 4 && has(state, 'fourfold')) {
@@ -605,16 +596,6 @@ export function preview(state) {
     const echoCells = step.cells.filter(cell => getDieSpec(state, board[cell])?.colorEcho);
     for (const cell of echoCells) {
       score.colorSteps.push({ combo: step.combo, name: 'Eco cromático', add: step.add, cells: [cell] });
-    }
-  }
-  if (bossKey(state) !== 'whitewash' && cobalt.length && has(state, 'cobalt')) {
-    const cobaltSet = new Set(cobalt);
-    for (const step of score.numberSteps.slice()) {
-      if (!step.combo) continue;
-      const inCombo = step.cells.filter(cell => cobaltSet.has(cell));
-      for (let i = 0; i < inCombo.length; i++) {
-        score.numberSteps.push({ combo: step.combo, name: 'Resonancia cobalto', points: step.points, cells: inCombo });
-      }
     }
   }
   const order = orderAt(state.stage);

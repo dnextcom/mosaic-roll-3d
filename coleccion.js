@@ -1,9 +1,9 @@
-import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-44';
-import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-44';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-44';
-import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-44';
-import { uniqueDice } from './unicos.js?v=esmaltes-44';
-import { icon } from './iconos.js?v=esmaltes-44';
+import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-45';
+import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-45';
+import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-45';
+import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-45';
+import { uniqueDice } from './unicos.js?v=esmaltes-45';
+import { icon } from './iconos.js?v=esmaltes-45';
 
 const basicDice = basicColors.map(colorDie);
 const specialDice = Object.keys(uniqueDice).map(uniqueDie);
@@ -42,7 +42,7 @@ export function dieTraits(spec) {
   const boostText = spec.boostMult === 4 ? t('Puntos cuádruples en caras ×4') : t('Puntos dobles en caras ×2');
   const goldText = spec.goldYield === 6 ? t('Oro x2 en caras doradas') : t('Oro en caras marcadas');
   const dyeText = spec.second != null ? `${t('Segundo color')}: ${t(glazes[spec.second]?.name || '')}` : '';
-  return [spec.rainbow && t('Multicolor'), dyeText, spec.eternal && t('Eterno'), spec.obsidian && t('Obsidiana'), spec.numberEcho && t('Eco numérico'), spec.colorEcho && t('Eco cromático'), spec.gild && goldText,
+  return [spec.rainbow && t('Multicolor'), dyeText, spec.eternal && t('Eterno'), spec.numberEcho && t('Eco numérico'), spec.colorEcho && t('Eco cromático'), spec.gild && goldText,
     spec.boost && boostText, spec.wild && t('Comodín en caras ★')].filter(Boolean).join(' · ');
 }
 
@@ -91,7 +91,7 @@ function groupDice(bag) {
   for (const spec of bag) {
     if (!spec) continue;
     const key = JSON.stringify([spec.glaze, spec.second, spec.faces, spec.rarity, spec.gild, spec.boost, spec.wild,
-      spec.rainbow, spec.eternal, spec.obsidian, spec.numberEcho, spec.colorEcho, spec.unique]);
+      spec.rainbow, spec.eternal, spec.numberEcho, spec.colorEcho, spec.unique]);
     if (groups.has(key)) groups.get(key).count++;
     else groups.set(key, { spec, count: 1 });
   }

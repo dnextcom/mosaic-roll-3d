@@ -218,7 +218,7 @@ export default {
   "El reloj de arena": "Le Sablier",
   "Tienes un turno menos para llegar a la meta.": "Vous avez un tour de moins pour atteindre l'objectif.",
   "La cal": "La Chaux",
-  "Los colores no multiplican: no hay monocolor, colores distintos ni resonancia cobalto.": "Les couleurs ne multiplient pas : aucun monochrome, couleurs distinctes ni résonance cobalt.",
+  "Los colores no multiplican: no hay monocolor ni colores distintos.": "Les couleurs ne multiplient pas : aucun monochrome ni couleurs distinctes.",
   "El sueño del sultán": "Le Sommeil du sultan",
   "Tus azulejos de poder no funcionan en este mosaico.": "Vos faïences de pouvoir ne fonctionnent pas sur ce panneau.",
   "La balanza": "La Balance",
