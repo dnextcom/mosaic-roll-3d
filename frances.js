@@ -750,4 +750,8 @@ export default {
   "Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.": "Chaque dé avec cet émail dans un combo de couleur augmente de +1 le nombre de fois où ce combo s’applique.",
   "Este dado ya tiene eco cromático. Elige otro.": "Ce dé a déjà l’écho chromatique. Choisissez-en un autre.",
   "Repetirá cada combo de color en el que participe.": "Il répétera chaque combo de couleur auquel il participe.",
+  "Eco numérico": "Écho numérique",
+  "Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Chaque dé avec cet émail dans un combo numérique augmente de +1 le nombre de fois où ce combo s’applique.",
+  "Este dado ya tiene eco numérico. Elige otro.": "Ce dé a déjà l’écho numérique. Choisissez-en un autre.",
+  "Repetirá cada combo numérico en el que participe.": "Il répétera chaque combo numérique auquel il participe.",
 };

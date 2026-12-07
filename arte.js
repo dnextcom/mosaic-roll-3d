@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-43';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-44';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -244,11 +244,32 @@ function dieFace(spec, face, stone) {
     ctx.roundRect(14, 14, 100, 100, 10);
     ctx.stroke();
   }
-  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : spec.obsidian ? '#b79cff' : stone ? '#d0d0cba0' : spec.eternal ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
-  ctx.lineWidth = (spec.eternal && !stone) || spec.obsidian ? 2.6 : 1.8;
+  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : spec.obsidian ? '#b79cff' : stone ? '#d0d0cba0' : (spec.eternal || spec.numberEcho) ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
+  ctx.lineWidth = ((spec.eternal || spec.numberEcho) && !stone) || spec.obsidian ? 2.6 : 1.8;
   ctx.beginPath();
   ctx.roundRect(11, 11, 106, 106, 11);
   ctx.stroke();
+  if (!stone && spec.colorEcho) {
+    const rainbowBands = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
+    ctx.strokeStyle = '#15171e';
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.roundRect(11, 11, 106, 106, 11);
+    ctx.stroke();
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([41, 162]);
+    rainbowBands.forEach((band, idx) => {
+      ctx.strokeStyle = band;
+      ctx.lineDashOffset = -idx * 40.6;
+      ctx.beginPath();
+      ctx.roundRect(11, 11, 106, 106, 11);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    ctx.strokeStyle = '#15171e';
+    ctx.lineWidth = 1.8;
+  }
   for (const x of [23, 105]) for (const y of [23, 105]) {
     ctx.beginPath();
     ctx.arc(x, y, 5.8, 0, 2 * Math.PI);
@@ -359,7 +380,7 @@ export class DiceArt {
   }
 
   create(spec, stone = false) {
-    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, Boolean(spec.obsidian), stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.colorEcho, spec.tint, spec.echo, spec.sealed]]);
+    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, Boolean(spec.obsidian), stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.numberEcho, spec.colorEcho, spec.tint, spec.echo, spec.sealed]]);
     let item = this.cache.get(key);
     if (!item) {
       const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial(

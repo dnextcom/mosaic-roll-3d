@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-43';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-43';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-44';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-44';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -592,6 +592,13 @@ export function preview(state) {
   if (has(state, 'nasridStar') && score.numberSteps.some(step => Boolean(step.combo)) &&
       score.colorSteps.some(step => step.combo === 'mono' || step.combo === 'chromatic')) {
     score.colorSteps.push({ name: 'Estrella nazarí', factor: 1.30, cells: [...new Set(score.matches.flatMap(m => m.cells))] });
+  }
+  for (const step of score.numberSteps.slice()) {
+    if (!step.combo) continue;
+    const echoCells = step.cells.filter(cell => getDieSpec(state, board[cell])?.numberEcho);
+    for (const cell of echoCells) {
+      score.numberSteps.push({ combo: step.combo, name: 'Eco numérico', points: step.points, cells: [cell] });
+    }
   }
   for (const step of score.colorSteps.slice()) {
     if (step.combo !== 'mono' && step.combo !== 'chromatic') continue;

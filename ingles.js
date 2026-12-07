@@ -666,4 +666,8 @@ export default {
   "Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.": "Each die with this glaze in a colour combo adds +1 to how many times that combo is applied.",
   "Este dado ya tiene eco cromático. Elige otro.": "This die already has chromatic echo. Choose another.",
   "Repetirá cada combo de color en el que participe.": "It will repeat every colour combo it takes part in.",
+  "Eco numérico": "Numeric Echo",
+  "Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Each die with this glaze in a numeric combo adds +1 to how many times that combo is applied.",
+  "Este dado ya tiene eco numérico. Elige otro.": "This die already has numeric echo. Choose another.",
+  "Repetirá cada combo numérico en el que participe.": "It will repeat every numeric combo it takes part in.",
 };

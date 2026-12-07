@@ -662,4 +662,8 @@ export default {
   "Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.": "Cada dau amb aquest esmalt en un combo de color augmenta +1 les vegades que s’aplica eixe combo.",
   "Este dado ya tiene eco cromático. Elige otro.": "Aquest dau ja té eco cromàtic. Tria'n un altre.",
   "Repetirá cada combo de color en el que participe.": "Repetirà cada combo de color en què participe.",
+  "Eco numérico": "Eco numèric",
+  "Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Cada dau amb aquest esmalt en un combo numèric augmenta +1 les vegades que s’aplica eixe combo.",
+  "Este dado ya tiene eco numérico. Elige otro.": "Aquest dau ja té eco numèric. Tria'n un altre.",
+  "Repetirá cada combo numérico en el que participe.": "Repetirà cada combo numèric en què participe.",
 };
