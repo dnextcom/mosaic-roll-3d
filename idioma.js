@@ -1,7 +1,7 @@
-import english from './ingles.js?v=esmaltes-40';
-import french from './frances.js?v=esmaltes-40';
-import valencian from './valenciano.js?v=esmaltes-40';
-import { diceName, glazes, hasOwn } from './catalogo.js?v=esmaltes-40';
+import english from './ingles.js?v=esmaltes-41';
+import french from './frances.js?v=esmaltes-41';
+import valencian from './valenciano.js?v=esmaltes-41';
+import { diceName, glazes, hasOwn } from './catalogo.js?v=esmaltes-41';
 
 const preferenceKey = 'mosaic-roll/language';
 export const supported = value => value === 'es' || value === 'ca' || value === 'en' || value === 'fr';

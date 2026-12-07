@@ -1,7 +1,8 @@
-import { t } from './idioma.js?v=esmaltes-40';
+import { t } from './idioma.js?v=esmaltes-41';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { rarities } from './catalogo.js?v=esmaltes-40';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { rarities } from './catalogo.js?v=esmaltes-41';
 
 // Dice in the workshop are a little smaller than on the table so the whole scene fits on phones.
 const DIE_SCALE = .8;
@@ -114,6 +115,50 @@ function dotTexture() {
     context.fillStyle = gradient;
     context.fillRect(0, 0, width, width);
   });
+}
+
+let kilnModelPromise = null;
+function loadKilnModel() {
+  if (!kilnModelPromise) {
+    let seed = 11;
+    const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const brickMap = canvasTexture(256, 128, (g, w, h) => {
+      g.fillStyle = '#9A5A3C'; g.fillRect(0, 0, w, h);
+      for (let r = 0; r < 4; r++) for (let c = -1; c < 4; c++) {
+        const x = c * w / 4 + (r % 2) * w / 8, y = r * h / 4, tone = 185 + rng() * 45;
+        g.fillStyle = `rgb(${tone},${Math.round(tone * .55)},${Math.round(tone * .38)})`;
+        g.fillRect(x + 3, y + 3, w / 4 - 6, h / 4 - 6);
+      }
+    });
+    brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping;
+    brickMap.repeat.set(8, 3);
+    const woodMap = canvasTexture(256, 256, (g, w, h) => {
+      g.fillStyle = '#5A3A24'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#2C1B10';
+      for (let i = 0; i < 50; i++) {
+        g.globalAlpha = .15 + rng() * .2; g.lineWidth = .8 + rng() * 1.4;
+        const y = rng() * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (rng() - .5) * 10); g.stroke();
+      }
+      g.globalAlpha = 1;
+    });
+    const mats = {
+      Ladrillo: new THREE.MeshStandardMaterial({ map: brickMap, roughness: .88 }),
+      'Madera oscura': new THREE.MeshStandardMaterial({ map: woodMap, roughness: .6 }),
+      Fuego: new THREE.MeshBasicMaterial({ color: 0xff8a3d, toneMapped: false }),
+    };
+    kilnModelPromise = new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-41').then(gltf => {
+      const horno = gltf.scene.getObjectByName('Horno');
+      if (!horno) return null;
+      const clone = horno.clone(true);
+      clone.traverse(obj => {
+        if (!obj.isMesh) return;
+        const swap = m => mats[m?.name] || m;
+        obj.material = Array.isArray(obj.material) ? obj.material.map(swap) : swap(obj.material);
+      });
+      return clone;
+    }).catch(() => null);
+  }
+  return kilnModelPromise;
 }
 
 export class Workshop {
@@ -315,39 +360,25 @@ export class Workshop {
     if (light) { light.glow.color.multiplyScalar(.35); light.beam.opacity = .035; }
   }
 
-  // The kiln: a clay horseshoe arch with banded voussoirs, a fire inside and an octagonal hearth in front.
+  // The kiln: uses the Blender brick kiln from the workshop scene, with fire inside and an octagonal hearth in front.
   kiln(ids, bag, slots, lit, onSelect, onDrop) {
     this.clear();
     this.mode = 'kiln';
     this.setView('kiln');
     this.onSelect = onSelect;
     this.onDrop = onDrop;
-    this.wall(-2.5);
-    const depth = .9, front = -1.5, back = front - depth;
-    const body = archPath(new THREE.Shape(), 1.62, .9, .3, FLOOR + .01);
-    const inner = { r: .6, cy: .95, spring: .45 };
-    body.holes.push(archPath(new THREE.Path(), inner.r, inner.cy, inner.spring));
-    this.piece(new THREE.ExtrudeGeometry(body, { depth, bevelEnabled: true, bevelThickness: .04, bevelSize: .04, bevelSegments: 2, curveSegments: 40 }), this.clay, 0, 0, back);
-    // Alternating cream and red voussoirs, as in the arches of Córdoba.
-    const count = 15, start = Math.PI + inner.spring, sweep = (Math.PI + inner.spring * 2) / count, outer = .8, gap = .012;
-    const wedgeRed = new THREE.MeshStandardMaterial({ color: 0x9e3322, roughness: .55 });
-    for (let index = 0; index < count; index++) {
-      const a0 = start - index * sweep - gap, a1 = start - (index + 1) * sweep + gap;
-      const wedge = new THREE.Shape();
-      wedge.moveTo(Math.cos(a0) * outer, inner.cy + Math.sin(a0) * outer);
-      wedge.absarc(0, inner.cy, outer, a0, a1, true);
-      wedge.lineTo(Math.cos(a1) * inner.r, inner.cy + Math.sin(a1) * inner.r);
-      wedge.absarc(0, inner.cy, inner.r, a1, a0, false);
-      this.piece(new THREE.ExtrudeGeometry(wedge, { depth: .08, bevelEnabled: false, curveSegments: 6 }), index % 2 ? wedgeRed : this.cream, 0, 0, front + .02);
-    }
-    // Alfiz: the rectangular gilded frame around the arch.
-    const alfiz = (width, height, x, y) => this.piece(new THREE.BoxGeometry(width, height, .05), this.brass, x, y, front + .08);
-    alfiz(1.86, .05, 0, 1.86);
-    alfiz(.05, 1.86 - FLOOR - .04, -.93, (1.86 + FLOOR) / 2 + .02);
-    alfiz(.05, 1.86 - FLOOR - .04, .93, (1.86 + FLOOR) / 2 + .02);
-    // Glazed plinths on both sides of the mouth and a crowning finial.
-    for (const side of [-1, 1]) this.piece(tileUV(new THREE.BoxGeometry(.5, .34, .06), .5, .34, .25), this.dado, side * 1.25, FLOOR + .18, front + .04);
-    [[2.62, .1], [2.8, .075], [2.93, .05]].forEach(([y, r]) => this.piece(new THREE.SphereGeometry(r, 20, 12), this.brass, 0, y, back + depth / 2));
+    this.wall(-3.5);
+    const back = -2.05;
+    const kilnShell = new THREE.Group();
+    this.pieces.add(kilnShell);
+    loadKilnModel().then(model => {
+      if (!model || kilnShell.parent !== this.pieces) return;
+      const horno = model.clone(true);
+      horno.rotation.set(0, 0, 0);
+      horno.scale.setScalar(1.38);
+      horno.position.set(0, FLOOR + 1.18, -2.25);
+      kilnShell.add(horno);
+    });
 
     // Inside: warm brick, coals and flame tongues.
     this.fireMaterials = {
@@ -356,8 +387,8 @@ export class Workshop {
       ember: new THREE.PointsMaterial({ map: dotTexture(), size: 7, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
       coal: new THREE.MeshStandardMaterial({ color: 0x3a1a10, emissive: 0xff6a22, emissiveIntensity: 1, roughness: .9 }),
     };
-    this.piece(new THREE.PlaneGeometry(1.4, 1.8), this.fireMaterials.back, 0, .82, back - .01);
-    const flames = [[0, 1, 1.05, back + .2], [-.2, .72, .78, back + .45], [.2, .7, .8, back + .55]].map(([x, width, height, z]) => {
+    this.piece(new THREE.PlaneGeometry(.95, 1.0), this.fireMaterials.back, 0, .42, -1.85);
+    const flames = [[0, .85, .95, back + .2], [-.18, .62, .72, back + .42], [.18, .6, .74, back + .5]].map(([x, width, height, z]) => {
       const flame = this.piece(new THREE.PlaneGeometry(width, height), this.fireMaterials.flame, x, height / 2 + .02, z);
       flame.geometry.translate(0, height / 2, 0);
       flame.position.y = .03;

@@ -1350,6 +1350,9 @@ dialog.guide::backdrop { background: rgba(4, 8, 22, .78); backdrop-filter: blur(
 .kiln-status.ready { color: var(--turq-3); }
 .kiln-fire { width: 100%; }
 .kiln-panel.firing { animation: kiln 1s ease-in-out infinite; }
+.zoco-oven:has(.kiln-stage:not(.scene-unavailable)) .kiln-cands-label,
+.zoco-oven:has(.kiln-stage:not(.scene-unavailable)) .candidates { display: none; }
+.zoco-oven:has(.kiln-stage:not(.scene-unavailable)) .kiln-panel { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 
 .zoco-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .zoco-next { display: flex; align-items: center; gap: 16px; margin-left: auto; }
@@ -1685,6 +1688,7 @@ dialog.guide::backdrop { background: rgba(4, 8, 22, .78); backdrop-filter: blur(
 .dye-bar legend { display: none; }
   .swatch { width: 30px; height: 30px; }
   .kiln-panel { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto; grid-template-areas: 'recipes recipes' 'rtext rtext' 'cands cands' 'status fire'; gap: 8px 10px; padding: 10px 12px 12px; }
+  .zoco-oven:has(.kiln-stage:not(.scene-unavailable)) .kiln-panel { grid-template-rows: auto auto auto; grid-template-areas: 'recipes recipes' 'rtext rtext' 'status fire'; }
   .panel-label { display: none; }
   .recipes { grid-area: recipes; grid-template-columns: 1fr 1fr; }
   .recipe { height: auto; min-height: 50px; grid-template-rows: auto; padding: 8px 10px 8px 12px; }

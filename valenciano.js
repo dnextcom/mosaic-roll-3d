@@ -657,4 +657,5 @@ export default {
   "Llega a la meta": "Arriba a la meta",
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Abans de quedar-te sense torns. Entre mosaic i mosaic, el soc.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Arrossega en un buit de la taula per a girar-la · toca un dau i després una casella · toca una peça per a veure què fa",
+  "Toca o arrastra un dado del banco al horno.": "Toca o arrossega un dau del banc al forn.",
 };

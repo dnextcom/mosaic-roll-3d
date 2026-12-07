@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-40';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-40';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-40';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-40';
-import { Workshop } from './taller.js?v=esmaltes-40';
-import { uniqueDice } from './unicos.js?v=esmaltes-40';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-40';
-import { icon } from './iconos.js?v=esmaltes-40';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-40';
-import { showGuide } from './guia.js?v=esmaltes-40';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-41';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-41';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-41';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-41';
+import { Workshop } from './taller.js?v=esmaltes-41';
+import { uniqueDice } from './unicos.js?v=esmaltes-41';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-41';
+import { icon } from './iconos.js?v=esmaltes-41';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-41';
+import { showGuide } from './guia.js?v=esmaltes-41';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -425,7 +425,7 @@ export class MarketUI {
         <h3 class="panel-label">${t('Recetas de hoy')} <small>${recipeSubtitle}</small></h3>
         <div class="recipes" role="group" aria-label="${t("Recetas")}">${recipes}</div>
         <p class="recipe-text" id="recipe-text" aria-hidden="true"></p>
-        <h3 class="panel-label">${t('Dados del banco')} <small>${this.forgeCandidates.length ? t('toca para examinar o arrastra al horno') : t('sin dados disponibles')}</small></h3>
+        <h3 class="panel-label kiln-cands-label">${t('Dados del banco')} <small>${this.forgeCandidates.length ? t('toca para examinar o arrastra al horno') : t('sin dados disponibles')}</small></h3>
         <div class="candidates" role="group" aria-label="${t("Dados del banco")}">${candidates}</div>
         <p class="kiln-status" id="forge-status" role="status"></p>
         <button class="btn btn-gold btn-big kiln-fire" type="button" data-market="forge" disabled>${icon('flame')}<span class="fire-label"></span></button>
@@ -437,7 +437,7 @@ export class MarketUI {
     // After firing, the finished die waits on the hearth instead of on the bench.
     const bench = this.forgeCandidates.filter(id => !forged || id !== this.lastForged?.id);
     this.scene.kiln(bench, this.run.bag, this.slots.length, !forged,
-      id => this.inspectCandidate(id), (id, slot) => this.pickForge(id, slot));
+      id => this.pickForge(id), (id, slot) => this.pickForge(id, slot));
     if (forged && this.lastForged) this.scene.display(this.lastForged.spec);
   }
 
@@ -490,7 +490,7 @@ export class MarketUI {
     const ids = this.slots.filter(id => id != null);
     if (run.market.forged) return { text: t('El horno ya coció en este taller. Puedes avanzar al siguiente mosaico.') };
     if (ids.length < this.slots.length) {
-      return { text: t('Elige un dado del banco para meterlo en el horno.') };
+      return { text: t('Toca o arrastra un dado del banco al horno.') };
     }
     if (cost > 0 && run.gold < cost) {
       return { text: message`Necesitas ${cost} de oro para usar el horno (tienes ${run.gold}). Puedes avanzar al siguiente mosaico sin cocer.`, warn: true };

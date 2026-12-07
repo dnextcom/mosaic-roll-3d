@@ -745,4 +745,5 @@ export default {
   "Llega a la meta": "Atteignez l’objectif",
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Avant d’être à court de tours. Entre deux mosaïques, le souk.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Faites glisser sur un espace vide de la table pour la tourner · touchez un dé puis une case · touchez une pièce pour voir ce qu’elle fait",
+  "Toca o arrastra un dado del banco al horno.": "Touchez ou glissez un dé de l’établi dans le four.",
 };

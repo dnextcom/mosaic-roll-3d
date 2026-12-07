@@ -661,4 +661,5 @@ export default {
   "Llega a la meta": "Reach the goal",
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Before you run out of turns. Between mosaics, the souk.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Drag on an empty part of the table to turn it · tap a die, then a cell · tap a piece to see what it does",
+  "Toca o arrastra un dado del banco al horno.": "Tap or drag a die from the bench into the kiln.",
 };
