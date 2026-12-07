@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-49';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-50';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -311,6 +311,18 @@ function dieFace(spec, face, stone) {
   }
   const dark = gilded || glaze.darkPips || spec.rainbow && !tinted;
   const ink = gilded ? '#2c1e05' : stone || dark ? '#212f3e' : '#fff1d4';
+  if (!stone && (hasFace(spec.boost, face) || spec.sealed)) {
+    const mult = (hasFace(spec.boost, face) ? (spec.boostMult || 2) : 1) * (spec.sealed ? 2 : 1);
+    ctx.save();
+    ctx.font = '900 52px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(14, 20, 38, 0.28)';
+    ctx.fillText(`×${mult}`, 64, 68.5);
+    ctx.fillStyle = dark ? 'rgba(21, 23, 30, 0.26)' : 'rgba(255, 241, 212, 0.30)';
+    ctx.fillText(`×${mult}`, 64, 66);
+    ctx.restore();
+  }
   if (!stone && hasFace(spec.wild, face) && !spec.numberChanged) {
     ctx.font = '54px Georgia';
     ctx.textAlign = 'center';
@@ -329,21 +341,6 @@ function dieFace(spec, face, stone) {
     ctx.arc(x, y, 7.1, 0, 2 * Math.PI);
     ctx.fillStyle = ink;
     ctx.fill();
-  }
-  if (!stone && (hasFace(spec.boost, face) || spec.sealed)) {
-    ctx.fillStyle = '#182433';
-    ctx.strokeStyle = '#ffda87';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(71, 86, 41, 24, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffda87';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const mult = (hasFace(spec.boost, face) ? (spec.boostMult || 2) : 1) * (spec.sealed ? 2 : 1);
-    ctx.fillText(`×${mult}`, 91.5, 98.5);
   }
   if (!stone && spec.eternal) {
     ctx.fillStyle = '#10121a';
