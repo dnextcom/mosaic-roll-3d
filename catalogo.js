@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-45';
+import { uniqueDice } from './unicos.js?v=esmaltes-46';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -176,7 +176,6 @@ export const upgrades = {
   wild: { name: 'Cara comodín', price: 0, slots: 1, text: 'Graba estrellas comodín en 3 caras (primera mejora) o en todas las caras (segunda mejora).' },
   dye: { name: 'Añadir esmalte', price: 0, slots: 1, text: 'Añade un segundo color al dado (primera mejora) o lo vuelve multicolor total (segunda mejora).' },
   raise: { name: 'Talla +1', price: 0, slots: 1, text: 'Sube en uno todas las caras que estén por debajo de 6 (hasta 2 mejoras).' },
-  uniform: { name: 'Talla armónica', price: 0, slots: 1, text: 'Copia a todas las caras un valor elegido al azar de este dado.' },
   eternal: { name: 'Esmalte eterno', price: 0, slots: 1, text: 'El dado conserva el color y sigue puntuando en cada jugada.' },
   numberEcho: { name: 'Eco numérico', price: 0, slots: 1, text: 'Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.' },
   colorEcho: { name: 'Eco cromático', price: 0, slots: 1, text: 'Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.' },
@@ -292,8 +291,6 @@ export function canEnchant(spec, key, color) {
       return spec.wild !== 63 || tier < 2;
     case 'eternal':
       return !spec.eternal;
-    case 'uniform':
-      return spec.faces.some(value => value !== spec.faces[0]);
     case 'numberEcho':
       return !spec.numberEcho;
     case 'colorEcho':
@@ -353,9 +350,6 @@ export function enchant(spec, key, color, random) {
       break;
     case 'eternal':
       die.eternal = true;
-      break;
-    case 'uniform':
-      die.faces.fill(pick(die.faces, random));
       break;
     case 'numberEcho':
       die.numberEcho = true;

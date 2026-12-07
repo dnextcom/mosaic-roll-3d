@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-45';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-45';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-45';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-45';
-import { Workshop } from './taller.js?v=esmaltes-45';
-import { uniqueDice } from './unicos.js?v=esmaltes-45';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-45';
-import { icon } from './iconos.js?v=esmaltes-45';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-45';
-import { showGuide } from './guia.js?v=esmaltes-45';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-46';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-46';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-46';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-46';
+import { Workshop } from './taller.js?v=esmaltes-46';
+import { uniqueDice } from './unicos.js?v=esmaltes-46';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-46';
+import { icon } from './iconos.js?v=esmaltes-46';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-46';
+import { showGuide } from './guia.js?v=esmaltes-46';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -26,7 +26,6 @@ const refusals = {
   rainbow: t('Este dado ya es multicolor. Elige otro.'),
   numberEcho: t('Este dado ya tiene eco numérico. Elige otro.'),
   colorEcho: t('Este dado ya tiene eco cromático. Elige otro.'),
-  uniform: t('Todas sus caras ya son iguales. Elige otro.'),
 };
 
 const steady = () => .37;
@@ -44,7 +43,6 @@ function effectSentence(recipe, after) {
   if (recipe === 'wild') return after.wild === 63 ? t('Todas sus caras serán comodín.') : t('Tres caras al azar serán comodín.');
   if (recipe === 'dye') return after.rainbow ? t('Contará como todos los colores.') : message`También contará como ${t(glazes[after.second]?.name ?? '').toLowerCase()}.`;
   if (recipe === 'raise') return t('Las caras por debajo de 6 subirán un punto.');
-  if (recipe === 'uniform') return t('Todas sus caras copiarán uno de sus valores, al azar.');
   if (recipe === 'eternal') return t('Conservará el color y puntuará en cada jugada.');
   if (recipe === 'numberEcho') return t('Repetirá cada combo numérico en el que participe.');
   if (recipe === 'colorEcho') return t('Repetirá cada combo de color en el que participe.');
@@ -556,7 +554,7 @@ export class MarketUI {
     }
     const after = enchant(before, this.recipe, this.color, steady);
     const face = after ? telling(before, after) : markedFace(before);
-    const chance = after && (this.recipe === 'uniform' || (this.recipe === 'wild' && after.wild !== 63));
+    const chance = after && (this.recipe === 'wild' && after.wild !== 63);
     const caption = after
       ? `${effectSentence(this.recipe, after)}${chance ? ` ${t('(ejemplo)')}` : ''}`
       : (this.recipe === 'dye' && before.rainbow ? t('Un dado multicolor no admite otro esmalte.') : refusals[this.recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.'));
