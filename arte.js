@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-46';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-47';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -230,8 +230,22 @@ function dieFace(spec, face, stone) {
   }
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : stone ? '#d0d0cba0' : (spec.eternal || spec.numberEcho) ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
-  ctx.lineWidth = (spec.eternal || spec.numberEcho) && !stone ? 2.6 : 1.8;
+  if (!stone && spec.numberEcho) {
+    const obs = ctx.createLinearGradient(0, 0, 128, 128);
+    obs.addColorStop(0, '#1f182e');
+    obs.addColorStop(0.5, '#0b0912');
+    obs.addColorStop(1, '#2a1d42');
+    ctx.strokeStyle = obs;
+    ctx.lineWidth = 18;
+    ctx.strokeRect(5, 5, 118, 118);
+    ctx.strokeStyle = '#9b7be8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 100, 100, 10);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : (!stone && spec.numberEcho) ? '#b79cff' : stone ? '#d0d0cba0' : spec.eternal ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
+  ctx.lineWidth = ((spec.eternal || spec.numberEcho) && !stone) ? 2.6 : 1.8;
   ctx.beginPath();
   ctx.roundRect(11, 11, 106, 106, 11);
   ctx.stroke();
