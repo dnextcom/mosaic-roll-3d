@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-48';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-48';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-48';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-48';
-import { Workshop } from './taller.js?v=esmaltes-48';
-import { uniqueDice } from './unicos.js?v=esmaltes-48';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-48';
-import { icon } from './iconos.js?v=esmaltes-48';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-48';
-import { showGuide } from './guia.js?v=esmaltes-48';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-49';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-49';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-49';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-49';
+import { Workshop } from './taller.js?v=esmaltes-49';
+import { uniqueDice } from './unicos.js?v=esmaltes-49';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-49';
+import { icon } from './iconos.js?v=esmaltes-49';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-49';
+import { showGuide } from './guia.js?v=esmaltes-49';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.

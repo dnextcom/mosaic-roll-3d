@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-48';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-49';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -251,20 +251,37 @@ function dieFace(spec, face, stone) {
   ctx.stroke();
   if (!stone && spec.colorEcho) {
     const rainbowBands = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
-    ctx.strokeStyle = '#15171e';
-    ctx.lineWidth = 4.6;
-    ctx.beginPath();
-    ctx.roundRect(11, 11, 106, 106, 11);
-    ctx.stroke();
-    ctx.lineWidth = 2.6;
-    ctx.setLineDash([41, 162]);
-    rainbowBands.forEach((band, idx) => {
-      ctx.strokeStyle = band;
-      ctx.lineDashOffset = -idx * 40.6;
+    if (spec.numberEcho) {
+      ctx.strokeStyle = '#15171e';
+      ctx.lineWidth = 8.5;
       ctx.beginPath();
-      ctx.roundRect(11, 11, 106, 106, 11);
+      ctx.roundRect(15, 15, 98, 98, 9);
       ctx.stroke();
-    });
+      ctx.lineWidth = 5.5;
+      ctx.setLineDash([38.5, 150]);
+      rainbowBands.forEach((band, idx) => {
+        ctx.strokeStyle = band;
+        ctx.lineDashOffset = -idx * 37.65;
+        ctx.beginPath();
+        ctx.roundRect(15, 15, 98, 98, 9);
+        ctx.stroke();
+      });
+    } else {
+      ctx.lineWidth = 14;
+      ctx.setLineDash([48, 188]);
+      rainbowBands.forEach((band, idx) => {
+        ctx.strokeStyle = band;
+        ctx.lineDashOffset = -idx * 47.2;
+        ctx.strokeRect(5, 5, 118, 118);
+      });
+      ctx.setLineDash([]);
+      ctx.lineDashOffset = 0;
+      ctx.strokeStyle = '#15171e';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(12, 12, 104, 104, 10);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
     ctx.strokeStyle = '#15171e';
@@ -315,15 +332,18 @@ function dieFace(spec, face, stone) {
   }
   if (!stone && (hasFace(spec.boost, face) || spec.sealed)) {
     ctx.fillStyle = '#182433';
+    ctx.strokeStyle = '#ffda87';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(75, 90, 35, 20, 5);
+    ctx.roundRect(71, 86, 41, 24, 6);
     ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = '#ffda87';
-    ctx.font = 'bold 15px sans-serif';
+    ctx.font = 'bold 17px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const mult = (hasFace(spec.boost, face) ? (spec.boostMult || 2) : 1) * (spec.sealed ? 2 : 1);
-    ctx.fillText(`×${mult}`, 92, 100);
+    ctx.fillText(`×${mult}`, 91.5, 98.5);
   }
   if (!stone && spec.eternal) {
     ctx.fillStyle = '#10121a';
