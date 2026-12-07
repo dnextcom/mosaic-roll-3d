@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-39';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-40';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-39';
-import { projectBoard } from './unicos.js?v=esmaltes-39';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-39';
-import { stainedTarget } from './reglas.js?v=esmaltes-39';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-40';
+import { projectBoard } from './unicos.js?v=esmaltes-40';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-40';
+import { stainedTarget } from './reglas.js?v=esmaltes-40';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -97,8 +97,25 @@ function appearance(spec, die) {
   return { ...spec, faces, numberChanged: die.numberChanged, tint: (die.stained || die.tintRainbow) ? null : die.tint, echo: die.echo, sealed: die.sealed, rainbow };
 }
 
+const uprightYaw = [0, 0, -Math.PI / 2, Math.PI / 2, Math.PI, 0];
 const appearanceKey = die => [die.value, die.stone, die.numberChanged, (die.stained || die.tintRainbow) ? null : die.tint, die.echo, die.sealed, Boolean(die.stained || die.tintRainbow)].join('/');
-const rotationFor = die => new THREE.Quaternion().setFromAxisAngle(yAxis, angle((die.slot - 1.5) * 5)).multiply(orientations[die.face + 1]);
+const rotationFor = die => {
+  const yaw = die.isUnique
+    ? (uprightYaw[die.face] ?? 0) + angle(((die.slot ?? 1) - 1) * 4)
+    : angle((die.slot - 1.5) * 5);
+  return new THREE.Quaternion().setFromAxisAngle(yAxis, yaw).multiply(orientations[die.face + 1]);
+};
+function rollParams(die) {
+  const s = (die.slot ?? 0) + (die.isUnique ? 4 : 0);
+  const sign = (s + die.face) % 2 ? 1 : -1;
+  const spinAxis = new THREE.Vector3(
+    sign * (0.7 + ((s * 3 + die.face) % 5) * 0.12),
+    0.45 + ((s + die.face * 2) % 4) * 0.14,
+    (s % 2 ? 1 : -1) * (0.55 + ((s + die.face) % 4) * 0.15)
+  ).normalize();
+  const spinAmount = 10.5 + (s % 4) * 1.4 + (die.face % 3) * 1.5;
+  return { spinAxis, spinAmount };
+}
 
 export class Table {
   constructor(canvas, labels, art = new DiceArt()) {
@@ -681,9 +698,10 @@ export class Table {
           existing.to.copy(to);
           existing.rotation = rotation;
           existing.start = now + (die.slot ?? 0) * 54;
-          existing.duration = 680;
+          existing.duration = 740;
           existing.rolling = true;
           existing.dragged = false;
+          Object.assign(existing, rollParams(die));
         } else if (existing.id !== id || existing.dragged || existing.size !== size) {
           existing.from.copy(existing.mesh.position);
           existing.to.copy(to);
@@ -707,7 +725,7 @@ export class Table {
         model.quaternion.copy(rotation);
         const rolling = id >= HAND && (roll === true || (roll instanceof Set && (roll.has(die.id) || (die.isUnique && roll.has(`u_${die.uniqueIndex}`)))));
         const piece = { mesh: model, id, spec, variant, size, to, from: to.clone(), rotation,
-          rolling, start: now + die.slot * 54, duration: rolling ? 680 : 0 };
+          rolling, start: now + die.slot * 54, duration: rolling ? 740 : 0, ...(rolling ? rollParams(die) : {}) };
         this.models.set(die, piece);
         this.scene.add(model);
       }
@@ -920,10 +938,14 @@ export class Table {
         piece.mesh.scale.setScalar(piece.size * (1 - t));
         piece.mesh.quaternion.setFromAxisAngle(rollAxis, t * 2.4).multiply(piece.rotation);
       } else if (piece.rolling && t < 1) {
-        at.x += (1 - t) * (die.slot - 1.5) * .19;
-        at.y += Math.abs(Math.sin(t * Math.PI * 2.5)) * (1 - t) * .82 + (1 - t) * .21;
-        at.z += (1 - t) * .47;
-        piece.mesh.quaternion.setFromAxisAngle(rollAxis, Math.pow(1 - t, 1.3) * (11.1 + die.slot)).multiply(piece.rotation);
+        const bounce = t < .58 ? Math.sin(t / .58 * Math.PI) * .95
+          : t < .82 ? Math.sin((t - .58) / .24 * Math.PI) * .32
+          : Math.sin((t - .82) / .18 * Math.PI) * .09;
+        at.x += (1 - t) * ((die.slot ?? 1.5) - 1.5) * .24;
+        at.y += bounce + Math.pow(1 - t, 2) * .45;
+        at.z += (1 - t) * .58;
+        const spin = Math.pow(1 - t, 1.6) * (piece.spinAmount ?? 12.5);
+        piece.mesh.quaternion.setFromAxisAngle(piece.spinAxis ?? rollAxis, spin).multiply(piece.rotation);
       } else if (t < 1) {
         at.lerpVectors(piece.from, piece.to, 1 - Math.pow(1 - t, 3));
         at.y += Math.sin(t * Math.PI) * .28;
