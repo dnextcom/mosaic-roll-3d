@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-47';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-47';
-import { furnish } from './decorado.js?v=esmaltes-47';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-47';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-47';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-47';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-48';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-48';
+import { furnish } from './decorado.js?v=esmaltes-48';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-48';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-48';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-48';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-47';
-import { uniqueDice } from './unicos.js?v=esmaltes-47';
-import { MarketUI } from './mercado.js?v=esmaltes-47';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-47';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-47';
-import { Music } from './musica.js?v=esmaltes-47';
-import { createGamepadController } from './mando.js?v=esmaltes-47';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-47';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-48';
+import { uniqueDice } from './unicos.js?v=esmaltes-48';
+import { MarketUI } from './mercado.js?v=esmaltes-48';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-48';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-48';
+import { Music } from './musica.js?v=esmaltes-48';
+import { createGamepadController } from './mando.js?v=esmaltes-48';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-48';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.

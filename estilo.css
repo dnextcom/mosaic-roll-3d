@@ -1268,11 +1268,11 @@ body[data-screen="workshop"] { overflow: hidden; }
 .kiln-preview .arrow { margin-top: 14px; font: 400 28px/1 var(--font-serif); color: var(--gold-3); }
 .faces { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 152px; }
 .faces i {
-  display: grid; place-items: center; height: 20px; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center; height: 20px; border-radius: 5px;
   background: rgba(25, 42, 94, .85); border: 1px solid rgba(240, 214, 144, .22); color: var(--ivory);
-  font: 700 11.5px/1 var(--font-kufi); font-style: normal; font-variant-numeric: tabular-nums;
+  font: 700 11px/1 var(--font-kufi); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.faces sup { font-size: 7.5px; margin-left: 1px; color: var(--gold-3); }
+.faces sup { font-size: 7px; line-height: 1; margin-left: 0.5px; color: var(--gold-3); }
 .faces .gild { background: rgba(201, 162, 39, .24); border-color: var(--gold-2); color: var(--gold-3); }
 .faces .wild { color: var(--gold-3); }
 .faces .changed { background: var(--gold-2); border-color: var(--gold-3); color: #121832; font-weight: 800; }
@@ -1678,7 +1678,8 @@ dialog.guide::backdrop { background: rgba(4, 8, 22, .78); backdrop-filter: blur(
   .slot-lg { width: 46px; height: 46px; }
   .kiln-preview .arrow { margin-top: 10px; font-size: 22px; }
   .kiln-die b { font-size: 10.5px; }
-  .faces i { height: 17px; font-size: 10.5px; }
+  .faces i { height: 18px; font-size: 9.5px; }
+  .faces sup { font-size: 6.5px; }
   .pv-text { font-size: 12px; }
   .kiln-result { top: auto; bottom: 10px; right: 10px; left: 10px; width: auto; padding: 8px 12px; }
   .kiln-result strong { font-size: 16px; }
