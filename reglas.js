@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-41';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-41';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-42';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-42';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -567,7 +567,6 @@ export function preview(state) {
   }
   if (basalt.length && has(state, 'basalt')) score.colorSteps.push({ name: 'Campanas de basalto', add: basalt.length * 8, cells: basalt });
   if (bossKey(state) !== 'whitewash') {
-    if (cobalt.length && has(state, 'cobalt')) score.colorSteps.push({ name: 'Resonancia cobalto', add: cobalt.length * 15, cells: [...new Set(cobalt)] });
     if (saffron.length && has(state, 'saffron')) {
       const sCells = [...new Set(saffron)];
       score.numberSteps.push({ name: 'Sol de azafrán', points: saffron.length * 4, cells: sCells });
@@ -593,6 +592,29 @@ export function preview(state) {
   if (has(state, 'nasridStar') && score.numberSteps.some(step => Boolean(step.combo)) &&
       score.colorSteps.some(step => step.combo === 'mono' || step.combo === 'chromatic')) {
     score.colorSteps.push({ name: 'Estrella nazarí', factor: 1.30, cells: [...new Set(score.matches.flatMap(m => m.cells))] });
+  }
+  if (has(state, 'harmonic')) {
+    const patternCombos = new Set(['pair', 'trio', 'quartet', 'straight', 'longStraight']);
+    const numericPatternsOnly = score.numberSteps.filter(step => patternCombos.has(step.combo));
+    for (const colorStep of score.colorSteps.slice()) {
+      if (colorStep.combo !== 'mono' && colorStep.combo !== 'chromatic') continue;
+      const colorSet = new Set(colorStep.cells);
+      for (const numStep of numericPatternsOnly) {
+        if (numStep.cells.every(cell => colorSet.has(cell))) {
+          score.colorSteps.push({ combo: colorStep.combo, name: 'Eco numérico', add: colorStep.add, cells: numStep.cells });
+        }
+      }
+    }
+  }
+  if (bossKey(state) !== 'whitewash' && cobalt.length && has(state, 'cobalt')) {
+    const cobaltSet = new Set(cobalt);
+    for (const step of score.numberSteps.slice()) {
+      if (!step.combo) continue;
+      const inCombo = step.cells.filter(cell => cobaltSet.has(cell));
+      for (let i = 0; i < inCombo.length; i++) {
+        score.numberSteps.push({ combo: step.combo, name: 'Resonancia cobalto', points: step.points, cells: inCombo });
+      }
+    }
   }
   const order = orderAt(state.stage);
   if (order && !state.orders.includes(order.key) && [...score.numberSteps, ...score.colorSteps].some(step => order.combos.includes(step.name))) {

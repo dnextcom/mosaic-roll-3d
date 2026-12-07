@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-41';
+import { uniqueDice } from './unicos.js?v=esmaltes-42';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -40,7 +40,7 @@ export const powers = {
   doublePair: { name: 'Doble compás', price: 5, rarity: 1, text: '+12 puntos base si activas 2 o más parejas en la misma jugada.' },
   corners: { name: 'Bisel de esquina', price: 5, rarity: 1, text: '+5 puntos base por cada dado activo en las 4 esquinas del tablero.' },
   glazedSteps: { name: 'Peldaños vidriados', price: 5, rarity: 1, text: 'Cada escalera añade +0,15× al multiplicador además de sus puntos.' },
-  cobalt: { name: 'Resonancia cobalto', price: 6, rarity: 2, text: '+0,15× por cada dado activo que cuente como cobalto.' },
+  cobalt: { name: 'Resonancia cobalto', price: 6, rarity: 2, text: 'Cada dado cobalto en un combo numérico aumenta +1 las veces que se aplica ese combo.' },
   saffron: { name: 'Sol de azafrán', price: 6, rarity: 2, text: '+4 puntos base por cada dado activo que cuente como azafrán (si hay 3 o más, +2 de oro).' },
   emerald: { name: 'Jardín esmeralda', price: 6, rarity: 2, text: '+0,12× y +2 puntos base por cada dado activo que cuente como esmeralda.' },
   terracotta: { name: 'Arcilla viva', price: 6, rarity: 2, text: '+6 puntos base por cada dado activo que cuente como terracota (+2 extra si toca una piedra).' },
@@ -53,6 +53,7 @@ export const powers = {
   livingGlaze: { name: 'Esmalte vivo', price: 9, rarity: 3, text: 'Las piedras conservan su color para formar Monocolor y Colores distintos.' },
   symmetry: { name: 'Simetría gemela', price: 9, rarity: 3, text: '+0,45× al multiplicador si activas 2 o más parejas (+0,15× por cada pareja adicional).' },
   chiselDust: { name: 'Polvo de cincel', price: 8, rarity: 3, text: '+0,12× durante este mosaico por cada piedra que cinceles.' },
+  harmonic: { name: 'Eco numérico', price: 8, rarity: 3, text: 'Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.' },
   alhambra: { name: 'Gran Alhambra', price: 11, rarity: 4, text: 'Multiplica por 1,35 la jugada si el tablero está lleno.' },
   stainedGlass: { name: 'Vidriera del Sultán', price: 12, rarity: 4, text: 'Tu dado nuevo de mayor valor cuenta como todos los colores y suma +0,20× por cada combo de color en el que participe.' },
   nasridStar: { name: 'Estrella nazarí', price: 12, rarity: 4, text: 'Multiplica por 1,30 la jugada si activas a la vez al menos un combo numérico y uno de color.' },

@@ -138,7 +138,7 @@ export default {
   "Acanto": "Acanthus",
   "+5 puntos base por cada escalera.": "+5 base points per straight.",
   "Resonancia cobalto": "Cobalt Resonance",
-  "+0,15× por cada dado activo que cuente como cobalto.": "+0.15× per active die that counts as cobalt.",
+  "Cada dado cobalto en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Each cobalt die in a numeric combo adds +1 to how many times that combo is applied.",
   "Friso real": "Royal Frieze",
   "+0,25× adicional por cada línea monocolor.": "An extra +0.25× per single-color line.",
   "Lente prismática": "Prismatic Lens",
@@ -662,4 +662,6 @@ export default {
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Before you run out of turns. Between mosaics, the souk.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Drag on an empty part of the table to turn it · tap a die, then a cell · tap a piece to see what it does",
   "Toca o arrastra un dado del banco al horno.": "Tap or drag a die from the bench into the kiln.",
+  "Eco numérico": "Numeric Echo",
+  "Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.": "Each numeric combo inside a colour combo adds +1 to how many times that multiplier is applied.",
 };

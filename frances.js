@@ -143,7 +143,7 @@ export default {
   "Acanto": "Acanthe",
   "+5 puntos base por cada escalera.": "+5 points de base pour chaque suite.",
   "Resonancia cobalto": "Résonance cobalt",
-  "+0,15× por cada dado activo que cuente como cobalto.": "+0,15× pour chaque dé actif comptant comme cobalt.",
+  "Cada dado cobalto en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Chaque dé cobalt dans un combo numérique augmente de +1 le nombre de fois où ce combo s’applique.",
   "Friso real": "Frise royale",
   "+0,25× adicional por cada línea monocolor.": "+0,25× supplémentaire pour chaque ligne monochrome.",
   "Lente prismática": "Lentille prismatique",
@@ -746,4 +746,6 @@ export default {
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Avant d’être à court de tours. Entre deux mosaïques, le souk.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Faites glisser sur un espace vide de la table pour la tourner · touchez un dé puis une case · touchez une pièce pour voir ce qu’elle fait",
   "Toca o arrastra un dado del banco al horno.": "Touchez ou glissez un dé de l’établi dans le four.",
+  "Eco numérico": "Écho numérique",
+  "Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.": "Chaque combo numérique dans un combo de couleur augmente de +1 le nombre de fois où ce multiplicateur s’applique.",
 };

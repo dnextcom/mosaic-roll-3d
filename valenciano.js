@@ -139,7 +139,7 @@ export default {
   "Acanto": "Acant",
   "+5 puntos base por cada escalera.": "+5 punts base per cada escala.",
   "Resonancia cobalto": "Ressonància cobalt",
-  "+0,15× por cada dado activo que cuente como cobalto.": "+0,15× per cada dau actiu que compte com a cobalt.",
+  "Cada dado cobalto en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Cada dau cobalt en un combo numèric augmenta +1 les vegades que s’aplica eixe combo.",
   "Friso real": "Fris reial",
   "+0,25× adicional por cada línea monocolor.": "+0,25× addicional per cada línia monocolor.",
   "Lente prismática": "Lent prismàtica",
@@ -658,4 +658,6 @@ export default {
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Abans de quedar-te sense torns. Entre mosaic i mosaic, el soc.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Arrossega en un buit de la taula per a girar-la · toca un dau i després una casella · toca una peça per a veure què fa",
   "Toca o arrastra un dado del banco al horno.": "Toca o arrossega un dau del banc al forn.",
+  "Eco numérico": "Eco numèric",
+  "Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.": "Cada combo numèric dins d’un combo de color augmenta +1 les vegades que s’aplica eixe multiplicador.",
 };
