@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-42';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-42';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-42';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-42';
-import { Workshop } from './taller.js?v=esmaltes-42';
-import { uniqueDice } from './unicos.js?v=esmaltes-42';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-42';
-import { icon } from './iconos.js?v=esmaltes-42';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-42';
-import { showGuide } from './guia.js?v=esmaltes-42';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-43';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-43';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-43';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-43';
+import { Workshop } from './taller.js?v=esmaltes-43';
+import { uniqueDice } from './unicos.js?v=esmaltes-43';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-43';
+import { icon } from './iconos.js?v=esmaltes-43';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-43';
+import { showGuide } from './guia.js?v=esmaltes-43';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -25,6 +25,7 @@ const refusals = {
   eternal: t('Este dado ya es eterno. Elige otro.'),
   rainbow: t('Este dado ya es multicolor. Elige otro.'),
   obsidian: t('Este dado ya es de obsidiana. Elige otro.'),
+  colorEcho: t('Este dado ya tiene eco cromático. Elige otro.'),
   uniform: t('Todas sus caras ya son iguales. Elige otro.'),
 };
 
@@ -46,6 +47,7 @@ function effectSentence(recipe, after) {
   if (recipe === 'uniform') return t('Todas sus caras copiarán uno de sus valores, al azar.');
   if (recipe === 'eternal') return t('Conservará el color y puntuará en cada jugada.');
   if (recipe === 'obsidian') return message`Como piedra, dará +${after.obsidianBonus || 4} base a sus vecinos.`;
+  if (recipe === 'colorEcho') return t('Repetirá cada combo de color en el que participe.');
   return t(upgrades[recipe]?.text ?? '');
 }
 

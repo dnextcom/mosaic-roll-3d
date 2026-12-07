@@ -662,6 +662,8 @@ export default {
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Before you run out of turns. Between mosaics, the souk.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Drag on an empty part of the table to turn it · tap a die, then a cell · tap a piece to see what it does",
   "Toca o arrastra un dado del banco al horno.": "Tap or drag a die from the bench into the kiln.",
-  "Eco numérico": "Numeric Echo",
-  "Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.": "Each numeric combo inside a colour combo adds +1 to how many times that multiplier is applied.",
+  "Eco cromático": "Chromatic Echo",
+  "Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.": "Each die with this glaze in a colour combo adds +1 to how many times that combo is applied.",
+  "Este dado ya tiene eco cromático. Elige otro.": "This die already has chromatic echo. Choose another.",
+  "Repetirá cada combo de color en el que participe.": "It will repeat every colour combo it takes part in.",
 };

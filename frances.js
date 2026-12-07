@@ -746,6 +746,8 @@ export default {
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Avant d’être à court de tours. Entre deux mosaïques, le souk.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Faites glisser sur un espace vide de la table pour la tourner · touchez un dé puis une case · touchez une pièce pour voir ce qu’elle fait",
   "Toca o arrastra un dado del banco al horno.": "Touchez ou glissez un dé de l’établi dans le four.",
-  "Eco numérico": "Écho numérique",
-  "Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.": "Chaque combo numérique dans un combo de couleur augmente de +1 le nombre de fois où ce multiplicateur s’applique.",
+  "Eco cromático": "Écho chromatique",
+  "Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.": "Chaque dé avec cet émail dans un combo de couleur augmente de +1 le nombre de fois où ce combo s’applique.",
+  "Este dado ya tiene eco cromático. Elige otro.": "Ce dé a déjà l’écho chromatique. Choisissez-en un autre.",
+  "Repetirá cada combo de color en el que participe.": "Il répétera chaque combo de couleur auquel il participe.",
 };

@@ -658,6 +658,8 @@ export default {
   "Antes de quedarte sin turnos. Entre mosaico y mosaico, el zoco.": "Abans de quedar-te sense torns. Entre mosaic i mosaic, el soc.",
   "Arrastra en un hueco de la mesa para girarla · toca un dado y luego una casilla · toca una pieza para ver qué hace": "Arrossega en un buit de la taula per a girar-la · toca un dau i després una casella · toca una peça per a veure què fa",
   "Toca o arrastra un dado del banco al horno.": "Toca o arrossega un dau del banc al forn.",
-  "Eco numérico": "Eco numèric",
-  "Cada combo numérico dentro de un combo de color aumenta +1 las veces que se aplica ese multiplicador.": "Cada combo numèric dins d’un combo de color augmenta +1 les vegades que s’aplica eixe multiplicador.",
+  "Eco cromático": "Eco cromàtic",
+  "Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.": "Cada dau amb aquest esmalt en un combo de color augmenta +1 les vegades que s’aplica eixe combo.",
+  "Este dado ya tiene eco cromático. Elige otro.": "Aquest dau ja té eco cromàtic. Tria'n un altre.",
+  "Repetirá cada combo de color en el que participe.": "Repetirà cada combo de color en què participe.",
 };

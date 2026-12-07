@@ -1,8 +1,8 @@
-import { t } from './idioma.js?v=esmaltes-42';
+import { t } from './idioma.js?v=esmaltes-43';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { rarities } from './catalogo.js?v=esmaltes-42';
+import { rarities } from './catalogo.js?v=esmaltes-43';
 
 // Dice in the workshop are a little smaller than on the table so the whole scene fits on phones.
 const DIE_SCALE = .8;
@@ -146,7 +146,7 @@ function loadKilnModel() {
       'Madera oscura': new THREE.MeshStandardMaterial({ map: woodMap, roughness: .6 }),
       Fuego: new THREE.MeshBasicMaterial({ color: 0xff8a3d, toneMapped: false }),
     };
-    kilnModelPromise = new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-42').then(gltf => {
+    kilnModelPromise = new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-43').then(gltf => {
       const horno = gltf.scene.getObjectByName('Horno');
       if (!horno) return null;
       const clone = horno.clone(true);
