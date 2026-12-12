@@ -676,4 +676,6 @@ export default {
   "Repetirá cada combo numérico en el que participe.": "It will repeat every numeric combo it takes part in.",
   "Bajorrelieve": "Bas-relief",
   "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0.10× multiplier per active die of value 1, 2, or 3.",
+  "Filigrana menuda": "Fine Filigree",
+  "Multiplica por 2,50 la jugada si el tablero está lleno solo con valores 1, 2 o 3.": "Multiply your score by 2.50 when the board is full of only 1, 2, or 3 values.",
 };

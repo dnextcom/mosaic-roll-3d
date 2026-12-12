@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-54';
+import { uniqueDice } from './unicos.js?v=esmaltes-55';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -54,6 +54,7 @@ export const powers = {
   symmetry: { name: 'Simetría gemela', price: 9, rarity: 3, text: '+0,45× al multiplicador si activas 2 o más parejas (+0,15× por cada pareja adicional).' },
   chiselDust: { name: 'Polvo de cincel', price: 8, rarity: 3, text: '+0,22× durante este mosaico por cada piedra que cinceles.' },
   alhambra: { name: 'Gran Alhambra', price: 11, rarity: 4, text: 'Multiplica por 1,75 la jugada si el tablero está lleno.' },
+  filigree: { name: 'Filigrana menuda', price: 10, rarity: 4, text: 'Multiplica por 2,50 la jugada si el tablero está lleno solo con valores 1, 2 o 3.' },
   stainedGlass: { name: 'Vidriera del Sultán', price: 12, rarity: 4, text: 'Tu dado nuevo de mayor valor cuenta como todos los colores y suma +0,20× por cada combo de color en el que participe.' },
   nasridStar: { name: 'Estrella nazarí', price: 12, rarity: 4, text: 'Multiplica por 1,30 la jugada si activas a la vez al menos un combo numérico y uno de color.' },
 };

@@ -760,4 +760,6 @@ export default {
   "Repetirá cada combo numérico en el que participe.": "Il répétera chaque combo numérique auquel il participe.",
   "Bajorrelieve": "Bas-relief",
   "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0,10× au multiplicateur par dé actif de valeur 1, 2 ou 3.",
+  "Filigrana menuda": "Filigrane menu",
+  "Multiplica por 2,50 la jugada si el tablero está lleno solo con valores 1, 2 o 3.": "Multiplie le coup par 2,50 si le plateau est plein uniquement avec des valeurs 1, 2 ou 3.",
 };

@@ -672,4 +672,6 @@ export default {
   "Repetirá cada combo numérico en el que participe.": "Repetirà cada combo numèric en què participe.",
   "Bajorrelieve": "Baix relleu",
   "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0,10× al multiplicador per cada dau actiu de valor 1, 2 o 3.",
+  "Filigrana menuda": "Filigrana menuda",
+  "Multiplica por 2,50 la jugada si el tablero está lleno solo con valores 1, 2 o 3.": "Multiplica per 2,50 la jugada si el tauler està ple només amb valors 1, 2 o 3.",
 };

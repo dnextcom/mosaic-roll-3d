@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-54';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-55';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -443,6 +443,7 @@ const tileMotifs = {
   mortar: 'M42 35 70 29 94 47 99 71 85 93 54 99 33 82 28 58Z M66 30 54 51 69 64 52 77 54 97 M69 64 95 50 M52 77 33 80',
   basalt: 'M37 84Q44 77 44 60A20 20 0 0 1 84 60Q84 77 91 84Z M55 91Q64 107 73 91 M64 33V26 M34 48 27 41 M94 48 101 41',
   alhambra: 'M33 97V62Q33 45 64 29Q95 45 95 62V97Z M48 97V67Q48 57 64 47Q80 57 80 67V97 M23 97H105 M64 68V97',
+  filigree: 'M38 38H58V58H38Z M70 38H90V58H70Z M38 70H58V90H38Z M70 70H90V90H70Z M64 28L72 36L64 44L56 36Z M64 84L72 92L64 100L56 92Z',
   sixes: 'M64 28L94 45V83L64 100L34 83V45Z M74 44Q50 42 50 66Q50 84 65 84Q79 84 79 70Q79 58 64 58Q54 58 50 66',
   fourfold: 'M36 36H58V58H36Z M70 36H92V58H70Z M36 70H58V92H36Z M70 70H92V92H70Z',
   doublePair: 'M32 64A18 18 0 1 1 68 64A18 18 0 1 1 32 64 M60 64A18 18 0 1 1 96 64A18 18 0 1 1 60 64',
@@ -471,7 +472,7 @@ const tilePalettes = {
   patience: ['#715436', '#bc9666', '#f1e5be'], lattice: ['#1e1b4b', '#38bdf8', '#e0f2fe'],
   mortar: ['#584556', '#c08653', '#f3e0cf'], basalt: ['#383f52', '#8b9ca2', '#e2e7e4'],
   livingGlaze: ['#262b36', '#22d3ee', '#e2e8f0'], symmetry: ['#4c1d95', '#c084fc', '#f3e8ff'],
-  chiselDust: ['#291d2e', '#fbbf24', '#ede4f5'], alhambra: ['#6e3030', '#c99553', '#f6e0b2'],
+  chiselDust: ['#291d2e', '#fbbf24', '#ede4f5'], alhambra: ['#6e3030', '#c99553', '#f6e0b2'], filigree: ['#1e3a5f', '#60a5fa', '#e0f2fe'],
   stainedGlass: ['#581c87', '#f472b6', '#fef08a'], nasridStar: ['#0f2454', '#facc15', '#e0f7fa'],
 };
 
