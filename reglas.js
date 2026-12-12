@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-56';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-56';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-57';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-57';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -81,22 +81,23 @@ export const bosses = {
   scarcity: { name: 'La mano corta', text: () => 'Solo hay tres dados en la bandeja.' },
   hourglass: { name: 'El reloj de arena', text: () => 'Tienes un turno menos para llegar a la meta.' },
   whitewash: { name: 'La cal', text: () => 'Los colores no multiplican: no hay monocolor ni colores distintos.' },
-  slumber: { name: 'El sueño del sultán', text: () => 'Tus azulejos de poder no funcionan en este mosaico.' },
+  slumber: { name: 'El sueño del sultán', text: () => 'Cada turno, hasta 2 de tus azulejos de poder al azar se duermen y no funcionan.' },
   balance: { name: 'La balanza', text: () => 'Los dados con número impar no suman sus puntos.' },
   forced: { name: 'El dado impuesto', text: () => 'Al inicio de cada turno, coloca un dado de tu mano en una casilla al azar y no puedes quitarlo.' },
-  portal: { name: 'Los portales', text: () => 'Cada turno abre dos portales; tras puntuar, intercambian los dados que estén en ellos.' },
+  portal: { name: 'Los portales', text: () => 'Cada turno abre dos portales; antes de puntuar, intercambian los dados que estén en ellos.' },
   petrify: { name: 'La medusa', text: () => 'Cada turno marca casillas que convierten en piedra al instante cualquier dado que coloques ahí.' },
   wall: { name: 'La muralla', text: () => 'Sin regla especial, pero la meta de puntos es un 35% más alta.' },
-  rift: { name: 'La grieta', text: () => 'Una casilla al azar queda destruida todo el mosaico. Las líneas y colores siguen contando en su fila y columna.' },
+  rift: { name: 'La grieta', text: () => 'Cada turno abre una grieta en una casilla vacía (hasta un tercio del tablero). Las líneas y colores siguen contando en su fila y columna.' },
   toll: { name: 'El peaje', text: () => 'Cada dado que puntúe cuesta 1 de oro (tu oro puede quedar en negativo).' },
 };
 export const isBossStage = stage => (stage + 1) % BOSS_EVERY === 0;
 export const bossAt = (state, stage = state.stage) => isBossStage(stage) ? state.bosses?.[(stage + 1) / BOSS_EVERY - 1] ?? null : null;
 export const bossText = boss => bosses[boss.key].text(boss);
 const bossKey = state => bossAt(state)?.key;
+const isRift = (state, cell) => Boolean(state?.bossData?.rifts?.includes(cell) || state?.bossData?.rift === cell);
 export function bossCellAt(state, cell) {
   if (!state?.bossData || cell < 0) return null;
-  if (state.bossData.rift === cell) return 'rift';
+  if (isRift(state, cell)) return 'rift';
   if (state.bossData.portals?.includes(cell)) return 'portal';
   if (state.bossData.petrify?.includes(cell)) return 'petrify';
   return null;
@@ -120,8 +121,8 @@ function ensureBoss(state, stage, random) {
   while (state.bosses.length <= index) state.bosses.push(rollBoss(state, random));
 }
 
-// Power tiles fall asleep during the slumber boss.
-const has = (state, key) => state.powers.includes(key) && bossKey(state) !== 'slumber';
+// Up to two random power tiles fall asleep each turn during the slumber boss.
+const has = (state, key) => state.powers.includes(key) && !(bossKey(state) === 'slumber' && state.bossData?.asleep?.includes(key));
 const handLimit = state => bossKey(state) === 'scarcity' ? handSize - 1 : handSize;
 export const tileLimit = 5;
 export const isFresh = die => Boolean(die && !die.fixed);
@@ -169,7 +170,7 @@ function replenish(state, random) {
 
 function rollBossCells(state, count, random, { emptyOnly = false } = {}) {
   const all = Array.from({ length: state.board.length }, (_, cell) => cell)
-    .filter(cell => cell !== state.bossData?.rift && (!emptyOnly || state.board[cell] === null));
+    .filter(cell => !isRift(state, cell) && (!emptyOnly || state.board[cell] === null));
   const plain = all.filter(cell => !state.cellMods?.[cell]);
   const pool = plain.length >= count ? plain : all;
   return choose(pool, Math.min(count, pool.length), random);
@@ -177,15 +178,25 @@ function rollBossCells(state, count, random, { emptyOnly = false } = {}) {
 
 function setupBossTurn(state, random) {
   const key = bossKey(state);
-  if (key === 'portal') {
+  if (key === 'slumber') {
+    state.bossData = { ...state.bossData, asleep: choose(state.powers, Math.min(2, state.powers.length), random) };
+  } else if (key === 'rift') {
+    const rifts = state.bossData?.rifts ?? (state.bossData?.rift != null ? [state.bossData.rift] : []);
+    const maxRifts = Math.max(1, Math.floor(state.board.length / 3));
+    const emptyCount = state.board.filter((die, cell) => die === null && !rifts.includes(cell)).length;
+    if (rifts.length < maxRifts && emptyCount >= 2) {
+      const [next] = rollBossCells(state, 1, random, { emptyOnly: true });
+      if (next != null) state.bossData = { ...state.bossData, rifts: [...rifts, next] };
+    }
+  } else if (key === 'portal') {
     state.bossData = { ...state.bossData, portals: rollBossCells(state, 2, random) };
   } else if (key === 'petrify') {
-    const emptyCount = state.board.filter((die, cell) => die === null && cell !== state.bossData?.rift).length;
+    const emptyCount = state.board.filter((die, cell) => die === null && !isRift(state, cell)).length;
     const count = Math.min(2, Math.max(0, emptyCount - 1));
     state.bossData = { ...state.bossData, petrify: count ? rollBossCells(state, count, random, { emptyOnly: true }) : [] };
   } else if (key === 'forced') {
     const slots = state.hand.map((die, slot) => die ? slot : -1).filter(slot => slot >= 0);
-    const empty = state.board.map((die, cell) => die === null && cell !== state.bossData?.rift ? cell : -1).filter(cell => cell >= 0);
+    const empty = state.board.map((die, cell) => die === null && !isRift(state, cell) ? cell : -1).filter(cell => cell >= 0);
     if (slots.length && empty.length) {
       const slot = slots[Math.floor(random() * slots.length)];
       const cell = empty[Math.floor(random() * empty.length)];
@@ -213,7 +224,7 @@ function startStage(state, random) {
   if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
   state.board = Array(state.rows * state.cols).fill(null);
   state.cellMods = rollCellMods(state, random);
-  state.bossData = bossKey(state) === 'rift' ? { rift: rollBossCells(state, 1, random)[0] } : null;
+  state.bossData = bossKey(state) === 'rift' ? { rifts: [] } : null;
   state.market = null;
   state.forgeHand = [];
 
@@ -272,7 +283,7 @@ export function newRun(deck = 'classic', difficulty = 0, random = Math.random) {
 }
 
 export function canPlace(state, slot, cell, fromUnique = false) {
-  if (cell === state.bossData?.rift) return false;
+  if (isRift(state, cell)) return false;
   const target = state.board[cell];
   const source = fromUnique ? state.uniqueRack?.[slot] : state.hand[slot];
   return state.phase === 'play' && Boolean(source) &&
@@ -304,7 +315,7 @@ export function place(state, slot, cell, fromUnique = false) {
 }
 
 export function canMove(state, from, to) {
-  if (from === state.bossData?.rift || to === state.bossData?.rift) return false;
+  if (isRift(state, from) || isRift(state, to)) return false;
   const target = state.board[to];
   return state.phase === 'play' && from !== to && isFresh(state.board[from]) && !state.board[from].locked &&
     (target === null || (isFresh(target) && !target.locked));
@@ -417,7 +428,7 @@ function numericPatterns(state, board, cells, column) {
 }
 
 function evaluateLine(state, board, cells, column, axis, score, stones, stainedCell = -1) {
-  if (state.bossData?.rift != null) cells = cells.filter(cell => cell !== state.bossData.rift);
+  cells = cells.filter(cell => !isRift(state, cell));
   if (!cells.length) return;
   const dice = cells.map(cell => board[cell]);
   if (!dice.some(isFresh)) return;
@@ -485,14 +496,24 @@ export function stainedTarget(state, board) {
   return stainedCell;
 }
 
+function portalState(state) {
+  if (bossKey(state) !== 'portal' || state.bossData?.portals?.length !== 2) return state;
+  const [c1, c2] = state.bossData.portals;
+  if (!state.board[c1] && !state.board[c2]) return state;
+  const board = [...state.board];
+  [board[c1], board[c2]] = [board[c2], board[c1]];
+  return { ...state, board };
+}
+
 export function preview(state) {
   const score = { count: 0, base: 0, multiplier: 1, total: 0, gold: 0, matches: [], powerMarks: [], dieSteps: [], numberSteps: [], colorSteps: [], stainedCell: -1 };
   const fresh = state.board.filter(isFresh);
   score.count = fresh.length;
   if (!score.count) return score;
-  const { cols, rows } = state;
-  const { board, numberSteps, colorSteps } = projectBoard(state);
-  const stainedCell = stainedTarget(state, board);
+  const effective = portalState(state);
+  const { cols, rows } = effective;
+  const { board, numberSteps, colorSteps } = projectBoard(effective);
+  const stainedCell = stainedTarget(effective, board);
   score.stainedCell = stainedCell;
   const stones = new Set();
   for (let row = 0; row < rows; row++) evaluateLine(state, board, Array.from({ length: cols }, (_, col) => row * cols + col), false, row, score, stones, stainedCell);
@@ -566,21 +587,19 @@ export function preview(state) {
     score.colorSteps.push({ name: 'Peldaños vidriados', add: stairSteps.length * 15, cells: [...new Set(stairSteps.flatMap(step => step.cells))] });
   }
   if (basalt.length && has(state, 'basalt')) score.colorSteps.push({ name: 'Campanas de basalto', add: basalt.length * 8, cells: basalt });
-  if (bossKey(state) !== 'whitewash') {
-    if (saffron.length && has(state, 'saffron')) {
-      const sCells = [...new Set(saffron)];
-      score.numberSteps.push({ name: 'Sol de azafrán', points: saffron.length * 4, cells: sCells });
-      if (sCells.length >= 3) score.gold += 2;
-    }
-    if (emerald.length && has(state, 'emerald')) {
-      const eCells = [...new Set(emerald)];
-      score.numberSteps.push({ name: 'Jardín esmeralda', points: emerald.length * 2, cells: eCells });
-      score.colorSteps.push({ name: 'Jardín esmeralda', add: emerald.length * 12, cells: eCells });
-    }
-    if (terracottaCells.length && has(state, 'terracotta')) {
-      score.numberSteps.push({ name: 'Arcilla viva', points: terracottaPts, cells: terracottaCells });
-      if (terracottaMult > 0) score.colorSteps.push({ name: 'Arcilla viva', add: terracottaMult, cells: terracottaMultCells });
-    }
+  if (saffron.length && has(state, 'saffron')) {
+    const sCells = [...new Set(saffron)];
+    score.numberSteps.push({ name: 'Sol de azafrán', points: saffron.length * 4, cells: sCells });
+    if (sCells.length >= 3) score.gold += 2;
+  }
+  if (emerald.length && has(state, 'emerald')) {
+    const eCells = [...new Set(emerald)];
+    score.numberSteps.push({ name: 'Jardín esmeralda', points: emerald.length * 2, cells: eCells });
+    score.colorSteps.push({ name: 'Jardín esmeralda', add: emerald.length * 12, cells: eCells });
+  }
+  if (terracottaCells.length && has(state, 'terracotta')) {
+    score.numberSteps.push({ name: 'Arcilla viva', points: terracottaPts, cells: terracottaCells });
+    if (terracottaMult > 0) score.colorSteps.push({ name: 'Arcilla viva', add: terracottaMult, cells: terracottaMultCells });
   }
   if ((state.chiselCount || 0) > 0 && has(state, 'midas')) {
     score.numberSteps.push({ name: 'Cincel de Midas', points: state.chiselCount * 6, cells: [] });
@@ -588,7 +607,7 @@ export function preview(state) {
   if ((state.chiselCount || 0) > 0 && has(state, 'chiselDust')) {
     score.colorSteps.push({ name: 'Polvo de cincel', add: state.chiselCount * 22, cells: [] });
   }
-  const panelCells = board.map((_, index) => index).filter(index => index !== state.bossData?.rift);
+  const panelCells = board.map((_, index) => index).filter(index => !isRift(state, index));
   if (panelCells.length && panelCells.every(index => Boolean(board[index]))) {
     score.numberSteps.push({ combo: 'panel', name: 'Panel completo', points: getComboValue(state, 'panel'), cells: panelCells });
     if (has(state, 'alhambra')) score.colorSteps.push({ name: 'Gran Alhambra', factor: 1.75, cells: panelCells });
@@ -739,7 +758,7 @@ export function commit(state, random = Math.random) {
       }
     }
   }
-  const playable = state.board.filter((_, cell) => cell !== state.bossData?.rift);
+  const playable = state.board.filter((_, cell) => !isRift(state, cell));
   const blocked = playable.every(Boolean) && (!state.chisels || !playable.some(die => die?.stone));
   if (state.points >= state.goal) {
     state.results.push(state.points);
@@ -886,6 +905,8 @@ const validBossData = (data, len) => {
   if (typeof data !== 'object') return false;
   const inBounds = c => Number.isInteger(c) && c >= 0 && c < len;
   if (data.rift != null && !inBounds(data.rift)) return false;
+  if (data.rifts != null && (!Array.isArray(data.rifts) || !data.rifts.every(inBounds))) return false;
+  if (data.asleep != null && (!Array.isArray(data.asleep) || !data.asleep.every(k => typeof k === 'string'))) return false;
   if (data.portals != null && (!Array.isArray(data.portals) || !data.portals.every(inBounds))) return false;
   if (data.petrify != null && (!Array.isArray(data.petrify) || !data.petrify.every(inBounds))) return false;
   return true;

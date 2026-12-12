@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-56';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-56';
-import { furnish } from './decorado.js?v=esmaltes-56';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-56';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-56';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-56';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-57';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-57';
+import { furnish } from './decorado.js?v=esmaltes-57';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-57';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-57';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-57';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-56';
-import { uniqueDice } from './unicos.js?v=esmaltes-56';
-import { MarketUI } from './mercado.js?v=esmaltes-56';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-56';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-56';
-import { Music } from './musica.js?v=esmaltes-56';
-import { createGamepadController } from './mando.js?v=esmaltes-56';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-56';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-57';
+import { uniqueDice } from './unicos.js?v=esmaltes-57';
+import { MarketUI } from './mercado.js?v=esmaltes-57';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-57';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-57';
+import { Music } from './musica.js?v=esmaltes-57';
+import { createGamepadController } from './mando.js?v=esmaltes-57';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-57';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -774,12 +774,14 @@ function render() {
   }
   $('play-layout').classList.toggle('scoring', Boolean(resolution));
   $('equipped-count').textContent = `${run.powers.length}/${tileLimit}`;
-  const equipped = run.powers.join('/');
+  const asleep = bossAt(run)?.key === 'slumber' ? (run.bossData?.asleep || []) : [];
+  const equipped = `${run.powers.join('/')}|${asleep.join(',')}`;
   if (activePowers.dataset.equipped !== equipped) {
     activePowers.dataset.equipped = equipped;
     activePowers.innerHTML = run.powers.map(key => {
       const power = powers[key], rarity = rarities[power.rarity];
-      return `<li class="tile-entry" style="--rarity:${rarity.color}"><img src="${tileArt(key).url}" alt=""><div><strong>${t(power.name)}</strong><small>${t(rarity.name)}</small><p>${t(power.text)}</p></div></li>`;
+      const isAsleep = asleep.includes(key);
+      return `<li class="tile-entry${isAsleep ? ' is-asleep' : ''}" style="--rarity:${rarity.color}"><img src="${tileArt(key).url}" alt=""><div><strong>${t(power.name)}${isAsleep ? ` <span class="tile-sleep-tag">${t('Dormido')}</span>` : ''}</strong><small>${t(rarity.name)}</small><p>${t(power.text)}</p></div></li>`;
     }).join('') + '<li class="tile-empty" aria-hidden="true"></li>'.repeat(Math.max(0, tileLimit - run.powers.length)) +
       (run.powers.length ? '' : `<li class="sr-only">${t("Todavía no tienes azulejos equipados.")}</li>`);
   }
@@ -791,7 +793,7 @@ function render() {
   $('collection-button').disabled = Boolean(resolution);
   $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]) || Boolean(run.board[selected].locked);
   $('hint').textContent = hint(score.count);
-  table.mount(run.powers, run.comboLevels);
+  table.mount(run.powers, run.comboLevels, asleep);
   table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps], score.stainedCell);
   updateFocus();
   showUnique();
@@ -898,8 +900,9 @@ function showPower(index, pin = false) {
   tooltipPlate = -1;
   element.hidden = false;
   const power = powers[key], rarity = rarities[power.rarity];
+  const isAsleep = bossAt(run)?.key === 'slumber' && run.bossData?.asleep?.includes(key);
   element.style.setProperty('--rarity', rarity.color);
-  element.innerHTML = `<small class="tooltip-kicker">${t(rarity.name)}</small><strong>${t(power.name)}</strong><span>${t(power.text)}</span>`;
+  element.innerHTML = `<small class="tooltip-kicker">${t(rarity.name)}${isAsleep ? ` · ${t('Dormido')}` : ''}</small><strong>${t(power.name)}</strong><span>${t(power.text)}</span>`;
   positionPower();
 }
 

@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-56';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-57';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-56';
-import { projectBoard } from './unicos.js?v=esmaltes-56';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-56';
-import { stainedTarget } from './reglas.js?v=esmaltes-56';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-57';
+import { projectBoard } from './unicos.js?v=esmaltes-57';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-57';
+import { stainedTarget } from './reglas.js?v=esmaltes-57';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -346,9 +346,9 @@ export class Table {
     this.reset();
   }
 
-  mount(powers, comboLevels = {}) {
+  mount(powers, comboLevels = {}, asleep = []) {
     const levelStr = comboKeys.map(k => comboLevels[k] || 1).join('-');
-    const key = `${this.rows}/${powers.join('/')}/${levelStr}`;
+    const key = `${this.rows}/${powers.join('/')}/${levelStr}/${asleep.join(',')}`;
     if (key === this.mountKey) return;
     this.mountKey = key;
 
@@ -368,12 +368,20 @@ export class Table {
       const powerHaloGeom = new THREE.TorusGeometry(0.58, 0.025, 8, 32);
       powers.forEach((id, index) => {
         const art = tileArt(id);
+        const isAsleep = asleep.includes(id);
         const accentColor = new THREE.Color(art.accent || '#ffcb69');
-        const surface = new THREE.MeshStandardMaterial({ map: art.map, roughness: .38, emissive: accentColor, emissiveIntensity: 0 });
+        const surface = new THREE.MeshStandardMaterial({
+          map: art.map,
+          color: isAsleep ? 0x5c6478 : 0xffffff,
+          roughness: isAsleep ? .86 : .38,
+          emissive: isAsleep ? 0x1e293b : accentColor,
+          emissiveIntensity: isAsleep ? 0.25 : 0,
+        });
         const x = (index - (powers.length - 1) / 2) * gap;
-        const baseY = .303;
+        const baseY = isAsleep ? .265 : .303;
         const piece = mesh(new RoundedBoxGeometry(.93, .16, .93, 2, .055),
           [this.brass, this.brass, surface, this.brass, this.brass, this.brass], x, baseY, zPower);
+        if (isAsleep) piece.rotation.x = 0.08;
         piece.userData.id = POWER + index;
         const haloMat = new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0, depthWrite: false });
         const halo = mesh(powerHaloGeom, haloMat, x, baseY - 0.03, zPower, false);
@@ -651,7 +659,7 @@ export class Table {
     const { rows, cols } = state;
     if (rows !== this.rows || cols !== this.cols) this.configure(rows, cols);
     this.syncCellMods(state.cellMods, state.bossData, state.board);
-    this.mount(state.powers, state.comboLevels);
+    this.mount(state.powers, state.comboLevels, state.bossData?.asleep || []);
     const { board } = projectBoard(state);
     this.stainedCell = stainedTarget(state, board);
     const live = new Map();
