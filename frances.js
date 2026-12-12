@@ -765,4 +765,6 @@ export default {
   "Cuadratura de ases": "Carré d’as",
   "+25 puntos base y ×1,50 al multiplicador por cada bloque 2×2 de cuatro 1.": "+25 points de base et ×1,50 au multiplicateur par bloc 2×2 de quatre 1.",
   "Dormido": "Endormi",
+  "Grieta inminente": "Fissure imminente",
+  "Esta casilla desaparecerá al inicio del próximo turno.": "Cette case disparaîtra au début du prochain tour.",
 };

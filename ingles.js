@@ -681,4 +681,6 @@ export default {
   "Cuadratura de ases": "Square of Aces",
   "+25 puntos base y ×1,50 al multiplicador por cada bloque 2×2 de cuatro 1.": "+25 base points and ×1.50 multiplier per 2×2 block of four 1s.",
   "Dormido": "Asleep",
+  "Grieta inminente": "Imminent Rift",
+  "Esta casilla desaparecerá al inicio del próximo turno.": "This cell will disappear at the start of the next turn.",
 };

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-57';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-58';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -563,6 +563,7 @@ export function cellTileArt(mod) {
     gold: { bg0: '#fff8d6', bg1: '#f2dc8c', border: '#b45309', accent: '#eab308', ink: '#713f12' },
     portal: { bg0: '#2e1065', bg1: '#1e1b4b', border: '#a855f7', accent: '#22d3ee', ink: '#e9d5ff' },
     petrify: { bg0: '#cbd5e1', bg1: '#94a3b8', border: '#475569', accent: '#334155', ink: '#0f172a' },
+    nextRift: { bg0: '#450a0a', bg1: '#1c0b0b', border: '#ef4444', accent: '#fca5a5', ink: '#fecaca' },
     locked: { bg0: '#e2e8f0', bg1: '#cbd5e1', border: '#334155', accent: '#dc2626', ink: '#1e293b' },
     glaze: (() => {
       const g = glazes[mod.color] || glazes[0];
@@ -593,7 +594,7 @@ export function cellTileArt(mod) {
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (mod.type === 'fragile') {
+  if (mod.type === 'fragile' || mod.type === 'nextRift') {
     ctx.strokeStyle = s.ink;
     ctx.lineWidth = 4;
     ctx.setLineDash([7, 5]);

@@ -677,4 +677,6 @@ export default {
   "Cuadratura de ases": "Quadrat d’asos",
   "+25 puntos base y ×1,50 al multiplicador por cada bloque 2×2 de cuatro 1.": "+25 punts base i ×1,50 al multiplicador per cada bloc 2×2 de quatre 1.",
   "Dormido": "Adormit",
+  "Grieta inminente": "Esquerda imminent",
+  "Esta casilla desaparecerá al inicio del próximo turno.": "Aquesta casella desapareixerà a l’inici del pròxim torn.",
 };

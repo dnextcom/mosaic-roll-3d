@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-57';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-57';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-58';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-58';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -98,6 +98,7 @@ const isRift = (state, cell) => Boolean(state?.bossData?.rifts?.includes(cell) |
 export function bossCellAt(state, cell) {
   if (!state?.bossData || cell < 0) return null;
   if (isRift(state, cell)) return 'rift';
+  if (state.bossData.nextRift === cell) return 'nextRift';
   if (state.bossData.portals?.includes(cell)) return 'portal';
   if (state.bossData.petrify?.includes(cell)) return 'petrify';
   return null;
@@ -181,13 +182,20 @@ function setupBossTurn(state, random) {
   if (key === 'slumber') {
     state.bossData = { ...state.bossData, asleep: choose(state.powers, Math.min(2, state.powers.length), random) };
   } else if (key === 'rift') {
-    const rifts = state.bossData?.rifts ?? (state.bossData?.rift != null ? [state.bossData.rift] : []);
+    const rifts = [...(state.bossData?.rifts ?? (state.bossData?.rift != null ? [state.bossData.rift] : []))];
     const maxRifts = Math.max(1, Math.floor(state.board.length / 3));
-    const emptyCount = state.board.filter((die, cell) => die === null && !rifts.includes(cell)).length;
-    if (rifts.length < maxRifts && emptyCount >= 2) {
-      const [next] = rollBossCells(state, 1, random, { emptyOnly: true });
-      if (next != null) state.bossData = { ...state.bossData, rifts: [...rifts, next] };
+    const pending = state.bossData?.nextRift;
+    if (pending != null && rifts.length < maxRifts && !rifts.includes(pending)) {
+      rifts.push(pending);
+      state.board[pending] = null;
+    } else if (rifts.length === 0) {
+      const [first] = rollBossCells(state, 1, random, { emptyOnly: true });
+      if (first != null) rifts.push(first);
     }
+    const emptyCount = state.board.filter((die, cell) => die === null && !rifts.includes(cell)).length;
+    const canQueue = (state.turns ?? 0) > 1 && rifts.length < maxRifts && emptyCount >= 2;
+    const [nextRift] = canQueue ? rollBossCells({ ...state, bossData: { ...state.bossData, rifts } }, 1, random, { emptyOnly: true }) : [null];
+    state.bossData = { ...state.bossData, rifts, nextRift: nextRift ?? null };
   } else if (key === 'portal') {
     state.bossData = { ...state.bossData, portals: rollBossCells(state, 2, random) };
   } else if (key === 'petrify') {
@@ -906,6 +914,7 @@ const validBossData = (data, len) => {
   const inBounds = c => Number.isInteger(c) && c >= 0 && c < len;
   if (data.rift != null && !inBounds(data.rift)) return false;
   if (data.rifts != null && (!Array.isArray(data.rifts) || !data.rifts.every(inBounds))) return false;
+  if (data.nextRift != null && !inBounds(data.nextRift)) return false;
   if (data.asleep != null && (!Array.isArray(data.asleep) || !data.asleep.every(k => typeof k === 'string'))) return false;
   if (data.portals != null && (!Array.isArray(data.portals) || !data.portals.every(inBounds))) return false;
   if (data.petrify != null && (!Array.isArray(data.petrify) || !data.petrify.every(inBounds))) return false;

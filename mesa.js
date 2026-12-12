@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-57';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-58';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-57';
-import { projectBoard } from './unicos.js?v=esmaltes-57';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-57';
-import { stainedTarget } from './reglas.js?v=esmaltes-57';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-58';
+import { projectBoard } from './unicos.js?v=esmaltes-58';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-58';
+import { stainedTarget } from './reglas.js?v=esmaltes-58';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -633,10 +633,11 @@ export class Table {
   syncCellMods(cellMods, bossData = null, board = null) {
     if (!this.tileMaterials) return;
     this.cells.forEach((tile, index) => {
-      const isRift = bossData?.rift === index;
+      const isRift = Boolean(bossData?.rifts?.includes(index) || bossData?.rift === index);
       tile.visible = !isRift;
       if (isRift) return;
       const mod = board?.[index]?.locked ? { type: 'locked' }
+        : bossData?.nextRift === index ? { type: 'nextRift' }
         : bossData?.portals?.includes(index) ? { type: 'portal' }
         : bossData?.petrify?.includes(index) ? { type: 'petrify' }
         : (cellMods?.[index] ?? null);
