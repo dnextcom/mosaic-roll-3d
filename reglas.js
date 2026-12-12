@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-50';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-50';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-51';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-51';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -375,8 +375,8 @@ function distinct(options, at = 0, used = new Set()) {
 
 function numericPatterns(state, board, cells, column) {
   const candidates = [];
-  const colonnade = column && has(state, 'colonnade') ? 3 : 0;
-  const acanthus = has(state, 'acanthus') ? 5 : 0;
+  const colonnade = column && has(state, 'colonnade') ? 8 : 0;
+  const acanthus = has(state, 'acanthus') ? 18 : 0;
   for (let length = cells.length; length >= 1; length--) {
     for (let index = 0; index + length <= cells.length; index++) {
       const segment = cells.slice(index, index + length);
@@ -427,6 +427,9 @@ function evaluateLine(state, board, cells, column, axis, score, stones, stainedC
   const highlighted = new Set(numbers.flatMap(item => item.cells));
   numeric.flatMap(item => item.cells).filter(cell => board[cell].stone).forEach(cell => stones.add(cell));
   score.numberSteps.push(...numbers);
+  if (column && has(state, 'colonnade') && numeric.length) {
+    score.colorSteps.push({ name: 'Columnata', add: numeric.length * 10, cells: numeric.flatMap(item => item.cells) });
+  }
   const eligibleColor = die => Boolean(die && (!die.stone || has(state, 'livingGlaze')));
   const checkColorSegment = seg => {
     const segDice = seg.map(c => board[c]);
@@ -497,11 +500,11 @@ export function preview(state) {
   score.numberSteps.push(...numberSteps);
   score.colorSteps.push(...colorSteps);
   score.powerMarks = [...numberSteps, ...colorSteps];
-  if (has(state, 'mortar')) for (const cell of stones) score.numberSteps.push({ name: 'Mortero Kintsugi', points: board[cell].value, cells: [cell] });
+  if (has(state, 'mortar')) for (const cell of stones) score.numberSteps.push({ name: 'Mortero Kintsugi', points: board[cell].value * 2, cells: [cell] });
 
   const cornerSet = new Set([0, cols - 1, (rows - 1) * cols, rows * cols - 1]);
-  const basalt = [], saffron = [], emerald = [], terracottaCells = [], cornerCells = [], freshCells = [];
-  let terracottaPts = 0;
+  const basalt = [], saffron = [], emerald = [], terracottaCells = [], terracottaMultCells = [], cornerCells = [], freshCells = [];
+  let terracottaPts = 0, terracottaMult = 0;
   board.forEach((die, cell) => {
     if (!die) return;
     if (die.stone) { basalt.push(cell); return; }
@@ -536,20 +539,25 @@ export function preview(state) {
     const hasStoneNeighbor = orthogonal.some(index => board[index]?.stone);
     if (dieColors.includes(3)) {
       terracottaCells.push(cell);
-      terracottaPts += values.length * (hasStoneNeighbor ? 8 : 6);
+      terracottaPts += values.length * (hasStoneNeighbor ? 10 : 6);
+      if (hasStoneNeighbor) {
+        terracottaMultCells.push(cell);
+        terracottaMult += values.length * 8;
+      }
     }
   });
   if (score.count >= 4 && has(state, 'fourfold')) {
-    score.numberSteps.push({ name: 'Compás de cuatro', points: 7, cells: freshCells });
-    score.gold += 1;
+    score.numberSteps.push({ name: 'Compás de cuatro', points: 12, cells: freshCells });
+    score.colorSteps.push({ name: 'Compás de cuatro', add: 15, cells: freshCells });
   }
   if (cornerCells.length && has(state, 'corners')) {
-    score.numberSteps.push({ name: 'Bisel de esquina', points: cornerCells.length * 5, cells: cornerCells });
+    score.numberSteps.push({ name: 'Bisel de esquina', points: cornerCells.length * 8, cells: cornerCells });
+    score.colorSteps.push({ name: 'Bisel de esquina', add: cornerCells.length * 10, cells: cornerCells });
   }
   const pairSteps = score.numberSteps.filter(step => step.combo === 'pair');
   if (pairSteps.length >= 2) {
     const pairCells = [...new Set(pairSteps.flatMap(step => step.cells))];
-    if (has(state, 'doublePair')) score.numberSteps.push({ name: 'Doble compás', points: 12, cells: pairCells });
+    if (has(state, 'doublePair')) score.numberSteps.push({ name: 'Doble compás', points: 20 + (pairSteps.length - 2) * 10, cells: pairCells });
     if (has(state, 'symmetry')) score.colorSteps.push({ name: 'Simetría gemela', add: 45 + (pairSteps.length - 2) * 15, cells: pairCells });
   }
   const stairSteps = score.numberSteps.filter(step => step.combo === 'straight' || step.combo === 'longStraight');
@@ -570,15 +578,19 @@ export function preview(state) {
     }
     if (terracottaCells.length && has(state, 'terracotta')) {
       score.numberSteps.push({ name: 'Arcilla viva', points: terracottaPts, cells: terracottaCells });
+      if (terracottaMult > 0) score.colorSteps.push({ name: 'Arcilla viva', add: terracottaMult, cells: terracottaMultCells });
     }
   }
+  if ((state.chiselCount || 0) > 0 && has(state, 'midas')) {
+    score.numberSteps.push({ name: 'Cincel de Midas', points: state.chiselCount * 6, cells: [] });
+  }
   if ((state.chiselCount || 0) > 0 && has(state, 'chiselDust')) {
-    score.colorSteps.push({ name: 'Polvo de cincel', add: state.chiselCount * 12, cells: [] });
+    score.colorSteps.push({ name: 'Polvo de cincel', add: state.chiselCount * 22, cells: [] });
   }
   const panelCells = board.map((_, index) => index).filter(index => index !== state.bossData?.rift);
   if (panelCells.length && panelCells.every(index => Boolean(board[index]))) {
     score.numberSteps.push({ combo: 'panel', name: 'Panel completo', points: getComboValue(state, 'panel'), cells: panelCells });
-    if (has(state, 'alhambra')) score.colorSteps.push({ name: 'Gran Alhambra', factor: 1.35, cells: panelCells });
+    if (has(state, 'alhambra')) score.colorSteps.push({ name: 'Gran Alhambra', factor: 1.75, cells: panelCells });
   }
   if (has(state, 'nasridStar') && score.numberSteps.some(step => Boolean(step.combo)) &&
       score.colorSteps.some(step => step.combo === 'mono' || step.combo === 'chromatic')) {
