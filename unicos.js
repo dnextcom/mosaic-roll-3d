@@ -1,7 +1,7 @@
 export const uniqueDice = {
   bud: { name: 'Brote', mark: '✿', faces: [1, 1, 2, 2, 3, 3], text: 'Deja una copia temporal de piedra en cada hueco ortogonal libre y suma +3 puntos base por brote.' },
   matrix: { name: 'Matriz', mark: '═', faces: [1, 2, 2, 3, 3, 4], text: 'Los dados de su fila, incluidas las piedras, toman el número de este dado.' },
-  glass: { name: 'Vitral', mark: '✧', faces: [1, 2, 3, 4, 5, 6], text: 'Tiñe de cobalto los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.' },
+  glass: { name: 'Vitral', mark: '✧', faces: [1, 2, 3, 4, 5, 6], text: 'Vuelve multicolor los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.' },
   twin: { name: 'Gemelos', mark: '◈', faces: [1, 1, 2, 2, 3, 4], text: 'Dos dados en la misma casilla. El segundo tiene un punto más. Ambos puntúan y pueden entrar en los combos.' },
   steps: { name: 'Peldaño', mark: '⇵', faces: [2, 2, 3, 3, 4, 4], text: 'Reescribe su columna en escalera. Por cada casilla hacia abajo suma 1 y hacia arriba resta 1. Del 6 vuelve al 1.' },
   kiln: { name: 'Ascua', mark: '▲', faces: [1, 2, 2, 3, 3, 4], text: 'Las piedras ortogonales vecinas recuperan su color y vuelven a puntuar durante esta jugada.' },
@@ -100,7 +100,10 @@ export function projectBoard(state) {
       }
       case 'glass':
         board.forEach((target, at) => {
-          if (target && !uniqueMeta(target)?.noColor && Math.abs(Math.floor(at / cols) - row) === Math.abs(at % cols - col)) target.tint = 0;
+          if (target && !uniqueMeta(target)?.noColor && Math.abs(Math.floor(at / cols) - row) === Math.abs(at % cols - col)) {
+            target.tintRainbow = true;
+            target.tint = null;
+          }
         });
         break;
       case 'kiln':

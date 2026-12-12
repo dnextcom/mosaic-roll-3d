@@ -214,7 +214,7 @@ export default {
   "Matriz": "Matrix",
   "Los dados de su fila, incluidas las piedras, toman el número de este dado.": "Every die and stone in its row takes its value.",
   "Vitral": "Stained Glass",
-  "Tiñe de cobalto los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.": "Makes every active die on either diagonal through its square cobalt, including itself.",
+  "Vuelve multicolor los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.": "Makes every active die on either diagonal through its square multicolor, including itself.",
   "Gemelos": "Twins",
   "Dos dados en la misma casilla. El segundo tiene un punto más. Ambos puntúan y pueden entrar en los combos.": "Two dice share one square. The second is one higher. Both score and can count toward combos.",
   "Peldaño": "Staircase",

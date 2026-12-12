@@ -430,7 +430,7 @@ export default {
   "Matriz": "Matrice",
   "Los dados de su fila, incluidas las piedras, toman el número de este dado.": "Les dés de sa rangée, y compris les pierres, prennent le chiffre de ce dé.",
   "Vitral": "Vitrail",
-  "Tiñe de cobalto los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.": "Teint en cobalt les dés actifs sur les deux diagonales passant par cette case, Vitrail inclus.",
+  "Vuelve multicolor los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.": "Rend multicolores les dés actifs sur les deux diagonales passant par cette case, Vitrail inclus.",
   "Gemelos": "Jumeaux",
   "Dos dados en la misma casilla. El segundo tiene un punto más. Ambos puntúan y pueden entrar en los combos.": "Deux dés sur la même case. Le second a un point de plus. Les deux marquent et peuvent entrer dans les combos.",
   "Peldaño": "Marche",

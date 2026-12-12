@@ -215,7 +215,7 @@ export default {
   "Matriz": "Matriu",
   "Los dados de su fila, incluidas las piedras, toman el número de este dado.": "Els daus de la seua fila, incloses les pedres, prenen el número d'aquest dau.",
   "Vitral": "Vitrall",
-  "Tiñe de cobalto los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.": "Tenyeix de cobalt els daus actius en ambdues diagonals que passen per aquesta casella, inclòs el Vitrall.",
+  "Vuelve multicolor los dados activos en ambas diagonales que pasan por esta casilla, incluido el Vitral.": "Torna multicolor els daus actius en ambdues diagonals que passen per aquesta casella, inclòs el Vitrall.",
   "Gemelos": "Bessons",
   "Dos dados en la misma casilla. El segundo tiene un punto más. Ambos puntúan y pueden entrar en los combos.": "Dos daus en la mateixa casella. El segon té un punt més. Ambdós puntuen i poden entrar als combos.",
   "Peldaño": "Esglaó",
