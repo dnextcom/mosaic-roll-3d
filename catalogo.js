@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-51';
+import { uniqueDice } from './unicos.js?v=esmaltes-52';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -171,11 +171,11 @@ export function comboOffer(key, currentLevel = 1) {
 }
 
 export const upgrades = {
-  double: { name: 'Cristal de bismuto', price: 0, slots: 1, text: 'Todas las caras se vuelven ×2 (primera mejora) o ×4 (segunda mejora).' },
-  gild: { name: 'Caras doradas', price: 0, slots: 1, text: 'Todas las caras se vuelven doradas (primera mejora) y dan el doble de oro al jugarse (segunda mejora).' },
+  double: { name: 'Cristal de bismuto', price: 0, slots: 1, text: 'Todas las caras se vuelven ×2.' },
+  gild: { name: 'Caras doradas', price: 0, slots: 1, text: 'Todas las caras se vuelven doradas (+3 de oro al jugarse).' },
   wild: { name: 'Cara comodín', price: 0, slots: 1, text: 'Graba estrellas comodín en 3 caras (primera mejora) o en todas las caras (segunda mejora).' },
   dye: { name: 'Añadir esmalte', price: 0, slots: 1, text: 'Añade un segundo color al dado (primera mejora) o lo vuelve multicolor total (segunda mejora).' },
-  raise: { name: 'Talla +1', price: 0, slots: 1, text: 'Sube en uno todas las caras que estén por debajo de 6 (hasta 2 mejoras).' },
+  raise: { name: 'Talla +1', price: 0, slots: 1, text: 'Sube en uno todas las caras que estén por debajo de 6.' },
   eternal: { name: 'Esmalte eterno', price: 0, slots: 1, text: 'El dado conserva el color y sigue puntuando en cada jugada.' },
   numberEcho: { name: 'Eco numérico', price: 0, slots: 1, text: 'Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.' },
   colorEcho: { name: 'Eco cromático', price: 0, slots: 1, text: 'Cada dado con este esmalte en un combo de color aumenta +1 las veces que se aplica ese combo.' },
@@ -276,16 +276,14 @@ export function canEnchant(spec, key, color) {
   const tier = upgradesMap[key] || 0;
   if (tier >= 2) return false;
   switch (key) {
-    case 'raise': return spec.faces.some(value => value < 6);
+    case 'raise': return tier === 0 && spec.faces.some(value => value < 6);
     case 'dye':
       if (tier === 0) return basicColors.includes(color) && color !== spec.glaze && !spec.rainbow;
       return !spec.rainbow;
     case 'gild':
-      if (tier === 0) return spec.gild !== 63;
-      return (spec.goldYield || 3) < 6;
+      return tier === 0 && spec.gild !== 63;
     case 'double':
-      if (tier === 0) return spec.boost !== 63;
-      return (spec.boostMult || 2) < 4;
+      return tier === 0 && spec.boost !== 63;
     case 'wild':
       if (tier === 0) return spec.wild !== 63;
       return spec.wild !== 63 || tier < 2;
@@ -325,19 +323,11 @@ export function enchant(spec, key, color, random) {
       break;
     case 'gild':
       die.gild = 63;
-      if (tier === 0) {
-        die.goldYield = 3;
-      } else {
-        die.goldYield = 6;
-      }
+      die.goldYield = 3;
       break;
     case 'double':
       die.boost = 63;
-      if (tier === 0) {
-        die.boostMult = 2;
-      } else {
-        die.boostMult = 4;
-      }
+      die.boostMult = 2;
       break;
     case 'wild':
       if (tier === 0) {
