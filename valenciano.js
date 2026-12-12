@@ -670,4 +670,6 @@ export default {
   "Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Cada dau amb aquest esmalt en un combo numèric augmenta +1 les vegades que s’aplica eixe combo.",
   "Este dado ya tiene eco numérico. Elige otro.": "Aquest dau ja té eco numèric. Tria'n un altre.",
   "Repetirá cada combo numérico en el que participe.": "Repetirà cada combo numèric en què participe.",
+  "Bajorrelieve": "Baix relleu",
+  "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0,10× al multiplicador per cada dau actiu de valor 1, 2 o 3.",
 };

@@ -758,4 +758,6 @@ export default {
   "Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Chaque dé avec cet émail dans un combo numérique augmente de +1 le nombre de fois où ce combo s’applique.",
   "Este dado ya tiene eco numérico. Elige otro.": "Ce dé a déjà l’écho numérique. Choisissez-en un autre.",
   "Repetirá cada combo numérico en el que participe.": "Il répétera chaque combo numérique auquel il participe.",
+  "Bajorrelieve": "Bas-relief",
+  "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0,10× au multiplicateur par dé actif de valeur 1, 2 ou 3.",
 };

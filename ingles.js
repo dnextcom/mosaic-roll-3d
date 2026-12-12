@@ -674,4 +674,6 @@ export default {
   "Cada dado con este esmalte en un combo numérico aumenta +1 las veces que se aplica ese combo.": "Each die with this glaze in a numeric combo adds +1 to how many times that combo is applied.",
   "Este dado ya tiene eco numérico. Elige otro.": "This die already has numeric echo. Choose another.",
   "Repetirá cada combo numérico en el que participe.": "It will repeat every numeric combo it takes part in.",
+  "Bajorrelieve": "Bas-relief",
+  "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0.10× multiplier per active die of value 1, 2, or 3.",
 };

@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-53';
+import { uniqueDice } from './unicos.js?v=esmaltes-54';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -33,6 +33,7 @@ export const powers = {
   chisel: { name: 'Cincel de Hefesto', price: 4, rarity: 0, text: '+1 carga de cincel por mosaico.' },
   midas: { name: 'Cincel de Midas', price: 4, rarity: 0, text: '+2 de oro y +6 puntos base durante este mosaico cada vez que cincelas.' },
   aces: { name: 'Ases de artesano', price: 4, rarity: 0, text: '+5 puntos base por cada dado activo de valor 1.' },
+  lowRelief: { name: 'Bajorrelieve', price: 5, rarity: 1, text: '+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.' },
   sixes: { name: 'Seises de taller', price: 4, rarity: 0, text: '+4 puntos base por cada dado activo de valor 6.' },
   fourfold: { name: 'Compás de cuatro', price: 4, rarity: 0, text: '+12 puntos base y +0,15× al multiplicador si colocas 4 dados en el mismo turno.' },
   colonnade: { name: 'Columnata', price: 5, rarity: 1, text: '+8 puntos y +0,10× al multiplicador por cada combo numérico en columna.' },
