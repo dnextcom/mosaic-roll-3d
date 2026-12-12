@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-52';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-52';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-52';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-52';
-import { Workshop } from './taller.js?v=esmaltes-52';
-import { uniqueDice } from './unicos.js?v=esmaltes-52';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-52';
-import { icon } from './iconos.js?v=esmaltes-52';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-52';
-import { showGuide } from './guia.js?v=esmaltes-52';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-53';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-53';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-53';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-53';
+import { Workshop } from './taller.js?v=esmaltes-53';
+import { uniqueDice } from './unicos.js?v=esmaltes-53';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-53';
+import { icon } from './iconos.js?v=esmaltes-53';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-53';
+import { showGuide } from './guia.js?v=esmaltes-53';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -18,6 +18,7 @@ const HOVER_GRACE = 160;
 // Why a die cannot take a recipe, in the potter's words.
 const refusals = {
   raise: t('Todas sus caras ya valen 6. Elige otro dado.'),
+  lower: t('Todas sus caras ya valen 1. Elige otro dado.'),
   dye: t('Ya tiene ese esmalte. Elige otro color.'),
   gild: t('Todas sus caras ya están doradas.'),
   double: t('Todas sus caras ya duplican sus puntos.'),
@@ -42,7 +43,8 @@ function effectSentence(recipe, after) {
   if (recipe === 'gild') return after.goldYield === 6 ? t('Sus caras doradas darán el doble de oro.') : t('Todas sus caras darán oro al jugarse.');
   if (recipe === 'wild') return after.wild === 63 ? t('Todas sus caras serán comodín.') : t('Tres caras al azar serán comodín.');
   if (recipe === 'dye') return after.rainbow ? t('Contará como todos los colores.') : message`También contará como ${t(glazes[after.second]?.name ?? '').toLowerCase()}.`;
-  if (recipe === 'raise') return t('Las caras por debajo de 6 subirán un punto.');
+  if (recipe === 'raise') return t('Las caras por debajo de 6 subirán dos puntos.');
+  if (recipe === 'lower') return t('Las caras por encima de 1 bajarán dos puntos.');
   if (recipe === 'eternal') return t('Conservará el color y puntuará en cada jugada.');
   if (recipe === 'numberEcho') return t('Repetirá cada combo numérico en el que participe.');
   if (recipe === 'colorEcho') return t('Repetirá cada combo de color en el que participe.');
