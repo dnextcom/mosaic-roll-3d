@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-58';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-59';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -26,7 +26,6 @@ const relics = {
   glass:   { light: '#e0f6f8', color: '#8fcbe1', ink: '#193f65', trim: '#347c9c', cut: .23, device: 'M64 12 103 51 110 44 79 13 M49 13 18 44 25 51 64 12 M13 65 42 94 28 108 M115 65 86 94 100 108 M42 94 64 113 86 94' },
   twin:    { light: '#f7eadd', color: '#d9a9aa', ink: '#4e2948', trim: '#8c4d73', cut: .15, device: 'M64 24 49 13 34 24 49 35Z M64 24 79 13 94 24 79 35Z M25 47V87 M31 47V87 M97 47V87 M103 47V87' },
   steps:   { light: '#e5e3fe', color: '#b0a9e0', ink: '#352568', trim: '#6356a1', cut: .075, device: 'M36 31H49V25H61V19H73V13H91 M18 75H28V60H38V45 M90 86H100V71H110V56 M34 105H49V99H63V93' },
-  seal:    { light: '#fcf0cb', color: '#e5bd66', ink: '#5f3a1b', trim: '#8e5932', cut: .19, device: 'M64 12 69 21 78 26 69 31 64 40 59 31 50 26 59 21Z M31 19H38 M90 19H97 M31 109H38 M90 109H97 M16 47V81 M112 47V81' },
   kiln:    { light: '#ffddd0', color: '#ed9b70', ink: '#6c2a20', trim: '#aa422e', cut: .12, device: 'M64 12Q55 21 57 29Q46 25 48 36H80Q86 25 71 17Q75 26 67 29Q69 19 64 12 M21 87Q20 69 30 56 M107 87Q108 69 98 56 M34 107Q64 97 94 107' },
   compass: { light: '#dbf2e7', color: '#83c8b3', ink: '#14524e', trim: '#258477', cut: .215, device: 'M64 11 69 22 80 27 69 32 64 43 59 32 48 27 59 22Z M18 61V76 M14 68H24 M110 61V76 M104 68H114 M64 98V113 M54 105H74' },
   invert:  { light: '#f4ecc9', color: '#d4c284', ink: '#48461f', trim: '#6d7737', cut: .09, device: 'M81 18H47L54 12 M47 18 54 24 M47 33H81L74 27 M81 33 74 39 M16 50 27 43 M16 77 27 70 M101 63 112 56 M101 90 112 83' },
@@ -146,10 +145,6 @@ function relicFace(ctx, spec, face, stone) {
     ctx.font = String(val).length >= 2 ? 'bold 40px Georgia' : 'bold 54px Georgia';
     ctx.fillText(val, 64, 70);
   }
-  if (spec.sealed && !stone) {
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('×2', 98, 103);
-  }
 }
 
 function comboFace(ctx, spec, face, stone) {
@@ -244,7 +239,7 @@ function dieFace(spec, face, stone) {
     ctx.roundRect(14, 14, 100, 100, 10);
     ctx.stroke();
   }
-  ctx.strokeStyle = spec.numberChanged || spec.sealed ? '#efc9ff' : (!stone && spec.numberEcho) ? '#b79cff' : stone ? '#d0d0cba0' : spec.eternal ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
+  ctx.strokeStyle = spec.numberChanged ? '#efc9ff' : (!stone && spec.numberEcho) ? '#b79cff' : stone ? '#d0d0cba0' : spec.eternal ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
   ctx.lineWidth = ((spec.eternal || spec.numberEcho) && !stone) ? 2.6 : 1.8;
   ctx.beginPath();
   ctx.roundRect(11, 11, 106, 106, 11);
@@ -311,8 +306,8 @@ function dieFace(spec, face, stone) {
   }
   const dark = gilded || glaze.darkPips || spec.rainbow && !tinted;
   const ink = gilded ? '#2c1e05' : stone || dark ? '#212f3e' : '#fff1d4';
-  if (!stone && (hasFace(spec.boost, face) || spec.sealed)) {
-    const mult = (hasFace(spec.boost, face) ? (spec.boostMult || 2) : 1) * (spec.sealed ? 2 : 1);
+  if (!stone && hasFace(spec.boost, face)) {
+    const mult = spec.boostMult || 2;
     ctx.save();
     ctx.font = '900 52px sans-serif';
     ctx.textAlign = 'center';
@@ -397,7 +392,7 @@ export class DiceArt {
   }
 
   create(spec, stone = false) {
-    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.numberEcho, spec.colorEcho, spec.tint, spec.echo, spec.sealed]]);
+    const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.numberEcho, spec.colorEcho, spec.tint, spec.echo]]);
     let item = this.cache.get(key);
     if (!item) {
       const materials = [2, 3, 0, 5, 1, 4].map(face => new THREE.MeshPhysicalMaterial(

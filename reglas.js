@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-58';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-58';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-59';
+import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-59';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -542,7 +542,7 @@ export function preview(state) {
     if (!spec) return;
     const mod = cellModAt(state, cell);
     const cellMult = isFresh(die) && mod?.type === 'double' ? 2 : 1;
-    const factor = (hasFace(spec.boost, die.face) ? (spec.boostMult || 2) : 1) * (die.sealed ? 2 : 1) * cellMult;
+    const factor = (hasFace(spec.boost, die.face) ? (spec.boostMult || 2) : 1) * cellMult;
     const values = die.extra == null ? [die.value] : [die.value, die.extra];
     if (!uniqueDice[spec.unique]?.nonNumeric || spec.unique === 'colossus') {
       for (const value of values) {
@@ -736,15 +736,7 @@ export function commit(state, random = Math.random) {
     }
   }
   for (const { cell, dir } of picks) {
-    const row = Math.floor(cell / state.cols), col = cell % state.cols;
-    const targets = dir === 'left' ? (col > 0 ? [cell - 1] : [])
-      : dir === 'right' ? (col < state.cols - 1 ? [cell + 1] : [])
-      : dir === 'up' ? (row > 0 ? [cell - state.cols] : [])
-      : dir === 'down' ? (row < state.rows - 1 ? [cell + state.cols] : [])
-      : dir === 'cross' ? [col > 0 ? cell - 1 : -1, col < state.cols - 1 ? cell + 1 : -1, row > 0 ? cell - state.cols : -1, row < state.rows - 1 ? cell + state.cols : -1]
-      : dir === 'row' ? Array.from({ length: state.cols }, (_, x) => row * state.cols + x).filter(i => i !== cell)
-      : [];
-    for (const tCell of targets) {
+    for (const tCell of pickTargets(state.board, state.rows, state.cols, cell, dir)) {
       if (tCell >= 0 && state.board[tCell]?.stone) state.board[tCell] = null;
     }
   }

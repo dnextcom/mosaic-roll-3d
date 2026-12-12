@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-58';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-59';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-58';
-import { projectBoard } from './unicos.js?v=esmaltes-58';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-58';
-import { stainedTarget } from './reglas.js?v=esmaltes-58';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-59';
+import { projectBoard } from './unicos.js?v=esmaltes-59';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-59';
+import { stainedTarget } from './reglas.js?v=esmaltes-59';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -90,15 +90,15 @@ function mesh(geometry, material, x, y, z, shadow = true) {
 }
 
 function appearance(spec, die) {
-  if (!die.numberChanged && die.tint == null && !die.tintRainbow && !die.echo && !die.sealed && !die.stained) return spec;
+  if (!die.numberChanged && die.tint == null && !die.tintRainbow && !die.echo && !die.stained) return spec;
   const faces = [...spec.faces];
   faces[die.face] = die.value;
   const rainbow = spec.rainbow || Boolean(die.stained || die.tintRainbow);
-  return { ...spec, faces, numberChanged: die.numberChanged, tint: (die.stained || die.tintRainbow) ? null : die.tint, echo: die.echo, sealed: die.sealed, rainbow };
+  return { ...spec, faces, numberChanged: die.numberChanged, tint: (die.stained || die.tintRainbow) ? null : die.tint, echo: die.echo, rainbow };
 }
 
 const uprightYaw = [0, 0, -Math.PI / 2, Math.PI / 2, Math.PI, 0];
-const appearanceKey = die => [die.value, die.stone, die.numberChanged, (die.stained || die.tintRainbow) ? null : die.tint, die.echo, die.sealed, Boolean(die.stained || die.tintRainbow)].join('/');
+const appearanceKey = die => [die.value, die.stone, die.numberChanged, (die.stained || die.tintRainbow) ? null : die.tint, die.echo, Boolean(die.stained || die.tintRainbow)].join('/');
 const rotationFor = die => {
   const yaw = die.isUnique
     ? (uprightYaw[die.face] ?? 0) + angle(((die.slot ?? 1) - 1) * 4)
