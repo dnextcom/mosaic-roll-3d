@@ -603,7 +603,7 @@ export default {
   "+2 oro": "+2 or",
   "Sin color ni número · Inmodificable": "Sense color ni número · Inmodificable",
   "Pico": "Pic",
-  "Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara (o una piedra adyacente si no hay ninguna) y suma +6 puntos base por piedra rota.": "Sense valor numèric. En puntuar, trenca les pedres en la direcció de la seua cara (o una pedra adjacent si no n’hi ha cap) i suma +6 punts base per pedra trencada.",
+  "Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara y suma +6 puntos base por piedra rota.": "Sense valor numèric. En puntuar, trenca les pedres en la direcció de la seua cara i suma +6 punts base per pedra trencada.",
   "Mercader": "Mercader",
   "Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.": "Sense valor numèric. Atorga de +1 a +4 d'or en puntuar.",
   "Brocha": "Brotxa",

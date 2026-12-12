@@ -607,7 +607,7 @@ export default {
   "+2 oro": "+2 gold",
   "Sin color ni número · Inmodificable": "No color or number · Unmodifiable",
   "Pico": "Pickaxe",
-  "Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara (o una piedra adyacente si no hay ninguna) y suma +6 puntos base por piedra rota.": "No numeric value. On score, shatters stones in the direction of its face (or an adjacent stone if none) and adds +6 base points per shattered stone.",
+  "Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara y suma +6 puntos base por piedra rota.": "No numeric value. On score, shatters stones in the direction of its face and adds +6 base points per shattered stone.",
   "Mercader": "Merchant",
   "Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.": "No numeric value. Grants +1 to +4 gold on score.",
   "Brocha": "Brush",

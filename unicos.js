@@ -11,7 +11,7 @@ export const uniqueDice = {
   imprint: { name: 'Impronta', mark: '❖', nonNumeric: true, noColor: true, faces: ['fragile', 'double', 'gold', 'glaze:0', 'glaze:1', 'glaze:2'], text: 'No cuenta como color ni número. Desaparece al puntuar y graba en la casilla el efecto de su cara.' },
   colossus: { name: 'Coloso', mark: '✦', nonNumeric: true, faces: [15, 20, 25, 30, 35, 45], text: 'Caras altas de 15 a 45 puntos base. Nunca forma combos numéricos.' },
   mult: { name: 'Áureo', mark: '×', nonNumeric: true, faces: [15, 20, 25, 30, 35, 50], text: 'Sus caras suman de +0,15× a +0,50× al multiplicador. Nunca forma combos numéricos.' },
-  pick: { name: 'Pico', mark: '⛏', nonNumeric: true, faces: ['left', 'right', 'up', 'down', 'cross', 'row'], text: 'Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara (o una piedra adyacente si no hay ninguna) y suma +6 puntos base por piedra rota.' },
+  pick: { name: 'Pico', mark: '⛏', nonNumeric: true, faces: ['left', 'right', 'up', 'down', 'cross', 'row'], text: 'Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara y suma +6 puntos base por piedra rota.' },
   merchant: { name: 'Mercader', mark: '◉', nonNumeric: true, faces: [1, 2, 2, 3, 3, 4], text: 'Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.' },
   brush: { name: 'Brocha', mark: '🖌', nonNumeric: true, faces: ['row:0', 'row:1', 'row:2', 'row:3', 'row:rainbow', 'col:rainbow'], text: 'Sin valor numérico. Tiñe los dados activos de su fila o columna según su cara.' },
 };
@@ -25,11 +25,7 @@ export function pickTargets(board, rows, cols, cell, dir) {
     : dir === 'cross' ? [col > 0 ? cell - 1 : -1, col < cols - 1 ? cell + 1 : -1, row > 0 ? cell - cols : -1, row < rows - 1 ? cell + cols : -1]
     : dir === 'row' ? Array.from({ length: cols }, (_, x) => row * cols + x).filter(i => i !== cell)
     : [];
-  const stones = targets.filter(tCell => tCell >= 0 && board[tCell]?.stone);
-  if (stones.length) return stones;
-  const adj = [col > 0 ? cell - 1 : -1, col < cols - 1 ? cell + 1 : -1, row > 0 ? cell - cols : -1, row < rows - 1 ? cell + cols : -1];
-  const fallback = adj.find(tCell => tCell >= 0 && board[tCell]?.stone);
-  return fallback != null ? [fallback] : [];
+  return targets.filter(tCell => tCell >= 0 && board[tCell]?.stone);
 }
 
 export function projectBoard(state) {

@@ -691,7 +691,7 @@ export default {
   "+2 oro": "+2 or",
   "Sin color ni número · Inmodificable": "Sans couleur ni chiffre · Inmodifiable",
   "Pico": "Pioche",
-  "Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara (o una piedra adyacente si no hay ninguna) y suma +6 puntos base por piedra rota.": "Sans valeur numérique. Au décompte, brise les pierres dans la direction de sa face (ou une pierre adjacente sinon) et ajoute +6 points de base par pierre brisée.",
+  "Sin valor numérico. Al puntuar, rompe las piedras en la dirección de su cara y suma +6 puntos base por piedra rota.": "Sans valeur numérique. Au décompte, brise les pierres dans la direction de sa face et ajoute +6 points de base par pierre brisée.",
   "Mercader": "Marchand",
   "Sin valor numérico. Otorga de +1 a +4 de oro al puntuar.": "Sans valeur numérique. Donne +1 à +4 pièces d'or au décompte.",
   "Brocha": "Pinceau",
