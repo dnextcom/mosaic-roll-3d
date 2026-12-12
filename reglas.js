@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-55';
-import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-55';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-56';
+import { projectBoard, uniqueDice } from './unicos.js?v=esmaltes-56';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 88, 110, 150, 170, 185, 198, 217, 242, 275, 312, 350];
@@ -597,6 +597,18 @@ export function preview(state) {
       return Number.isInteger(d.value) && d.value >= 1 && d.value <= 3 && (d.extra == null || (Number.isInteger(d.extra) && d.extra <= 3));
     })) {
       score.colorSteps.push({ name: 'Filigrana menuda', factor: 2.5, cells: panelCells });
+    }
+  }
+  if (has(state, 'aceSquare')) {
+    for (let row = 0; row < rows - 1; row++) {
+      for (let col = 0; col < cols - 1; col++) {
+        const block = [row * cols + col, row * cols + col + 1, (row + 1) * cols + col, (row + 1) * cols + col + 1];
+        const dice = block.map(index => board[index]);
+        if (dice.every(d => d && (d.value === 1 || d.extra === 1)) && dice.some(isFresh)) {
+          score.numberSteps.push({ name: 'Cuadratura de ases', points: 25, cells: block });
+          score.colorSteps.push({ name: 'Cuadratura de ases', factor: 1.5, cells: block });
+        }
+      }
     }
   }
   if (has(state, 'nasridStar') && score.numberSteps.some(step => Boolean(step.combo)) &&

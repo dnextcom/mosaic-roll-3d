@@ -674,4 +674,6 @@ export default {
   "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0,10× al multiplicador per cada dau actiu de valor 1, 2 o 3.",
   "Filigrana menuda": "Filigrana menuda",
   "Multiplica por 2,50 la jugada si el tablero está lleno solo con valores 1, 2 o 3.": "Multiplica per 2,50 la jugada si el tauler està ple només amb valors 1, 2 o 3.",
+  "Cuadratura de ases": "Quadrat d’asos",
+  "+25 puntos base y ×1,50 al multiplicador por cada bloque 2×2 de cuatro 1.": "+25 punts base i ×1,50 al multiplicador per cada bloc 2×2 de quatre 1.",
 };

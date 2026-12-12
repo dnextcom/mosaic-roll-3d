@@ -678,4 +678,6 @@ export default {
   "+0,10× al multiplicador por cada dado activo de valor 1, 2 o 3.": "+0.10× multiplier per active die of value 1, 2, or 3.",
   "Filigrana menuda": "Fine Filigree",
   "Multiplica por 2,50 la jugada si el tablero está lleno solo con valores 1, 2 o 3.": "Multiply your score by 2.50 when the board is full of only 1, 2, or 3 values.",
+  "Cuadratura de ases": "Square of Aces",
+  "+25 puntos base y ×1,50 al multiplicador por cada bloque 2×2 de cuatro 1.": "+25 base points and ×1.50 multiplier per 2×2 block of four 1s.",
 };

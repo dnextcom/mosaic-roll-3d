@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-55';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-56';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -434,6 +434,7 @@ const tileMotifs = {
   chisel: 'M38 83 78 43 87 51 47 91 32 96Z M74 38 80 32 97 48 92 55 M40 64H26 M48 52 41 42 M58 42V28',
   midas: 'M31 86 63 54 73 64 41 96 26 101Z M60 48 69 39 88 58 79 68 M90 28V48 M80 38H100 M94 71V88 M85 80H103',
   aces: 'M65 31 92 43V71Q88 90 65 100 40 90 37 71V43Z M55 57 65 48V79 M55 81H77',
+  aceSquare: 'M34 34H60V60H34Z M68 34H94V60H68Z M34 68H60V94H34Z M68 68H94V94H68Z M47 43V51 M81 43V51 M47 77V85 M81 77V85',
   lowRelief: 'M30 88H98 M36 74H92 M44 60H84 M54 46H74 M64 32L74 44H54Z',
   colonnade: 'M27 51 64 31 101 51Z M29 94H99 M35 85H93 M43 55V82 M64 55V82 M85 55V82',
   acanthus: 'M63 98C60 77 52 57 34 43Q68 43 67 71Q71 42 93 32Q98 57 74 77 M68 97Q79 76 98 77Q91 93 68 97 M60 90Q39 89 29 72Q49 70 60 90',
@@ -462,7 +463,7 @@ const tileMotifs = {
 
 const tilePalettes = {
   chisel: ['#27527e', '#9ab8c5', '#efe2bf'], midas: ['#86441c', '#d49b42', '#fff0c5'],
-  aces: ['#8e3744', '#c5665e', '#f9dfca'], lowRelief: ['#5c3b28', '#d48b5c', '#f5e6d3'], sixes: ['#3c2b14', '#e0a938', '#fff5d8'],
+  aces: ['#8e3744', '#c5665e', '#f9dfca'], aceSquare: ['#7f1d1d', '#f59e0b', '#fef3c7'], lowRelief: ['#5c3b28', '#d48b5c', '#f5e6d3'], sixes: ['#3c2b14', '#e0a938', '#fff5d8'],
   fourfold: ['#364d24', '#9ab858', '#f2f5df'], colonnade: ['#34566a', '#7ca897', '#e7efe0'],
   acanthus: ['#205b3d', '#79a454', '#edf1ce'], doublePair: ['#1e3a6e', '#e59a3c', '#f8ebd2'],
   corners: ['#2c3645', '#d9b25f', '#e9edf2'], glazedSteps: ['#133a54', '#2bb5a8', '#e2f4f0'],
