@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-62';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-62';
-import { furnish } from './decorado.js?v=esmaltes-62';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-62';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-62';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-62';
-import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, tileLimit, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-62';
-import { uniqueDice } from './unicos.js?v=esmaltes-62';
-import { MarketUI } from './mercado.js?v=esmaltes-62';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-62';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-62';
-import { Music } from './musica.js?v=esmaltes-62';
-import { createGamepadController } from './mando.js?v=esmaltes-62';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-62';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-63';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-63';
+import { furnish } from './decorado.js?v=esmaltes-63';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-63';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-63';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-63';
+import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-63';
+import { uniqueDice } from './unicos.js?v=esmaltes-63';
+import { MarketUI } from './mercado.js?v=esmaltes-63';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-63';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-63';
+import { Music } from './musica.js?v=esmaltes-63';
+import { createGamepadController } from './mando.js?v=esmaltes-63';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-63';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -773,16 +773,17 @@ function render() {
     $('order-reward').innerHTML = `${done ? icon('check') : ''}+${coins(order.gold)}<span class="sr-only"> ${t('de oro')}${done ? t(', cumplido') : ''}</span>`;
   }
   $('play-layout').classList.toggle('scoring', Boolean(resolution));
-  $('equipped-count').textContent = `${run.powers.length}/${tileLimit}`;
+  const limit = maxTiles(run);
+  $('equipped-count').textContent = `${run.powers.length}/${limit}`;
   const asleep = bossAt(run)?.key === 'slumber' ? (run.bossData?.asleep || []) : [];
-  const equipped = `${run.powers.join('/')}|${asleep.join(',')}`;
+  const equipped = `${run.powers.join('/')}|${asleep.join(',')}|${limit}`;
   if (activePowers.dataset.equipped !== equipped) {
     activePowers.dataset.equipped = equipped;
     activePowers.innerHTML = run.powers.map(key => {
       const power = powers[key], rarity = rarities[power.rarity];
       const isAsleep = asleep.includes(key);
       return `<li class="tile-entry${isAsleep ? ' is-asleep' : ''}" style="--rarity:${rarity.color}"><img src="${tileArt(key).url}" alt=""><div><strong>${t(power.name)}${isAsleep ? ` <span class="tile-sleep-tag">${t('Dormido')}</span>` : ''}</strong><small>${t(rarity.name)}</small><p>${t(power.text)}</p></div></li>`;
-    }).join('') + '<li class="tile-empty" aria-hidden="true"></li>'.repeat(Math.max(0, tileLimit - run.powers.length)) +
+    }).join('') + '<li class="tile-empty" aria-hidden="true"></li>'.repeat(Math.max(0, limit - run.powers.length)) +
       (run.powers.length ? '' : `<li class="sr-only">${t("Todavía no tienes azulejos equipados.")}</li>`);
   }
   activePowers.classList.toggle('is-empty-list', !run.powers.length);
@@ -1186,7 +1187,7 @@ function rules() {
       <li><strong>${t("Puntúa.")}</strong> ${message`Los números dan puntos base (parejas, tríos, escaleras, líneas llenas) y los colores multiplican (monocolor o todos distintos). El panel lleno suma ${comboPoints.panel}.`}</li>
       <li><strong>${t("Cincela.")}</strong> ${t("Los dados puntuados se vuelven piedra. Toca una piedra para romperla y liberar la casilla; su número sigue contando mientras esté en la mesa.")}</li>
       <li><strong>${t("Encargos.")}</strong> ${t("Cada tres mosaicos hay un encargo opcional que paga oro una vez.")}</li>
-      <li><strong>${t("Zoco y horno.")}</strong> ${message`Tras cada mosaico compras dados, equipas hasta ${tileLimit} azulejos de poder y usas el horno una vez para mejorar un dado.`}</li>
+      <li><strong>${t("Zoco y horno.")}</strong> ${message`Tras cada mosaico compras dados, equipas hasta ${maxTiles(run)} azulejos de poder y usas el horno una vez para mejorar un dado.`}</li>
       <li><strong>${t("Bolsa inicial.")}</strong> ${t("Cada partida empieza eligiendo una bolsa de dados distinta.")}</li>
       <li><strong>${t("Jefes.")}</strong> ${message`Cada ${BOSS_EVERY} mosaicos llega un jefe con una regla especial. El zoco te avisa antes y vencerlo da ${BOSS_GOLD} de oro extra.`}</li>
       <li><strong>${t("Dados únicos.")}</strong> ${t("Cuentan como cualquier color. Selecciónalos para leer su poder.")}</li>

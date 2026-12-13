@@ -1,9 +1,9 @@
-import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-62';
-import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-62';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-62';
-import { tileLimit, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-62';
-import { uniqueDice } from './unicos.js?v=esmaltes-62';
-import { icon } from './iconos.js?v=esmaltes-62';
+import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-63';
+import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-63';
+import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-63';
+import { maxTiles, maxUniques, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-63';
+import { uniqueDice } from './unicos.js?v=esmaltes-63';
+import { icon } from './iconos.js?v=esmaltes-63';
 
 const basicDice = basicColors.map(colorDie);
 const specialDice = Object.keys(uniqueDice).map(uniqueDie);
@@ -123,9 +123,9 @@ export function collectionMarkup(run) {
   const uniquesBody = uniquesOwned.length
     ? `<ul class="folios folios-icons">${uniquesOwned.map((spec, idx) => diceIcon(spec, 1, idx)).join('')}</ul>`
     : `<p class="book-empty">${t('No tienes dados únicos.')}</p>`;
-  const owned = run ? chapter(t('Dados únicos en posesión'), `${uniquesOwned.length}/3`, uniquesBody, true) +
+  const owned = run ? chapter(t('Dados únicos en posesión'), `${uniquesOwned.length}/${maxUniques(run)}`, uniquesBody, true) +
     chapter(t('Dados de la bolsa'), dieCount(run), `<ul class="folios folios-icons">${groupDice(run.bag).map(({ spec, count }) => diceIcon(spec, count)).join('')}</ul>`, true) +
-    chapter(t('Azulejos equipados'), `${run.powers.length}/${tileLimit}`, run.powers.length ? `<ul class="folios folios-icons">${run.powers.map(key => tileIcon(key, true)).join('')}</ul>`
+    chapter(t('Azulejos equipados'), `${run.powers.length}/${maxTiles(run)}`, run.powers.length ? `<ul class="folios folios-icons">${run.powers.map(key => tileIcon(key, true)).join('')}</ul>`
       : `<p class="book-empty">${t('Todavía no tienes azulejos equipados.')}</p>`) +
     chapter(t('Historial del taller'), run.history.length, historyMarkup(run.history)) : '';
   const catalog = chapter(t('Dados básicos'), basicDice.length, `<ul class="folios folios-icons">${basicDice.map(spec => diceIcon(spec)).join('')}</ul>`, !run) +

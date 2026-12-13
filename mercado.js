@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-62';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-62';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, tileLimit, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-62';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-62';
-import { Workshop } from './taller.js?v=esmaltes-62';
-import { uniqueDice } from './unicos.js?v=esmaltes-62';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-62';
-import { icon } from './iconos.js?v=esmaltes-62';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-62';
-import { showGuide } from './guia.js?v=esmaltes-62';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-63';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-63';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-63';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-63';
+import { Workshop } from './taller.js?v=esmaltes-63';
+import { uniqueDice } from './unicos.js?v=esmaltes-63';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-63';
+import { icon } from './iconos.js?v=esmaltes-63';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-63';
+import { showGuide } from './guia.js?v=esmaltes-63';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -222,8 +222,8 @@ export class MarketUI {
       aria-label="${t(powers[key].name)}, ${t('equipado')}" style="--rarity:${rarities[powers[key].rarity].color}"><img src="${tileArt(key).url}" alt=""></button>`).join('');
     return `<div class="wall-row"><h3 class="wall-label">${t("Azulejos a la venta")}</h3>
         <div class="wall-tiles">${forSale || `<span class="wall-empty">${t('Agotado')}</span>`}</div></div>
-      <div class="wall-row"><h3 class="wall-label">${t('Equipados')} <span class="count">${owned.length}/${tileLimit}</span></h3>
-        <div class="wall-tiles wall-owned">${mine}${'<span class="niche-empty" aria-hidden="true"></span>'.repeat(Math.max(0, tileLimit - owned.length))}</div></div>
+      <div class="wall-row"><h3 class="wall-label">${t('Equipados')} <span class="count">${owned.length}/${maxTiles(this.run)}</span></h3>
+        <div class="wall-tiles wall-owned">${mine}${'<span class="niche-empty" aria-hidden="true"></span>'.repeat(Math.max(0, maxTiles(this.run) - owned.length))}</div></div>
       <p class="wall-note">${icon('help')}${t('Toca un artículo o un azulejo para ver qué hace.')}</p>`;
   }
 
@@ -289,7 +289,7 @@ export class MarketUI {
       if (kind === 'die') {
         const sold = run.market.purchased.includes(key);
         const owned = spec.unique && run.uniques?.some(other => other?.unique === spec.unique);
-        const atCapacity = spec.unique && (run.uniques?.length || 0) >= 3;
+        const atCapacity = spec.unique && (run.uniques?.length || 0) >= maxUniques(run);
         const label = sold ? t('Comprado') : owned ? t('Ya tienes este dado') : atCapacity ? (run.gold < rarity.price ? message`Te faltan ${rarity.price - run.gold} de oro` : message`Comprar y cambiar · ${coins(rarity.price)}`) : run.gold < rarity.price ? message`Te faltan ${rarity.price - run.gold} de oro` : message`Comprar · ${coins(rarity.price)}`;
         action = `<button class="btn btn-gold ztip-action" type="button" data-market="die" data-key="${key}"${canBuy(run, 'die', key) ? '' : ' disabled'}>${label}</button>`;
       } else {
@@ -306,7 +306,8 @@ export class MarketUI {
     let action;
     if (kind === 'owned') action = `<button class="btn btn-quiet ztip-action" type="button" data-market="sell" data-key="${key}">${icon('refresh')}${message`Vender · +${coins(Math.floor(tile.price / 2))}`}</button>`;
     else {
-      const label = run.powers.includes(key) ? t('Ya equipado') : run.powers.length >= tileLimit ? message`Repisa llena (${tileLimit}/${tileLimit})`
+      const limit = maxTiles(run);
+      const label = run.powers.includes(key) ? t('Ya equipado') : run.powers.length >= limit ? message`Repisa llena (${limit}/${limit})`
         : run.gold < tile.price ? message`Te faltan ${tile.price - run.gold} de oro` : message`Comprar · ${coins(tile.price)}`;
       action = `<button class="btn btn-gold ztip-action" type="button" data-market="tile" data-key="${key}"${canBuy(run, 'tile', key) ? '' : ' disabled'}>${label}</button>`;
     }
@@ -679,7 +680,7 @@ export class MarketUI {
   purchase(kind, key, replaceIndex = null) {
     if (kind === 'die') {
       const spec = this.run.market.dice[key];
-      if (spec?.unique && (this.run.uniques?.length || 0) >= 3 && replaceIndex == null) {
+      if (spec?.unique && (this.run.uniques?.length || 0) >= maxUniques(this.run) && replaceIndex == null) {
         this.promptBreakUnique(key);
         return;
       }
@@ -726,8 +727,8 @@ export class MarketUI {
             <span class="replace-incoming-price">${coins(price)}</span>
           </div>
 
-          <section class="plate-tier" aria-label="${t('Tus 3 dados únicos')}">
-            <h3 class="shelf-tier-label">${t('Tus 3 dados únicos')}</h3>
+          <section class="plate-tier" aria-label="${maxUniques(this.run) < 3 ? t('Dados únicos en posesión') : t('Tus 3 dados únicos')}">
+            <h3 class="shelf-tier-label">${maxUniques(this.run) < 3 ? t('Dados únicos en posesión') : t('Tus 3 dados únicos')}</h3>
             <div class="replace-owned-grid">
               ${this.run.uniques.map((u, i) => {
                 const uDef = uniqueDice[u.unique];

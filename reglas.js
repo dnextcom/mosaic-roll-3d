@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-62';
-import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-62';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-63';
+import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-63';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 80, 105, 130, 155, 178, 205, 232, 262, 295, 330, 370];
@@ -9,8 +9,8 @@ export const difficulties = [
   { level: 1, name: 'Esmalte de cobre', title: 'Puntos +20%', text: 'La exigencia aumenta (+20% en metas) y aparecen casillas especiales en el tablero.' },
   { level: 2, name: 'Esmalte de plata', title: 'Economía austera', text: 'Menos oro en el zoco (~30% menos de recompensa base y turnos sobrantes a la mitad).' },
   { level: 3, name: 'Esmalte de oro', title: 'Horno de pago', text: 'Cocer una mejora en el horno cuesta 3 de oro. El horno se puede saltar.' },
-  { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +44%', text: 'Las metas suben otro +20% acumulativo y pueden salir hasta 2 casillas especiales.' },
-  { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Solo 1 cincel inicial por mosaico y los jefes exigen un +15% de puntos adicional.' },
+  { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +32%', text: 'Las metas suben otro +10% acumulativo y pueden salir hasta 2 casillas especiales.' },
+  { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Máximo 4 azulejos de poder (en vez de 5) y 2 dados únicos (en vez de 3).' },
 ];
 
 export const cellMods = {
@@ -126,6 +126,8 @@ function ensureBoss(state, stage, random) {
 const has = (state, key) => state.powers.includes(key) && !(bossKey(state) === 'slumber' && state.bossData?.asleep?.includes(key));
 const handLimit = state => bossKey(state) === 'scarcity' ? handSize - 1 : handSize;
 export const tileLimit = 5;
+export const maxTiles = state => ((state?.difficulty ?? 0) >= 5 ? 4 : tileLimit);
+export const maxUniques = state => ((state?.difficulty ?? 0) >= 5 ? 2 : 3);
 export const isFresh = die => Boolean(die && !die.fixed);
 export const comboPoints = { line: 3, pair: 6, trio: 12, quartet: 23, straight: 10, longStraight: 17, panel: 10, mono: .4, chromatic: .25 };
 
@@ -143,8 +145,7 @@ export function stageAt(index, difficulty = 0, boss = null) {
   const rows = group === 0 ? 2 : group < 3 ? 3 : 4;
   let goal = campaignGoals[index] ?? 415 + (index - campaignLength) * 45;
   if (difficulty >= 1) goal = Math.round(goal * 1.20);
-  if (difficulty >= 4) goal = Math.round(goal * 1.20);
-  if (difficulty >= 5 && isBossStage(index)) goal = Math.round(goal * 1.15);
+  if (difficulty >= 4) goal = Math.round(goal * 1.10);
   if (boss?.key === 'wall') goal = Math.round(goal * 1.35);
   return { name: names[index % names.length], cols, rows, goal, turns: index < 6 ? 4 : 5 };
 }
@@ -225,8 +226,7 @@ function startStage(state, random) {
   state.goal = stage.goal;
   state.points = state.lastScore = 0;
   state.turns = state.maxTurns = stage.turns - (bossKey(state) === 'hourglass' ? 1 : 0);
-  const baseChisels = (state.difficulty ?? 0) >= 5 ? 1 : 2;
-  state.chisels = baseChisels + (has(state, 'chisel') ? 1 : 0);
+  state.chisels = 2 + (has(state, 'chisel') ? 1 : 0);
   state.chiselCount = 0;
   // The short-handed boss sends the fourth die of the tray back to the bag.
   if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
@@ -273,7 +273,7 @@ export function newRun(deck = 'classic', difficulty = 0, random = Math.random) {
   let uniques = [];
   let bag;
   if (deck === 'relics') {
-    uniques = choose(Object.keys(uniqueDice), 3, random).map(uniqueDie);
+    uniques = choose(Object.keys(uniqueDice), maxUniques({ difficulty }), random).map(uniqueDie);
     bag = classicGlazes.map(() => plainDie(marble, [1, 2, 3, 4, 5, 6]));
   } else {
     bag = decks[deck].start(random);
@@ -781,7 +781,7 @@ export function continueEndless(state, random = Math.random) {
 export function canBuy(state, kind, key) {
   if (state.phase !== 'shop') return false;
   if (kind === 'tile') return state.market.tiles.includes(key) && !state.powers.includes(key) &&
-    state.powers.length < tileLimit && state.gold >= powers[key].price;
+    state.powers.length < maxTiles(state) && state.gold >= powers[key].price;
   const item = state.market.dice[key];
   if (!item || state.market.purchased.includes(key)) return false;
   if (item.combo) return state.gold >= item.price;
@@ -807,11 +807,13 @@ export function buy(state, kind, key, replaceIndex = null) {
       state.market.purchased.push(key);
       state.history.push({ stage: state.stage, action: 'Mejora de combo', item: `${comboCatalog[item.combo].name} Niv. ${state.comboLevels[item.combo]}`, gold: -item.price });
     } else if (item.unique) {
+      const limit = maxUniques(state);
+      if (state.uniques.length >= limit && (replaceIndex == null || replaceIndex < 0 || replaceIndex >= state.uniques.length)) return false;
       const price = rarities[item.rarity].price;
       state.gold -= price;
-      if (state.uniques.length < 3) {
+      if (state.uniques.length < limit) {
         state.uniques.push({ ...item, faces: [...item.faces] });
-      } else if (replaceIndex != null && replaceIndex >= 0 && replaceIndex < 3) {
+      } else {
         state.uniques[replaceIndex] = { ...item, faces: [...item.faces] };
       }
       state.market.purchased.push(key);
@@ -924,7 +926,7 @@ export function validSave(state) {
       !validBossData(state.bossData, state.board.length) ||
       !Array.isArray(state.hand) || state.hand.length !== handSize || !Array.isArray(state.bag) || !Array.isArray(state.powers) ||
       !Array.isArray(state.results) || !Array.isArray(state.forgeHand) || !state.powers.every(key => hasOwn(powers, key)) ||
-      state.powers.length > tileLimit || state.results.length !== state.stage + (['shop', 'won'].includes(state.phase) ? 1 : 0) || dieCount(state) < handSize ||
+      state.powers.length > maxTiles(state) || state.results.length !== state.stage + (['shop', 'won'].includes(state.phase) ? 1 : 0) || dieCount(state) < handSize ||
       typeof state.endless !== 'boolean' || state.phase === 'won' && (state.stage !== campaignLength - 1 || state.endless) ||
       !Array.isArray(state.orders) || !state.orders.every(key => orders.some(order => order.key === key)) ||
       !Array.isArray(state.history) || !state.history.every(entry => entry && Number.isSafeInteger(entry.stage) && entry.stage >= 0 &&
@@ -933,7 +935,7 @@ export function validSave(state) {
       !state.comboLevels || typeof state.comboLevels !== 'object' ||
       !state.comboCounts || typeof state.comboCounts !== 'object' ||
       !Number.isInteger(state.chiselCount) || state.chiselCount < 0 ||
-      !Array.isArray(state.uniques) || state.uniques.length > 3) return false;
+      !Array.isArray(state.uniques) || state.uniques.length > maxUniques(state)) return false;
   const active = [...state.board, ...state.hand].filter(Boolean);
   return state.bag.every(spec => spec === null || validSpec(spec)) &&
     (state.phase !== 'shop' || (Array.isArray(state.market?.dice) && state.market.dice.every(validSpec) && Array.isArray(state.market.tiles) &&
