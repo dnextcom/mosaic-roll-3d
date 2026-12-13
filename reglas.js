@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-63';
-import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-63';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-64';
+import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-64';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 80, 105, 130, 155, 178, 205, 232, 262, 295, 330, 370];
@@ -10,7 +10,7 @@ export const difficulties = [
   { level: 2, name: 'Esmalte de plata', title: 'Economía austera', text: 'Menos oro en el zoco (~30% menos de recompensa base y turnos sobrantes a la mitad).' },
   { level: 3, name: 'Esmalte de oro', title: 'Horno de pago', text: 'Cocer una mejora en el horno cuesta 3 de oro. El horno se puede saltar.' },
   { level: 4, name: 'Lapislázuli imperial', title: 'Puntos +32%', text: 'Las metas suben otro +10% acumulativo y pueden salir hasta 2 casillas especiales.' },
-  { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Máximo 4 azulejos de poder (en vez de 5) y 2 dados únicos (en vez de 3).' },
+  { level: 5, name: 'Rubí del Sultán', title: 'Juicio del Sultán', text: 'Máximo 4 azulejos de poder, 2 dados únicos y solo 1 receta en el horno.' },
 ];
 
 export const cellMods = {
@@ -675,7 +675,7 @@ function openShop(state, random) {
   const turnGold = diff >= 2 ? (has(state, 'patience') ? state.turns : Math.floor(state.turns / 2)) : state.turns * (has(state, 'patience') ? 2 : 1);
   const bossGold = bossAt(state) ? (diff >= 2 ? Math.ceil(BOSS_GOLD / 2) : BOSS_GOLD) : 0;
   state.gold += baseGold + turnGold + bossGold;
-  state.market = market(state.stage, state.powers, random, state.bag, state.uniques, state.comboLevels);
+  state.market = market(state.stage, state.powers, random, state.bag, state.uniques, state.comboLevels, diff);
   ensureBoss(state, state.stage + 1, random);
   const held = state.hand.filter(die => die && !state.bag[die.id]?.unique).map(die => die.id);
   const rest = state.bag.flatMap((spec, id) => spec && !spec.unique && !held.includes(id) ? [id] : []);
@@ -937,11 +937,12 @@ export function validSave(state) {
       !Number.isInteger(state.chiselCount) || state.chiselCount < 0 ||
       !Array.isArray(state.uniques) || state.uniques.length > maxUniques(state)) return false;
   const active = [...state.board, ...state.hand].filter(Boolean);
+  const expectedOven = (state.difficulty ?? 0) >= 5 ? 1 : 2;
   return state.bag.every(spec => spec === null || validSpec(spec)) &&
     (state.phase !== 'shop' || (Array.isArray(state.market?.dice) && state.market.dice.every(validSpec) && Array.isArray(state.market.tiles) &&
       state.market.tiles.every(key => hasOwn(powers, key)) && Array.isArray(state.market.purchased) && state.forgeHand.every(id => state.bag[id]) &&
-      typeof state.market.forged === 'boolean' && Array.isArray(state.market.oven) && state.market.oven.length === 2 &&
-      new Set(state.market.oven).size === 2 && state.market.oven.every(key => hasOwn(upgrades, key))));
+      typeof state.market.forged === 'boolean' && Array.isArray(state.market.oven) && state.market.oven.length === expectedOven &&
+      new Set(state.market.oven).size === expectedOven && state.market.oven.every(key => hasOwn(upgrades, key))));
 }
 
 export function restoreRun(old, random = Math.random) {
@@ -955,8 +956,9 @@ export function restoreRun(old, random = Math.random) {
     const uniqueRack = Array.isArray(old.uniqueRack) ? old.uniqueRack : Array(3).fill(null);
     let market = old.market;
     if (old.phase === 'shop' && market) {
-      const oven = Array.isArray(market.oven) && market.oven.every(k => hasOwn(upgrades, k)) && market.oven.length === 2
-        ? market.oven : ovenOffers(random);
+      const expectedOven = difficulty >= 5 ? 1 : 2;
+      const oven = Array.isArray(market.oven) && market.oven.every(k => hasOwn(upgrades, k)) && market.oven.length === expectedOven
+        ? market.oven : ovenOffers(random, expectedOven);
       market = { ...market, forged: Boolean(market.forged), oven };
     }
     const state = { ...old, version: 7, difficulty, comboLevels, comboCounts, chiselCount, uniques, uniqueRack, market };

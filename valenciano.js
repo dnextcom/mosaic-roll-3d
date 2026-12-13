@@ -545,7 +545,7 @@ export default {
   "Las metas suben otro +10% acumulativo y pueden salir hasta 2 casillas especiales.": "Les metes pugen un altre +10% acumulatiu i poden eixir fins a 2 caselles especials.",
   "Rubí del Sultán": "Robí del Sultà",
   "Juicio del Sultán": "Judici del Sultà",
-  "Máximo 4 azulejos de poder (en vez de 5) y 2 dados únicos (en vez de 3).": "Màxim 4 taulells de poder (en lloc de 5) i 2 daus únics (en lloc de 3).",
+  "Máximo 4 azulejos de poder, 2 dados únicos y solo 1 receta en el horno.": "Màxim 4 taulells de poder, 2 daus únics i només 1 recepta al forn.",
   "Supera la campaña con la {0} para desbloquear.": "Supera la campanya amb la {0} per a desbloquejar.",
   "¡Has desbloqueado la {0}!": "Has desbloquejat la {0}!",
   "¡Nueva dificultad desbloqueada para {0}!": "Nova dificultat desbloquejada per a {0}!",

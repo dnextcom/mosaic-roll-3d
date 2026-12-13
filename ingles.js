@@ -548,7 +548,7 @@ export default {
   "Las metas suben otro +10% acumulativo y pueden salir hasta 2 casillas especiales.": "Score goals rise another 10% cumulatively and up to 2 special tiles can appear.",
   "Rubí del Sultán": "Sultan's ruby",
   "Juicio del Sultán": "Sultan's judgment",
-  "Máximo 4 azulejos de poder (en vez de 5) y 2 dados únicos (en vez de 3).": "Maximum of 4 power tiles (instead of 5) and 2 unique dice (instead of 3).",
+  "Máximo 4 azulejos de poder, 2 dados únicos y solo 1 receta en el horno.": "Maximum of 4 power tiles, 2 unique dice, and only 1 recipe in the kiln.",
   "Supera la campaña con la {0} para desbloquear.": "Beat the campaign with the {0} to unlock.",
   "¡Has desbloqueado la {0}!": "You unlocked the {0}!",
   "¡Nueva dificultad desbloqueada para {0}!": "New difficulty unlocked for {0}!",

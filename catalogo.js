@@ -1,4 +1,4 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-63';
+import { uniqueDice } from './unicos.js?v=esmaltes-64';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
@@ -207,7 +207,7 @@ export function choose(items, count, random) {
   return result;
 }
 
-export const ovenOffers = random => choose(Object.keys(upgrades), 2, random);
+export const ovenOffers = (random, count = 2) => choose(Object.keys(upgrades), count, random);
 
 export function stockDie(rarity, random, glaze = pick(basicColors, random)) {
   const die = colorDie(glaze);
@@ -231,7 +231,7 @@ export function stockDie(rarity, random, glaze = pick(basicColors, random)) {
   return die;
 }
 
-export function market(stage, owned, random, bag = [], uniques = [], comboLevels = {}) {
+export function market(stage, owned, random, bag = [], uniques = [], comboLevels = {}, difficulty = 0) {
   const ownedUniques = new Set([...bag.map(spec => spec?.unique), ...uniques.map(spec => spec?.unique)].filter(Boolean));
   const availableUniques = Object.keys(uniqueDice).filter(key => !ownedUniques.has(key));
   
@@ -271,7 +271,7 @@ export function market(stage, owned, random, bag = [], uniques = [], comboLevels
     }
     tiles.push(chosen);
   }
-  return { dice: exhibits, tiles, oven: ovenOffers(random), forged: false, purchased: [] };
+  return { dice: exhibits, tiles, oven: ovenOffers(random, difficulty >= 5 ? 1 : 2), forged: false, purchased: [] };
 }
 
 export function canEnchant(spec, key, color) {

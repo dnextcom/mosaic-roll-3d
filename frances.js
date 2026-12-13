@@ -632,7 +632,7 @@ export default {
   "Las metas suben otro +10% acumulativo y pueden salir hasta 2 casillas especiales.": "Les objectifs augmentent encore de 10 % de manière cumulative et jusqu'à 2 cases spéciales peuvent apparaître.",
   "Rubí del Sultán": "Rubis du Sultan",
   "Juicio del Sultán": "Jugement du Sultan",
-  "Máximo 4 azulejos de poder (en vez de 5) y 2 dados únicos (en vez de 3).": "Maximum 4 faïences de pouvoir (au lieu de 5) et 2 dés uniques (au lieu de 3).",
+  "Máximo 4 azulejos de poder, 2 dados únicos y solo 1 receta en el horno.": "Maximum 4 faïences de pouvoir, 2 dés uniques et 1 seule recette dans le four.",
   "Supera la campaña con la {0} para desbloquear.": "Terminez la campagne avec la {0} pour débloquer.",
   "¡Has desbloqueado la {0}!": "Vous avez débloqué la {0} !",
   "¡Nueva dificultad desbloqueada para {0}!": "Nouvelle difficulté débloquée pour {0} !",
