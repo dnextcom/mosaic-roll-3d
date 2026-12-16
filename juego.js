@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-65';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-65';
-import { furnish } from './decorado.js?v=esmaltes-65';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-65';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-65';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-65';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-66';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-66';
+import { furnish } from './decorado.js?v=esmaltes-66';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-66';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-66';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-66';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-65';
-import { uniqueDice } from './unicos.js?v=esmaltes-65';
-import { MarketUI } from './mercado.js?v=esmaltes-65';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-65';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-65';
-import { Music } from './musica.js?v=esmaltes-65';
-import { createGamepadController } from './mando.js?v=esmaltes-65';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-65';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-66';
+import { uniqueDice } from './unicos.js?v=esmaltes-66';
+import { MarketUI } from './mercado.js?v=esmaltes-66';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-66';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-66';
+import { Music } from './musica.js?v=esmaltes-66';
+import { createGamepadController } from './mando.js?v=esmaltes-66';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-66';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -831,9 +831,26 @@ function canTarget(cell) {
   return selected >= HAND ? canPlace(run, selected - HAND, cell) : canMove(run, selected, cell);
 }
 
+function updateBreakButton() {
+  const button = $('break-stone');
+  if (!button) return;
+  const show = Boolean(run && table && ready() && armed >= 0 && armed < HAND && run.board[armed]?.stone && run.chisels > 0);
+  button.hidden = !show;
+  if (!show) return;
+  const pos = table.projectBoardCell(armed, .92);
+  if (!pos) { button.hidden = true; return; }
+  const maxX = Math.max(8, table.width - button.offsetWidth / 2 - 8);
+  const x = Math.min(maxX, Math.max(button.offsetWidth / 2 + 8, pos.x));
+  const y = Math.min(Math.max(46, table.height - 20), Math.max(button.offsetHeight + 12, pos.y));
+  button.style.left = `${Math.round(x)}px`;
+  button.style.top = `${Math.round(y)}px`;
+}
+
 function updateFocus() {
   const cell = hovered >= 0 && hovered < HAND && (canTarget(hovered) || run.board[hovered]?.stone && run.chisels) ? hovered : focused;
-  table.focus(selected, cell);
+  const armedCell = armed >= 0 && armed < HAND && run.board[armed]?.stone && run.chisels > 0 ? armed : -1;
+  table.focus(selected, cell, armedCell);
+  updateBreakButton();
   if (!pointer && !pinned && playing) {
     const inspectCell = hasCellTip(run, cell) ? cell : -1;
     if (inspectCell >= 0) showCell(inspectCell);
@@ -1784,6 +1801,10 @@ $('collection-button').addEventListener('click', () => showCollection());
 $('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); showCell(-1); });
 $('die-tooltip').addEventListener('click', () => { $('die-tooltip').hidden = true; });
 $('recall').addEventListener('click', returnDie);
+$('break-stone').addEventListener('click', () => {
+  if (!ready() || armed < 0 || !run.board[armed]?.stone) return;
+  applyCell(armed, true);
+});
 $('skip-score').addEventListener('click', () => finishScore());
 $('confirm').addEventListener('click', scoreTurn);
 $('codex-toggle').addEventListener('click', () => setCodex(!codexOpen));
@@ -2081,6 +2102,7 @@ function populatePatio() {
   try {
     const art = new DiceArt({ matte: true });
     table = new Table(canvas, $('world-labels'), art);
+    table.onLayout = updateBreakButton;
     await table.load();
     // The workshop around the table loads after the game is playable; a failure leaves the bare bench.
     furnish(table).catch(error => console.warn('Workshop decoration unavailable', error));

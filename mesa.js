@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-65';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-66';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-65';
-import { projectBoard } from './unicos.js?v=esmaltes-65';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-65';
-import { stainedTarget } from './reglas.js?v=esmaltes-65';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-66';
+import { projectBoard } from './unicos.js?v=esmaltes-66';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-66';
+import { stainedTarget } from './reglas.js?v=esmaltes-66';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -177,6 +177,8 @@ export class Table {
     this.cellModMaterials = new Map();
     this.selected = -1;
     this.focused = -1;
+    this.armed = -1;
+    this.onLayout = null;
     this.dirty = true;
     this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup);
     this.reset();
@@ -600,14 +602,17 @@ export class Table {
     this.dirty = true;
   }
 
-  focus(id, cell) {
-    if (this.selected === id && this.focused === cell) return;
+  focus(id, cell, armed = -1) {
+    if (this.selected === id && this.focused === cell && this.armed === armed) return;
     this.selected = id;
     this.focused = cell;
+    this.armed = armed;
     const isBoard = cell >= 0 && cell < this.cells.length;
     const isHand = cell >= HAND && cell < HAND + 4;
     const isUnique = cell >= UNIQUE && cell < UNIQUE + 3;
     this.focusRing.visible = isBoard || isHand || isUnique;
+    const ringMat = armed >= 0 && armed === cell ? this.gold : this.aqua;
+    for (const edge of this.focusRing.children) edge.material = ringMat;
     if (isBoard) {
       this.focusRing.position.copy(this.cell(cell));
       this.focusRing.position.y = .366;
@@ -935,6 +940,19 @@ export class Table {
       reserved.push({ x, y, width, height });
       tag.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     }
+    this.onLayout?.();
+  }
+
+  projectBoardCell(cell, offsetY = .85) {
+    if (cell < 0 || cell >= this.cells.length || !this.width || !this.height) return null;
+    const anchor = this.cell(cell);
+    anchor.y += offsetY;
+    const screen = anchor.project(this.camera);
+    if (screen.z < -1 || screen.z > 1) return null;
+    return {
+      x: (screen.x + 1) / 2 * this.width,
+      y: (1 - screen.y) / 2 * this.height,
+    };
   }
 
   spawnShatter(piece, now) {
@@ -1011,7 +1029,16 @@ export class Table {
         at.y += Math.sin(t * Math.PI) * .28;
       } else {
         piece.mesh.quaternion.copy(piece.rotation);
-        if (piece.id === this.selected && this.focused >= 0 && this.focused < this.cells.length) {
+        let armedStone = false;
+        if (this.armed >= 0 && piece.id === this.armed && piece.stone) {
+          armedStone = true;
+          at.y += .22 + Math.sin(now * 0.011) * 0.025;
+          at.x += Math.sin(now * 0.043) * 0.014;
+          at.z += Math.cos(now * 0.037) * 0.014;
+          piece.mesh.rotateZ(Math.sin(now * 0.029) * 0.045);
+          piece.mesh.rotateX(Math.cos(now * 0.025) * 0.035);
+          moving = true;
+        } else if (piece.id === this.selected && this.focused >= 0 && this.focused < this.cells.length) {
           const hoverAt = this.destination(this.focused);
           hoverAt.y += .30 + Math.sin(now * 0.007) * 0.035;
           at.copy(old).lerp(hoverAt, 0.38);
@@ -1019,13 +1046,14 @@ export class Table {
         } else if (piece.id === this.selected) {
           at.y += .16;
         }
-        piece.mesh.scale.setScalar(piece.size * (this.lit.has(piece.id) ? 1.095 : 1));
+        piece.mesh.scale.setScalar(piece.size * (armedStone || this.lit.has(piece.id) ? 1.095 : 1));
       }
       if (t < 1 || !at.equals(old)) moving = true;
       old.copy(at);
     }
     if (this.focusRing.visible) {
-      this.focusRing.scale.setScalar(1 + Math.sin(now * 0.008) * 0.03);
+      const armedRing = this.armed >= 0 && this.armed === this.focused;
+      this.focusRing.scale.setScalar(1 + Math.sin(now * (armedRing ? 0.012 : 0.008)) * (armedRing ? 0.055 : 0.03));
       moving = true;
     }
     for (const [id, piece] of this.extras) {

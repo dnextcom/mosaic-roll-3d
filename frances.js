@@ -36,6 +36,7 @@ export default {
   "Bolsa y azulejos": "Sac et faïences",
   "Sonido": "Son",
   "Retirar": "Rappeler",
+  "Romper": "Casser",
   "Jugada": "Coup",
   "Saltar": "Passer",
   "Puntuar la jugada": "Valider le coup",

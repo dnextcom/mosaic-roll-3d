@@ -36,6 +36,7 @@ export default {
   "Bolsa y azulejos": "Bossa i taulells",
   "Sonido": "So",
   "Retirar": "Retirar",
+  "Romper": "Trencar",
   "Jugada": "Jugada",
   "Saltar": "Saltar",
   "Puntuar la jugada": "Puntuar la jugada",

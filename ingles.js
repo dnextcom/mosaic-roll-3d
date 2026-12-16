@@ -36,6 +36,7 @@ export default {
   "Bolsa y azulejos": "Bag and tiles",
   "Sonido": "Sound",
   "Retirar": "Recall",
+  "Romper": "Break",
   "Jugada": "Play",
   "Saltar": "Skip",
   "Puntuar la jugada": "Score this play",
