@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-66';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-66';
-import { furnish } from './decorado.js?v=esmaltes-66';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-66';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-66';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-66';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-67';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-67';
+import { furnish } from './decorado.js?v=esmaltes-67';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-67';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-67';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-67';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-66';
-import { uniqueDice } from './unicos.js?v=esmaltes-66';
-import { MarketUI } from './mercado.js?v=esmaltes-66';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-66';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-66';
-import { Music } from './musica.js?v=esmaltes-66';
-import { createGamepadController } from './mando.js?v=esmaltes-66';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-66';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-67';
+import { uniqueDice } from './unicos.js?v=esmaltes-67';
+import { MarketUI } from './mercado.js?v=esmaltes-67';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-67';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-67';
+import { Music } from './musica.js?v=esmaltes-67';
+import { createGamepadController } from './mando.js?v=esmaltes-67';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-67';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -78,7 +78,8 @@ let selected = -1, focused = -1, hovered = -1;
 let tooltip = -1, tooltipPlate = -1, tooltipCell = -1, pinned = false;
 let pointer = null, lockUntil = 0;
 // Stone cell waiting for a confirming second tap on touch screens.
-let armed = -1;
+let armed = -1, armedAt = 0;
+const ARM_DEBOUNCE = 280;
 // Time at which the end-of-mosaic screen opens, after the celebration banner.
 let pendingOutcome = 0;
 let codexOpen = false;
@@ -221,15 +222,55 @@ function vibrate(pattern = [15]) {
   }
 }
 
+function playChipSfx(ctx, speedMult, vol) {
+  const now = ctx.currentTime;
+  for (const [wave, f0, f1, dur, gainPeak, delay] of [
+    ['triangle', 1380, 460, .065, .075, 0],
+    ['triangle', 250, 78, .12, .09, .012],
+  ]) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(f0, now + delay);
+    osc.frequency.exponentialRampToValueAtTime(f1, now + delay + dur * speedMult);
+    gain.gain.setValueAtTime(.001, now + delay);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainPeak * vol), now + delay + .006);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + delay + dur * speedMult);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now + delay);
+    osc.stop(now + delay + dur * speedMult + .01);
+  }
+  const length = Math.max(1, Math.floor(ctx.sampleRate * .14 * speedMult));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 1.8);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1950, now);
+  filter.frequency.exponentialRampToValueAtTime(980, now + .14 * speedMult);
+  filter.Q.value = 1.4;
+  const nGain = ctx.createGain();
+  nGain.gain.setValueAtTime(Math.max(0.0001, .11 * vol), now);
+  nGain.gain.exponentialRampToValueAtTime(.0001, now + .14 * speedMult);
+  src.connect(filter).connect(nGain).connect(ctx.destination);
+  src.start(now);
+}
+
 function note(type) {
   if (muted || !window.AudioContext || sfxVolume <= 0) return;
   try {
     if (!sound) sound = new AudioContext();
     if (sound.state === 'suspended') sound.resume().catch(() => {});
-    const cues = { pick: [840], place: [560, 1280], chip: [285, 153], roll: [388, 551, 434, 661],
+    const speedMult = fastSpeed ? 0.75 : 1;
+    if (type === 'chip') {
+      playChipSfx(sound, speedMult, sfxVolume);
+      return;
+    }
+    const cues = { pick: [840], place: [560, 1280], roll: [388, 551, 434, 661],
       count: [574], color: [733, 890], score: [392, 523, 659, 784], forge: [262, 392, 523, 659, 784, 1047],
       levelUp: [523, 659, 784, 1047, 1318] };
-    const speedMult = fastSpeed ? 0.75 : 1;
     const interval = (type === 'levelUp' ? .09 : type === 'forge' ? .115 : type === 'score' ? .075 : .037) * speedMult;
     cues[type].forEach((frequency, index) => {
       const time = sound.currentTime + index * interval;
@@ -837,11 +878,14 @@ function updateBreakButton() {
   const show = Boolean(run && table && ready() && armed >= 0 && armed < HAND && run.board[armed]?.stone && run.chisels > 0);
   button.hidden = !show;
   if (!show) return;
-  const pos = table.projectBoardCell(armed, .92);
+  const pos = table.projectBoardCell(armed, 1.48);
   if (!pos) { button.hidden = true; return; }
+  const crown = $('crown');
+  const crownBottom = crown ? crown.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top : 0;
+  const minY = Math.max(button.offsetHeight + 12, crownBottom + button.offsetHeight + 8);
   const maxX = Math.max(8, table.width - button.offsetWidth / 2 - 8);
   const x = Math.min(maxX, Math.max(button.offsetWidth / 2 + 8, pos.x));
-  const y = Math.min(Math.max(46, table.height - 20), Math.max(button.offsetHeight + 12, pos.y));
+  const y = Math.min(Math.max(minY, table.height - 20), Math.max(minY, pos.y));
   button.style.left = `${Math.round(x)}px`;
   button.style.top = `${Math.round(y)}px`;
 }
@@ -1689,11 +1733,12 @@ canvas.addEventListener('pointerup', event => {
   if (!gesture.orbit && !gesture.moved && gesture.plate != null) {
     openPlatesList();
   } else if (!gesture.orbit && !gesture.moved && ready()) {
+    const now = performance.now();
     const stone = gesture.target >= 0 && gesture.target < HAND && Boolean(run.board[gesture.target]?.stone);
     const wasArmed = armed;
-    const confirmed = wasArmed === gesture.target;
+    const confirmed = wasArmed === gesture.target && (!gesture.touch || now - armedAt >= ARM_DEBOUNCE);
     armed = -1;
-    if (wasArmed >= 0 && !confirmed) render();
+    if (wasArmed >= 0 && !confirmed && !(stone && gesture.touch)) render();
     if (gesture.drag) {
       const target = table.pick(event.clientX, event.clientY, selected >= HAND || selected >= UNIQUE);
       const accepted = (target >= HAND && target < POWER) || target >= UNIQUE ? returnDie() : applyCell(target, false);
@@ -1703,7 +1748,10 @@ canvas.addEventListener('pointerup', event => {
       selected = -1;
       if (run.chisels) {
         armed = focused = gesture.target;
-        note('pick');
+        if (wasArmed !== gesture.target) {
+          armedAt = now;
+          note('pick');
+        }
       }
       render();
       if (!run.chisels) $('hint').textContent = t('Has agotado las cargas del cincel.');
@@ -1801,8 +1849,10 @@ $('collection-button').addEventListener('click', () => showCollection());
 $('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); showCell(-1); });
 $('die-tooltip').addEventListener('click', () => { $('die-tooltip').hidden = true; });
 $('recall').addEventListener('click', returnDie);
-$('break-stone').addEventListener('click', () => {
+$('break-stone').addEventListener('click', event => {
+  event.stopPropagation();
   if (!ready() || armed < 0 || !run.board[armed]?.stone) return;
+  if (performance.now() - armedAt < ARM_DEBOUNCE) return;
   applyCell(armed, true);
 });
 $('skip-score').addEventListener('click', () => finishScore());
