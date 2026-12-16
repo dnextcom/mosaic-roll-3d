@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-67';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-67';
-import { furnish } from './decorado.js?v=esmaltes-67';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-67';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-67';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-67';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-68';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-68';
+import { furnish } from './decorado.js?v=esmaltes-68';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-68';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-68';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-68';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-67';
-import { uniqueDice } from './unicos.js?v=esmaltes-67';
-import { MarketUI } from './mercado.js?v=esmaltes-67';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-67';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-67';
-import { Music } from './musica.js?v=esmaltes-67';
-import { createGamepadController } from './mando.js?v=esmaltes-67';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-67';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-68';
+import { uniqueDice } from './unicos.js?v=esmaltes-68';
+import { MarketUI } from './mercado.js?v=esmaltes-68';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-68';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-68';
+import { Music } from './musica.js?v=esmaltes-68';
+import { createGamepadController } from './mando.js?v=esmaltes-68';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-68';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -225,8 +225,9 @@ function vibrate(pattern = [15]) {
 function playChipSfx(ctx, speedMult, vol) {
   const now = ctx.currentTime;
   for (const [wave, f0, f1, dur, gainPeak, delay] of [
-    ['triangle', 1380, 460, .065, .075, 0],
-    ['triangle', 250, 78, .12, .09, .012],
+    ['triangle', 1420, 480, .09, .20, 0],
+    ['triangle', 520, 165, .13, .16, .006],
+    ['triangle', 240, 68, .17, .28, .012],
   ]) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -234,26 +235,26 @@ function playChipSfx(ctx, speedMult, vol) {
     osc.frequency.setValueAtTime(f0, now + delay);
     osc.frequency.exponentialRampToValueAtTime(f1, now + delay + dur * speedMult);
     gain.gain.setValueAtTime(.001, now + delay);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainPeak * vol), now + delay + .006);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainPeak * vol), now + delay + .007);
     gain.gain.exponentialRampToValueAtTime(.0001, now + delay + dur * speedMult);
     osc.connect(gain).connect(ctx.destination);
     osc.start(now + delay);
     osc.stop(now + delay + dur * speedMult + .01);
   }
-  const length = Math.max(1, Math.floor(ctx.sampleRate * .14 * speedMult));
+  const length = Math.max(1, Math.floor(ctx.sampleRate * .18 * speedMult));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 1.8);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 1.5);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const filter = ctx.createBiquadFilter();
   filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(1950, now);
-  filter.frequency.exponentialRampToValueAtTime(980, now + .14 * speedMult);
-  filter.Q.value = 1.4;
+  filter.frequency.setValueAtTime(1650, now);
+  filter.frequency.exponentialRampToValueAtTime(780, now + .18 * speedMult);
+  filter.Q.value = 0.85;
   const nGain = ctx.createGain();
-  nGain.gain.setValueAtTime(Math.max(0.0001, .11 * vol), now);
-  nGain.gain.exponentialRampToValueAtTime(.0001, now + .14 * speedMult);
+  nGain.gain.setValueAtTime(Math.max(0.0001, .34 * vol), now);
+  nGain.gain.exponentialRampToValueAtTime(.0001, now + .18 * speedMult);
   src.connect(filter).connect(nGain).connect(ctx.destination);
   src.start(now);
 }
