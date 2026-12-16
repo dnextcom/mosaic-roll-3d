@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-64';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-65';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-64';
-import { projectBoard } from './unicos.js?v=esmaltes-64';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-64';
-import { stainedTarget } from './reglas.js?v=esmaltes-64';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-65';
+import { projectBoard } from './unicos.js?v=esmaltes-65';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-65';
+import { stainedTarget } from './reglas.js?v=esmaltes-65';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -146,6 +146,10 @@ export class Table {
     this.dragPlane = new THREE.Plane(yAxis, -1.16);
     this.board = new THREE.Group();
     this.effects = new THREE.Group();
+    this.shatterGroup = new THREE.Group();
+    this.shatters = [];
+    this.shardGeom = new THREE.DodecahedronGeometry(0.125, 0);
+    this.shardRingGeom = new THREE.RingGeometry(0.28, 0.42, 24);
     this.powerShelf = new THREE.Group();
     this.powerMeshes = [];
     this.powerEntries = [];
@@ -174,7 +178,7 @@ export class Table {
     this.selected = -1;
     this.focused = -1;
     this.dirty = true;
-    this.scene.add(this.board, this.effects, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup);
+    this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup);
     this.reset();
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(() => this.resize());
@@ -674,9 +678,10 @@ export class Table {
       if (dissolve && piece.id < HAND) {
         piece.from.copy(piece.mesh.position);
         piece.start = now;
-        piece.duration = 360;
+        piece.duration = 90;
         piece.removing = true;
         piece.dragged = false;
+        this.spawnShatter(piece, now);
       } else this.remove(die, piece);
     }
     for (const [die, id] of live) {
@@ -932,6 +937,50 @@ export class Table {
     }
   }
 
+  spawnShatter(piece, now) {
+    const origin = piece.from.clone();
+    const group = new THREE.Group();
+    const palette = piece.stone
+      ? [0xa39f94, 0x868278, 0xc2beb2, 0xf2ca63]
+      : [0xe9e1cf, 0xd4a94f, 0x9aa3b2, 0xf6ebd2];
+    const mats = palette.map(hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, metalness: hex === 0xf2ca63 ? 0.35 : 0.08 }));
+    const shards = [];
+    for (let i = 0; i < 12; i++) {
+      const mat = mats[i % mats.length];
+      const shard = new THREE.Mesh(this.shardGeom, mat);
+      const sx = 0.65 + Math.random() * 0.85, sy = 0.55 + Math.random() * 0.75, sz = 0.65 + Math.random() * 0.85;
+      shard.scale.set(sx, sy, sz);
+      const ang = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = 1.3 + Math.random() * 1.9;
+      shard.position.set(
+        origin.x + Math.cos(ang) * 0.14,
+        origin.y + (Math.random() - 0.3) * 0.16,
+        origin.z + Math.sin(ang) * 0.14
+      );
+      shard.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      shard.castShadow = true;
+      group.add(shard);
+      shards.push({
+        mesh: shard,
+        sx, sy, sz,
+        vx: Math.cos(ang) * spd,
+        vy: 2.4 + Math.random() * 2.2,
+        vz: Math.sin(ang) * spd,
+        wx: (Math.random() - 0.5) * 16,
+        wy: (Math.random() - 0.5) * 16,
+        wz: (Math.random() - 0.5) * 16,
+      });
+    }
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf7d070, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(this.shardRingGeom, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(origin.x, 0.37, origin.z);
+    group.add(ring);
+    this.shatterGroup.add(group);
+    this.shatters.push({ group, shards, mats, ring, ringMat, start: now, last: now, duration: 580 });
+    this.dirty = true;
+  }
+
   frame(now) {
     if (!this.canvas.clientWidth || !this.canvas.clientHeight) return;
     let moving = false;
@@ -943,9 +992,11 @@ export class Table {
       const at = piece.to.clone();
       if (piece.removing) {
         at.copy(piece.from);
-        at.y += t * .8;
-        piece.mesh.scale.setScalar(piece.size * (1 - t));
-        piece.mesh.quaternion.setFromAxisAngle(rollAxis, t * 2.4).multiply(piece.rotation);
+        const jolt = (Math.random() - 0.5) * 0.05;
+        at.x += jolt;
+        at.z -= jolt;
+        piece.mesh.scale.set(piece.size * (1 + t * 0.12), piece.size * (1 - t * 0.38), piece.size * (1 + t * 0.12));
+        piece.mesh.quaternion.copy(piece.rotation);
       } else if (piece.rolling && t < 1) {
         const bounce = t < .58 ? Math.sin(t / .58 * Math.PI) * .95
           : t < .82 ? Math.sin((t - .58) / .24 * Math.PI) * .32
@@ -1034,6 +1085,44 @@ export class Table {
         selected ? 0.88 : active ? (0.58 + shimmer * 0.26) : 0,
         -0.03
       );
+    }
+    if (this.shatters.length) {
+      for (let idx = this.shatters.length - 1; idx >= 0; idx--) {
+        const burst = this.shatters[idx];
+        const u = clamp((now - burst.start) / burst.duration, 0, 1);
+        const dt = Math.min(0.05, Math.max(0.001, (now - burst.last) / 1000));
+        burst.last = now;
+        if (u >= 1) {
+          this.shatterGroup.remove(burst.group);
+          burst.mats.forEach(m => m.dispose());
+          burst.ringMat.dispose();
+          this.shatters.splice(idx, 1);
+          this.dirty = true;
+          continue;
+        }
+        const ringT = Math.min(1, u / 0.45);
+        burst.ring.scale.setScalar(0.85 + ringT * 1.45);
+        burst.ringMat.opacity = 0.9 * (1 - ringT);
+        burst.ring.visible = ringT < 1;
+        const fade = u > 0.65 ? Math.max(0, (1 - u) / 0.35) : 1;
+        for (const s of burst.shards) {
+          s.vy -= 16 * dt;
+          s.mesh.position.x += s.vx * dt;
+          s.mesh.position.y += s.vy * dt;
+          s.mesh.position.z += s.vz * dt;
+          if (s.mesh.position.y < 0.40 && s.vy < 0) {
+            s.mesh.position.y = 0.40;
+            s.vy = Math.abs(s.vy) * 0.42;
+            s.vx *= 0.72;
+            s.vz *= 0.72;
+          }
+          s.mesh.rotation.x += s.wx * dt;
+          s.mesh.rotation.y += s.wy * dt;
+          s.mesh.rotation.z += s.wz * dt;
+          s.mesh.scale.set(s.sx * fade, s.sy * fade, s.sz * fade);
+        }
+        moving = true;
+      }
     }
     if (moving || this.dirty) {
       this.renderer.render(this.scene, this.camera);
