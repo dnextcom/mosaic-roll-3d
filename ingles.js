@@ -98,7 +98,7 @@ export default {
   "Casilla destruida": "Destroyed cell",
   "No se pueden colocar dados aquí. Las líneas y colores siguen contando.": "No dice can be placed here. Lines and colors still count.",
   "Portal": "Portal",
-  "Al puntuar, intercambia su contenido con el otro portal.": "After scoring, swaps its contents with the other portal.",
+  "Antes de puntuar, intercambia su contenido con el otro portal.": "Before scoring, swaps its contents with the other portal.",
   "Casilla petrificante": "Petrifying cell",
   "Convierte en piedra al instante cualquier dado colocado aquí.": "Instantly turns any die placed here into stone.",
   "Línea llena": "Full line",

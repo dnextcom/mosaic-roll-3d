@@ -1,7 +1,7 @@
 // Regression tests for saving and restoring runs (reglas.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newRun, buy, restoreRun, validSave } from '../reglas.js';
+import { newRun, buy, restoreRun, validSave, preview, commit, BOSS_EVERY } from '../reglas.js';
 import { uniqueDie, upgrades } from '../catalogo.js';
 import { uniqueDice } from '../unicos.js';
 
@@ -41,4 +41,23 @@ test('rechaza un historial con caras que no existen en ningún dado', () => {
   const saved = JSON.parse(JSON.stringify(run));
   saved.history.at(-1).faces = ['inventada', 99, 3, 4, 5, 6];
   assert.equal(validSave(saved), false);
+});
+
+test('los portales intercambian los dados antes de puntuar', () => {
+  const run = newRun('classic', 0, fixedRandom);
+  run.stage = BOSS_EVERY - 1;
+  run.bosses = [{ key: 'portal' }];
+  run.bossData = { portals: [0, 3] };
+  run.board = Array(6).fill(null);
+  run.board[3] = { id: 0, value: 4, color: 0, face: 3, fresh: true };
+  run.board[1] = { id: 1, value: 4, color: 1, face: 3, fresh: true };
+  run.board[2] = { id: 2, value: 4, color: 2, face: 3, fresh: true };
+
+  const pre = preview(run);
+  assert.ok(pre.numberSteps.some(s => s.combo === 'trio' && s.cells.join(',') === '0,1,2'));
+
+  const committed = commit(run, fixedRandom);
+  assert.ok(committed.numberSteps.some(s => s.combo === 'trio' && s.cells.join(',') === '0,1,2'));
+  assert.equal(run.board[0]?.value, 4);
+  assert.equal(run.board[3], null);
 });

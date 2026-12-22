@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-68';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-68';
-import { furnish } from './decorado.js?v=esmaltes-68';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-68';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-68';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-68';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-69';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-69';
+import { furnish } from './decorado.js?v=esmaltes-69';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-69';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-69';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-69';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-68';
-import { uniqueDice } from './unicos.js?v=esmaltes-68';
-import { MarketUI } from './mercado.js?v=esmaltes-68';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-68';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-68';
-import { Music } from './musica.js?v=esmaltes-68';
-import { createGamepadController } from './mando.js?v=esmaltes-68';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-68';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-69';
+import { uniqueDice } from './unicos.js?v=esmaltes-69';
+import { MarketUI } from './mercado.js?v=esmaltes-69';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-69';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-69';
+import { Music } from './musica.js?v=esmaltes-69';
+import { createGamepadController } from './mando.js?v=esmaltes-69';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-69';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -1025,7 +1025,7 @@ function showCell(cell, pin = false) {
     const info = {
       rift: { color: '#ef4444', name: 'Casilla destruida', text: 'No se pueden colocar dados aquí. Las líneas y colores siguen contando.' },
       nextRift: { color: '#ef4444', name: 'Grieta inminente', text: 'Esta casilla desaparecerá al inicio del próximo turno.' },
-      portal: { color: '#a855f7', name: 'Portal', text: 'Al puntuar, intercambia su contenido con el otro portal.' },
+      portal: { color: '#a855f7', name: 'Portal', text: 'Antes de puntuar, intercambia su contenido con el otro portal.' },
       petrify: { color: '#94a3b8', name: 'Casilla petrificante', text: 'Convierte en piedra al instante cualquier dado colocado aquí.' },
     }[bossCell];
     element.style.setProperty('--rarity', info.color);
@@ -1102,8 +1102,11 @@ function positionTooltip(element, anchor) {
 function scoreTurn() {
   if (!ready()) return;
   const gold = run.gold;
+  const portals = bossAt(run)?.key === 'portal' && run.bossData?.portals?.length === 2 ? [...run.bossData.portals] : null;
   const score = commit(run);
   if (!score) return;
+  const now = performance.now();
+  const portalSwapped = portals ? table.swapCells(portals[0], portals[1], now) : false;
   if (score.numberSteps.some(s => s.combo === 'panel') || score.colorSteps.some(s => s.combo === 'panel')) {
     unlockAchievement(ACHIEVEMENTS.fullPanel);
   }
@@ -1120,7 +1123,7 @@ function scoreTurn() {
   clearSelection();
   save();
   const speedMult = fastSpeed ? 0.6 : 1;
-  resolution = { score, gold, at: 0, next: performance.now(), base: 0, multi: 1, steps: [
+  resolution = { score, gold, at: 0, next: now + (portalSwapped && !reducedMotion.matches ? Math.round(280 * speedMult) : 0), base: 0, multi: 1, steps: [
     ...score.dieSteps.map(step => ({ ...step, phase: 'Dados', time: Math.round(330 * speedMult) })),
     ...score.numberSteps.map(step => ({ ...step, phase: 'Combos numéricos', time: Math.round(550 * speedMult) })),
     ...score.colorSteps.map(step => ({ ...step, phase: 'Multiplicador', time: Math.round(550 * speedMult) })),

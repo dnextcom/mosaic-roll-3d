@@ -99,7 +99,7 @@ export default {
   "Casilla destruida": "Casella destruïda",
   "No se pueden colocar dados aquí. Las líneas y colores siguen contando.": "No s'hi poden col·locar daus. Les línies i colors continuen comptant.",
   "Portal": "Portal",
-  "Al puntuar, intercambia su contenido con el otro portal.": "En puntuar, intercanvia el contingut amb l'altre portal.",
+  "Antes de puntuar, intercambia su contenido con el otro portal.": "Abans de puntuar, intercanvia el contingut amb l'altre portal.",
   "Casilla petrificante": "Casella petrificant",
   "Convierte en piedra al instante cualquier dado colocado aquí.": "Converteix en pedra a l'instant qualsevol dau col·locat ací.",
   "Línea llena": "Línia plena",

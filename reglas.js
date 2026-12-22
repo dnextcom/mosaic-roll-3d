@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-68';
-import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-68';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-69';
+import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-69';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 80, 105, 130, 155, 178, 205, 232, 262, 295, 330, 370];
@@ -696,6 +696,11 @@ export function commit(state, random = Math.random) {
     if (step.combo) state.comboCounts[step.combo] = (state.comboCounts[step.combo] || 0) + 1;
   }
 
+  if (bossKey(state) === 'portal' && state.bossData?.portals?.length === 2) {
+    const [c1, c2] = state.bossData.portals;
+    [state.board[c1], state.board[c2]] = [state.board[c2], state.board[c1]];
+  }
+
   const { board } = projectBoard(state);
   for (let cell = 0; cell < state.board.length; cell++) {
     const projected = board[cell];
@@ -739,10 +744,6 @@ export function commit(state, random = Math.random) {
     for (const tCell of pickTargets(state.board, state.rows, state.cols, cell, dir)) {
       if (tCell >= 0 && state.board[tCell]?.stone) state.board[tCell] = null;
     }
-  }
-  if (bossKey(state) === 'portal' && state.bossData?.portals?.length === 2) {
-    const [c1, c2] = state.bossData.portals;
-    [state.board[c1], state.board[c2]] = [state.board[c2], state.board[c1]];
   }
   // Re-roll unplayed unique dice in uniqueRack
   const reRolledUniques = [];

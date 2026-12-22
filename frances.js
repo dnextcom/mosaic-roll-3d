@@ -244,7 +244,7 @@ export default {
   "Casilla destruida": "Case détruite",
   "No se pueden colocar dados aquí. Las líneas y colores siguen contando.": "Aucun dé ne peut être placé ici. Les lignes et couleurs comptent toujours.",
   "Portal": "Portail",
-  "Al puntuar, intercambia su contenido con el otro portal.": "Après le score, échange son contenu avec l'autre portail.",
+  "Antes de puntuar, intercambia su contenido con el otro portal.": "Avant le score, échange son contenu avec l'autre portail.",
   "Casilla petrificante": "Case pétrifiante",
   "Convierte en piedra al instante cualquier dado colocado aquí.": "Pétrifie instantanément tout dé placé ici.",
   "Bolsa del alfarero": "Sac du potier",

@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-68';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-69';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-68';
-import { projectBoard } from './unicos.js?v=esmaltes-68';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-68';
-import { stainedTarget } from './reglas.js?v=esmaltes-68';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-69';
+import { projectBoard } from './unicos.js?v=esmaltes-69';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-69';
+import { stainedTarget } from './reglas.js?v=esmaltes-69';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -663,6 +663,25 @@ export class Table {
       }
       if (tile.material !== mats) tile.material = mats;
     });
+  }
+
+  swapCells(c1, c2, now = performance.now()) {
+    let swapped = false;
+    for (const piece of this.models.values()) {
+      if (piece.removing || (piece.id !== c1 && piece.id !== c2)) continue;
+      const nextId = piece.id === c1 ? c2 : c1;
+      const to = this.destination(nextId);
+      if (piece.size < 1) { to.x -= twinGap / 2; to.y -= .43 * (1 - piece.size); }
+      piece.from.copy(piece.mesh.position);
+      piece.to.copy(to);
+      piece.id = piece.mesh.userData.id = nextId;
+      piece.start = now;
+      piece.duration = 260;
+      piece.rolling = piece.dragged = false;
+      swapped = true;
+    }
+    if (swapped) this.dirty = true;
+    return swapped;
   }
 
   sync(state, now, { roll = false, dissolve = false } = {}) {
