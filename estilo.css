@@ -354,8 +354,11 @@ body:not([data-screen="title"]) .patio-drift * { animation-play-state: paused; }
 .glyph .coin { font-size: 17px; }
 .glyph.empty { color: var(--terra-2); }
 .glyph.empty .glyph-ico { color: var(--terra-2); }
+.glyph.is-celebrating { z-index: 30; will-change: transform; filter: drop-shadow(0 0 14px rgba(242, 202, 99, .55)); }
+.glyph.is-celebrating::before { background: var(--gold-2); }
 .turns { display: inline-flex; gap: 4px; }
 .pip { width: 11px; height: 11px; clip-path: var(--star); background: var(--gold-flat); }
+.pip.is-new { background: #fff3c4; }
 .pip.spent { background: rgba(210, 174, 94, .22); }
 
 .medallion { --med: 112px; --p: 0; --p-next: 0; position: relative; display: grid; place-items: center; width: var(--med); height: var(--med); transition: --p .65s var(--ease-out), --p-next .25s var(--ease-out); }

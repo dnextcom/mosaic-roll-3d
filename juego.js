@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-69';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-69';
-import { furnish } from './decorado.js?v=esmaltes-69';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-69';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-69';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-69';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-70';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-70';
+import { furnish } from './decorado.js?v=esmaltes-70';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-70';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-70';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-70';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-69';
-import { uniqueDice } from './unicos.js?v=esmaltes-69';
-import { MarketUI } from './mercado.js?v=esmaltes-69';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-69';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-69';
-import { Music } from './musica.js?v=esmaltes-69';
-import { createGamepadController } from './mando.js?v=esmaltes-69';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-69';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-70';
+import { uniqueDice } from './unicos.js?v=esmaltes-70';
+import { MarketUI } from './mercado.js?v=esmaltes-70';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-70';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-70';
+import { Music } from './musica.js?v=esmaltes-70';
+import { createGamepadController } from './mando.js?v=esmaltes-70';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-70';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -410,7 +410,39 @@ function clearSelection() {
   showUnique();
 }
 
-function enter(roll = []) {
+function animateExtraTurn() {
+  const glyph = $('turns-glyph');
+  const turnsEl = $('turns');
+  const newPip = turnsEl?.lastElementChild;
+  if (!glyph || !newPip || !glyph.animate) return;
+  const rect = glyph.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const pipW = getComputedStyle(newPip).width || '11px';
+  const dx = Math.round(innerWidth / 2 - (rect.left + rect.width / 2));
+  const dy = Math.round(innerHeight * 0.40 - (rect.top + rect.height / 2));
+  glyph.classList.add('is-celebrating');
+  newPip.classList.add('is-new');
+  const glyphAnim = glyph.animate([
+    { transform: 'translate(0, 0) scale(1)', offset: 0 },
+    { transform: `translate(${dx}px, ${dy}px) scale(2.1)`, offset: 0.24 },
+    { transform: `translate(${dx}px, ${dy}px) scale(2.25)`, offset: 0.68 },
+    { transform: 'translate(0, 0) scale(1)', offset: 1 },
+  ], { duration: 1120, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  const pipAnim = newPip.animate([
+    { width: '0px', opacity: 0, transform: 'scale(0)', offset: 0 },
+    { width: '0px', opacity: 0, transform: 'scale(0)', offset: 0.34 },
+    { width: pipW, opacity: 1, transform: 'scale(1.55)', offset: 0.52 },
+    { width: pipW, opacity: 1, transform: 'scale(1)', offset: 0.66 },
+    { width: pipW, opacity: 1, transform: 'scale(1)', offset: 1 },
+  ], { duration: 1120, easing: 'ease-out' });
+  setTimeout(() => { if (playing) note('pick'); }, 410);
+  Promise.all([glyphAnim.finished, pipAnim.finished]).catch(() => {}).finally(() => {
+    glyph.classList.remove('is-celebrating');
+    newPip.classList.remove('is-new');
+  });
+}
+
+function enter(roll = [], { expanded = null, extraTurn = false } = {}) {
   closeDialog();
   cancelPointer();
   playing = true;
@@ -431,7 +463,9 @@ function enter(roll = []) {
   table.sync(run, now, { roll: new Set(reducedMotion.matches ? [] : roll) });
   // Framed after the sync: a new board size reconfigures the table, which resets the camera.
   centerCamera();
+  if (expanded && !reducedMotion.matches) table.animateExpand(expanded.rows, expanded.cols, now);
   render();
+  if (extraTurn && !reducedMotion.matches) animateExtraTurn();
   table.frame(now);
   if (roll.length) note('roll');
   musicHalted = false;
@@ -722,9 +756,14 @@ function chooseBag() {
 }
 
 function nextMosaic() {
+  const prevStage = stageAt(run.stage, run.difficulty ?? 0, bossAt(run));
+  const prevRows = run.rows, prevCols = run.cols, prevMaxTurns = run.maxTurns;
   const rolled = advance(run);
+  const nextStage = stageAt(run.stage, run.difficulty ?? 0, bossAt(run));
+  const expanded = run.rows > prevRows || run.cols > prevCols ? { rows: prevRows, cols: prevCols } : null;
+  const extraTurn = nextStage.turns > prevStage.turns && run.maxTurns > prevMaxTurns;
   save();
-  enter(rolled);
+  enter(rolled, { expanded, extraTurn });
 }
 
 function render() {

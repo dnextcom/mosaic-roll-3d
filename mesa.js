@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-69';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-70';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-69';
-import { projectBoard } from './unicos.js?v=esmaltes-69';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-69';
-import { stainedTarget } from './reglas.js?v=esmaltes-69';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-70';
+import { projectBoard } from './unicos.js?v=esmaltes-70';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-70';
+import { stainedTarget } from './reglas.js?v=esmaltes-70';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -178,6 +178,7 @@ export class Table {
     this.selected = -1;
     this.focused = -1;
     this.armed = -1;
+    this.expandAnim = null;
     this.onLayout = null;
     this.dirty = true;
     this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup);
@@ -321,6 +322,7 @@ export class Table {
   configure(rows, cols) {
     this.rows = rows;
     this.cols = cols;
+    this.expandAnim = null;
     this.board.clear();
     const size = `${rows}x${cols}`;
     let set = this.boardSets.get(size);
@@ -345,11 +347,36 @@ export class Table {
       this.boardSets.set(size, set);
     }
     this.board.add(set.group);
+    set.group.scale.set(1, 1, 1);
+    for (const tile of set.cells) { tile.position.y = .261; tile.scale.setScalar(1); }
     this.cells = set.cells;
 
     this.rebuildUniqueRack();
 
     this.reset();
+  }
+
+  animateExpand(prevRows, prevCols, now = performance.now()) {
+    const set = this.boardSets.get(`${this.rows}x${this.cols}`);
+    if (!set) return;
+    const newCells = [];
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (r >= prevRows || c >= prevCols) {
+          const tile = this.cells[r * this.cols + c];
+          if (tile) newCells.push({ tile, order: newCells.length });
+        }
+      }
+    }
+    this.expandAnim = {
+      group: set.group,
+      fromX: clamp(prevCols / this.cols, 0.5, 1),
+      fromZ: clamp(prevRows / this.rows, 0.5, 1),
+      newCells,
+      start: now,
+      duration: 540,
+    };
+    this.dirty = true;
   }
 
   mount(powers, comboLevels = {}, asleep = []) {
@@ -1167,6 +1194,31 @@ export class Table {
           s.mesh.rotation.y += s.wy * dt;
           s.mesh.rotation.z += s.wz * dt;
           s.mesh.scale.set(s.sx * fade, s.sy * fade, s.sz * fade);
+        }
+        moving = true;
+      }
+    }
+    if (this.expandAnim) {
+      const a = this.expandAnim;
+      const u = clamp((now - a.start) / a.duration, 0, 1);
+      if (u >= 1) {
+        a.group.scale.set(1, 1, 1);
+        for (const { tile } of a.newCells) {
+          tile.position.y = .261;
+          tile.scale.setScalar(1);
+        }
+        this.expandAnim = null;
+        this.dirty = true;
+      } else {
+        const frameT = clamp(u / 0.65, 0, 1);
+        const ease = 1 - Math.pow(1 - frameT, 3) + Math.sin(frameT * Math.PI) * 0.035;
+        a.group.scale.set(a.fromX + (1 - a.fromX) * ease, 1, a.fromZ + (1 - a.fromZ) * ease);
+        for (const { tile, order } of a.newCells) {
+          const delay = Math.min(0.42, order * 0.065);
+          const local = clamp((u - delay) / Math.max(0.25, 0.72 - delay * 0.4), 0, 1);
+          const pop = local === 0 ? 0.001 : 1 - Math.pow(1 - local, 3) + Math.sin(local * Math.PI) * 0.14;
+          tile.scale.setScalar(pop);
+          tile.position.y = .04 + (.261 - .04) * Math.min(1, pop);
         }
         moving = true;
       }
