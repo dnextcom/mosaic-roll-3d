@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-70';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-70';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-70';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-70';
-import { Workshop } from './taller.js?v=esmaltes-70';
-import { uniqueDice } from './unicos.js?v=esmaltes-70';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-70';
-import { icon } from './iconos.js?v=esmaltes-70';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-70';
-import { showGuide } from './guia.js?v=esmaltes-70';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-71';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-71';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-71';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-71';
+import { Workshop } from './taller.js?v=esmaltes-71';
+import { uniqueDice } from './unicos.js?v=esmaltes-71';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-71';
+import { icon } from './iconos.js?v=esmaltes-71';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-71';
+import { showGuide } from './guia.js?v=esmaltes-71';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -500,7 +500,20 @@ export class MarketUI {
     }
     if (!canForge(run, this.recipe, ids, this.color)) {
       const spec = run.bag[ids[0]];
-      return { text: this.recipe === 'dye' && spec.rainbow ? t('Un dado multicolor no admite otro esmalte.') : refusals[this.recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.'), warn: true };
+      const tier = spec.upgrades?.[this.recipe] || 0;
+      const maxed =
+        (this.recipe === 'raise' && spec.faces.some(v => v < 6) && tier >= 1) ||
+        (this.recipe === 'lower' && spec.faces.some(v => v > 1) && tier >= 1) ||
+        (this.recipe === 'gild' && spec.gild !== 63 && tier >= 1) ||
+        (this.recipe === 'double' && spec.boost !== 63 && tier >= 1);
+      return {
+        text: this.recipe === 'dye' && spec.rainbow
+          ? t('Un dado multicolor no admite otro esmalte.')
+          : maxed
+            ? t('Este dado ya tiene el máximo de mejoras de este tipo.')
+            : refusals[this.recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.'),
+        warn: true,
+      };
     }
     return { ready: true, text: cost > 0 ? message`${displayDie(run.bag[ids[0]])} listo para cocer por ${cost} de oro. Pulsa «Cocer» para aplicar la receta.` : message`${displayDie(run.bag[ids[0]])} listo para cocer gratis. Pulsa «Cocer» para aplicar la receta.` };
   }

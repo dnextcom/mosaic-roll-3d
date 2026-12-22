@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-70';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-71';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-70';
-import { projectBoard } from './unicos.js?v=esmaltes-70';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-70';
-import { stainedTarget } from './reglas.js?v=esmaltes-70';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-71';
+import { projectBoard } from './unicos.js?v=esmaltes-71';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-71';
+import { stainedTarget } from './reglas.js?v=esmaltes-71';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -373,8 +373,8 @@ export class Table {
       fromX: clamp(prevCols / this.cols, 0.5, 1),
       fromZ: clamp(prevRows / this.rows, 0.5, 1),
       newCells,
-      start: now,
-      duration: 540,
+      start: now + 240,
+      duration: 720,
     };
     this.dirty = true;
   }
@@ -1211,12 +1211,12 @@ export class Table {
         this.dirty = true;
       } else {
         const frameT = clamp(u / 0.65, 0, 1);
-        const ease = 1 - Math.pow(1 - frameT, 3) + Math.sin(frameT * Math.PI) * 0.035;
+        const ease = frameT === 0 ? 0 : 1 - Math.pow(1 - frameT, 3) + Math.sin(frameT * Math.PI) * 0.04;
         a.group.scale.set(a.fromX + (1 - a.fromX) * ease, 1, a.fromZ + (1 - a.fromZ) * ease);
         for (const { tile, order } of a.newCells) {
-          const delay = Math.min(0.42, order * 0.065);
-          const local = clamp((u - delay) / Math.max(0.25, 0.72 - delay * 0.4), 0, 1);
-          const pop = local === 0 ? 0.001 : 1 - Math.pow(1 - local, 3) + Math.sin(local * Math.PI) * 0.14;
+          const delay = 0.12 + Math.min(0.42, order * 0.075);
+          const local = clamp((u - delay) / Math.max(0.25, 0.78 - delay * 0.35), 0, 1);
+          const pop = local === 0 ? 0.001 : 1 - Math.pow(1 - local, 3) + Math.sin(local * Math.PI) * 0.16;
           tile.scale.setScalar(pop);
           tile.position.y = .04 + (.261 - .04) * Math.min(1, pop);
         }
