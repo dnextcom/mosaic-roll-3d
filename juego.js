@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-72';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-72';
-import { furnish } from './decorado.js?v=esmaltes-72';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-72';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-72';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-72';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-73';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-73';
+import { furnish } from './decorado.js?v=esmaltes-73';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-73';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-73';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-73';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-72';
-import { uniqueDice } from './unicos.js?v=esmaltes-72';
-import { MarketUI } from './mercado.js?v=esmaltes-72';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-72';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-72';
-import { Music } from './musica.js?v=esmaltes-72';
-import { createGamepadController } from './mando.js?v=esmaltes-72';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-72';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-73';
+import { uniqueDice } from './unicos.js?v=esmaltes-73';
+import { MarketUI } from './mercado.js?v=esmaltes-73';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-73';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-73';
+import { Music } from './musica.js?v=esmaltes-73';
+import { createGamepadController } from './mando.js?v=esmaltes-73';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-73';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -425,17 +425,17 @@ function animateExtraTurn() {
   const glyphAnim = glyph.animate([
     { transform: 'translate(0, 0) scale(1)', offset: 0 },
     { transform: `translate(${dx}px, ${dy}px) scale(2.1)`, offset: 0.24 },
-    { transform: `translate(${dx}px, ${dy}px) scale(2.25)`, offset: 0.68 },
+    { transform: `translate(${dx}px, ${dy}px) scale(2.25)`, offset: 0.72 },
     { transform: 'translate(0, 0) scale(1)', offset: 1 },
-  ], { duration: 1120, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  ], { duration: 2000, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   const pipAnim = newPip.animate([
     { width: '0px', opacity: 0, transform: 'scale(0)', offset: 0 },
     { width: '0px', opacity: 0, transform: 'scale(0)', offset: 0.34 },
     { width: pipW, opacity: 1, transform: 'scale(1.55)', offset: 0.52 },
-    { width: pipW, opacity: 1, transform: 'scale(1)', offset: 0.66 },
+    { width: pipW, opacity: 1, transform: 'scale(1)', offset: 0.68 },
     { width: pipW, opacity: 1, transform: 'scale(1)', offset: 1 },
-  ], { duration: 1120, easing: 'ease-out' });
-  setTimeout(() => { if (playing) note('pick'); }, 410);
+  ], { duration: 2000, easing: 'ease-out' });
+  setTimeout(() => { if (playing) note('pick'); }, 720);
   Promise.all([glyphAnim.finished, pipAnim.finished]).catch(() => {}).finally(() => {
     glyph.classList.remove('is-celebrating');
     newPip.classList.remove('is-new');
