@@ -680,11 +680,32 @@ jobs:
               f.write(content)
           PY
 
+      - name: Caché de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('build-app/android/build.gradle', 'build-app/android/app/build.gradle', 'build-app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-android-
+
       - name: Compilar APK y AAB con Gradle
         working-directory: build-app/android
         run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            'def prependMirror = { repos ->' \
+            '  def mirror = repos.maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }' \
+            '  repos.remove(mirror)' \
+            '  repos.add(0, mirror)' \
+            '}' \
+            'allprojects {' \
+            '  buildscript { prependMirror(repositories) }' \
+            '  prependMirror(repositories)' \
+            '}' > ~/.gradle/init.d/maven-mirror.gradle
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon
+          ./gradlew assembleRelease bundleRelease --no-daemon --max-workers=2
 
       - name: Empaquetar salidas
         run: |
