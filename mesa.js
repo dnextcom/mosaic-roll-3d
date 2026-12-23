@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-75';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-76';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-75';
-import { projectBoard } from './unicos.js?v=esmaltes-75';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-75';
-import { stainedTarget } from './reglas.js?v=esmaltes-75';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-76';
+import { projectBoard } from './unicos.js?v=esmaltes-76';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-76';
+import { stainedTarget } from './reglas.js?v=esmaltes-76';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -184,7 +184,6 @@ export class Table {
     this.onLayout = null;
     this.dirty = true;
     this.decor = new THREE.Group();
-    this.decor.visible = !this.lowPower;
     this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup, this.decor);
     this.reset();
     if (typeof ResizeObserver !== 'undefined') {
@@ -252,6 +251,14 @@ export class Table {
     if (this.porcelain) this.porcelain.clearcoat = cc;
     if (this.wood) this.wood.clearcoat = this.lowPower ? 0 : .2;
     if (this.floor?.material) this.floor.material.clearcoat = this.lowPower ? 0 : .2;
+    if (this.decor) {
+      this.decor.traverse(obj => {
+        if (obj.userData?.decorLight) obj.visible = !this.lowPower;
+        for (const mat of [obj.material].flat().filter(Boolean)) {
+          if (mat.userData?.baseClearcoat != null) mat.clearcoat = this.lowPower ? 0 : mat.userData.baseClearcoat;
+        }
+      });
+    }
   }
 
   getEnvTexture() {
@@ -271,7 +278,6 @@ export class Table {
     this.renderer.shadowMap.needsUpdate = true;
     if (this.lamp) this.lamp.castShadow = !this.lowPower;
     this.scene.environment = this.lowPower ? null : this.getEnvTexture();
-    if (this.decor) this.decor.visible = !this.lowPower;
     this.applyMaterialQuality();
     this.dirty = true;
   }

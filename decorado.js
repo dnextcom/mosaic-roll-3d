@@ -3,7 +3,7 @@
 // The props are modelled in Blender (scripts/taller-blender.py → modelos/taller.glb); walls and textures are painted here.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { colorDie } from './catalogo.js?v=esmaltes-75';
+import { colorDie } from './catalogo.js?v=esmaltes-76';
 
 const BENCH = -.89;
 let grain = 11;
@@ -161,12 +161,12 @@ function room() {
 // Glazes become glossy, and brick, wood and plates get painted textures; names come from the Blender script.
 function upgrade(material) {
   const name = material.name || '';
-  if (name.startsWith('Esmalte')) return new THREE.MeshPhysicalMaterial({ name, color: material.color, roughness: .2, clearcoat: 1, clearcoatRoughness: .08 });
+  if (name.startsWith('Esmalte')) return Object.assign(new THREE.MeshPhysicalMaterial({ name, color: material.color, roughness: .2, clearcoat: 1, clearcoatRoughness: .08 }), { userData: { baseClearcoat: 1 } });
   if (name === 'Ladrillo') return new THREE.MeshStandardMaterial({ name, map: bricks([8, 3]), roughness: .9 });
   if (name === 'Madera') return new THREE.MeshStandardMaterial({ name, map: grainWood('#8A6440', '#5A3A24', [2, 2]), roughness: .6 });
   if (name === 'Madera oscura') return new THREE.MeshStandardMaterial({ name, map: grainWood('#5A3A24', '#2C1B10', [3, 1]), roughness: .55 });
-  if (name === 'Plato') return new THREE.MeshPhysicalMaterial({ name, map: plate(), roughness: .2, clearcoat: 1, clearcoatRoughness: .08 });
-  if (name === 'Azulejo') return new THREE.MeshPhysicalMaterial({ name, map: tiles([1, 1]), roughness: .25, clearcoat: .8 });
+  if (name === 'Plato') return Object.assign(new THREE.MeshPhysicalMaterial({ name, map: plate(), roughness: .2, clearcoat: 1, clearcoatRoughness: .08 }), { userData: { baseClearcoat: 1 } });
+  if (name === 'Azulejo') return Object.assign(new THREE.MeshPhysicalMaterial({ name, map: tiles([1, 1]), roughness: .25, clearcoat: .8 }), { userData: { baseClearcoat: .8 } });
   if (name === 'Papel') return new THREE.MeshStandardMaterial({ name, map: paper(), roughness: .9 });
   if (name === 'Oro') return new THREE.MeshStandardMaterial({ name, color: 0xd4ad3a, metalness: 1, roughness: .28 });
   if (name === 'Fuego') return new THREE.MeshBasicMaterial({ name, color: 0xff8a3d, toneMapped: false });
@@ -179,7 +179,7 @@ export async function furnish(table) {
   table.camera.far = 120;
   table.camera.updateProjectionMatrix();
 
-  const gltf = await new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-75');
+  const gltf = await new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-76');
   const upgraded = new Map();
   gltf.scene.traverse(object => {
     if (!object.isMesh) return;
@@ -212,6 +212,8 @@ export async function furnish(table) {
     // The kiln's mouth faces its local +z; its embers light the bench in front of it.
     const fire = new THREE.PointLight(0xff8a3d, 30, 12, 1.6);
     fire.position.copy(kiln.localToWorld(new THREE.Vector3(0, 1.4, 3.6)));
+    fire.userData.decorLight = true;
+    fire.visible = !table.lowPower;
     scene.add(fire);
     const embers = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: glow, color: 0xff7a2a, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }));
     embers.rotation.x = -Math.PI / 2;
@@ -226,5 +228,6 @@ export async function furnish(table) {
     die.castShadow = false;
     scene.add(die);
   }
+  table.applyMaterialQuality?.();
   table.dirty = true;
 }
