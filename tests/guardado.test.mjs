@@ -1,7 +1,7 @@
 // Regression tests for saving and restoring runs (reglas.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newRun, buy, restoreRun, validSave, preview, commit, BOSS_EVERY } from '../reglas.js';
+import { newRun, buy, restoreRun, validSave, preview, commit, advance, BOSS_EVERY } from '../reglas.js';
 import { uniqueDie, upgrades } from '../catalogo.js';
 import { uniqueDice } from '../unicos.js';
 
@@ -60,4 +60,14 @@ test('los portales intercambian los dados antes de puntuar', () => {
   assert.ok(committed.numberSteps.some(s => s.combo === 'trio' && s.cells.join(',') === '0,1,2'));
   assert.equal(run.board[0]?.value, 4);
   assert.equal(run.board[3], null);
+});
+
+test('avanzar de mosaico repone y lanza todos los dados de la mano', () => {
+  const run = runInShopWith('bud');
+  const leftover = { id: 0, slot: 0, face: 2, value: run.bag[0].faces[2], stone: false, fixed: false };
+  run.hand = [leftover, null, null, null];
+  const rolled = advance(run, fixedRandom);
+  assert.equal(run.hand.filter(Boolean).length, 4);
+  assert.equal(rolled.filter(id => typeof id === 'number').length, 4);
+  assert.ok(!run.hand.includes(leftover));
 });

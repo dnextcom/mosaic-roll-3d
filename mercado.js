@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-77';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-77';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-77';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-77';
-import { Workshop } from './taller.js?v=esmaltes-77';
-import { uniqueDice } from './unicos.js?v=esmaltes-77';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-77';
-import { icon } from './iconos.js?v=esmaltes-77';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-77';
-import { showGuide } from './guia.js?v=esmaltes-77';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-78';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-78';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-78';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-78';
+import { Workshop } from './taller.js?v=esmaltes-78';
+import { uniqueDice } from './unicos.js?v=esmaltes-78';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-78';
+import { icon } from './iconos.js?v=esmaltes-78';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-78';
+import { showGuide } from './guia.js?v=esmaltes-78';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -29,7 +29,18 @@ const refusals = {
   colorEcho: t('Este dado ya tiene eco cromático. Elige otro.'),
 };
 
-const steady = () => .37;
+function refusalText(spec, recipe) {
+  if (!spec) return t('Este dado ya tiene el máximo de mejoras de este tipo.');
+  if (recipe === 'dye' && spec.rainbow) return t('Un dado multicolor no admite otro esmalte.');
+  const tier = spec.upgrades?.[recipe] || 0;
+  const maxed =
+    (recipe === 'raise' && spec.faces.some(v => v < 6) && tier >= 1) ||
+    (recipe === 'lower' && spec.faces.some(v => v > 1) && tier >= 1) ||
+    (recipe === 'gild' && spec.gild !== 63 && tier >= 1) ||
+    (recipe === 'double' && spec.boost !== 63 && tier >= 1);
+  if (maxed) return t('Este dado ya tiene el máximo de mejoras de este tipo.');
+  return refusals[recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.');
+}
 const abilities = ['gild', 'boost', 'wild'];
 const markedFace = spec => Math.max(0, spec.faces.findIndex((_, face) => hasFace(spec.gild | spec.boost | spec.wild, face)));
 const faceChanged = (before, after, face) => before.faces[face] !== after.faces[face] || abilities.some(key => hasFace(before[key], face) !== hasFace(after[key], face));
@@ -113,7 +124,16 @@ export class MarketUI {
     this.run = run;
     this.lastForged = null;
     this.recipe = null;
+    this.wildSeeds = new Map();
     this.show('shop');
+  }
+
+  kilnRandom(id) {
+    if (!this.wildSeeds) this.wildSeeds = new Map();
+    const key = `${this.run?.stage ?? 0}:${id}`;
+    if (!this.wildSeeds.has(key)) this.wildSeeds.set(key, Math.floor(Math.random() * 2147483646) + 1);
+    let seed = this.wildSeeds.get(key);
+    return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   }
 
   show(mode) {
@@ -500,21 +520,7 @@ export class MarketUI {
       return { text: message`Necesitas ${cost} de oro para usar el horno (tienes ${run.gold}). Puedes avanzar al siguiente mosaico sin cocer.`, warn: true };
     }
     if (!canForge(run, this.recipe, ids, this.color)) {
-      const spec = run.bag[ids[0]];
-      const tier = spec.upgrades?.[this.recipe] || 0;
-      const maxed =
-        (this.recipe === 'raise' && spec.faces.some(v => v < 6) && tier >= 1) ||
-        (this.recipe === 'lower' && spec.faces.some(v => v > 1) && tier >= 1) ||
-        (this.recipe === 'gild' && spec.gild !== 63 && tier >= 1) ||
-        (this.recipe === 'double' && spec.boost !== 63 && tier >= 1);
-      return {
-        text: this.recipe === 'dye' && spec.rainbow
-          ? t('Un dado multicolor no admite otro esmalte.')
-          : maxed
-            ? t('Este dado ya tiene el máximo de mejoras de este tipo.')
-            : refusals[this.recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.'),
-        warn: true,
-      };
+      return { text: refusalText(run.bag[ids[0]], this.recipe), warn: true };
     }
     return { ready: true, text: cost > 0 ? message`${displayDie(run.bag[ids[0]])} listo para cocer por ${cost} de oro. Pulsa «Cocer» para aplicar la receta.` : message`${displayDie(run.bag[ids[0]])} listo para cocer gratis. Pulsa «Cocer» para aplicar la receta.` };
   }
@@ -569,12 +575,9 @@ export class MarketUI {
       box.innerHTML = '';
       return;
     }
-    const after = enchant(before, this.recipe, this.color, steady);
+    const after = enchant(before, this.recipe, this.color, this.kilnRandom(first));
     const face = after ? telling(before, after) : markedFace(before);
-    const chance = after && (this.recipe === 'wild' && after.wild !== 63);
-    const caption = after
-      ? `${effectSentence(this.recipe, after)}${chance ? ` ${t('(ejemplo)')}` : ''}`
-      : (this.recipe === 'dye' && before.rainbow ? t('Un dado multicolor no admite otro esmalte.') : refusals[this.recipe] ?? t('Este dado ya tiene el máximo de mejoras de este tipo.'));
+    const caption = after ? effectSentence(this.recipe, after) : refusalText(before, this.recipe);
     box.hidden = false;
     box.innerHTML = `<div class="kiln-pics">
         <figure class="kiln-die"><div class="slot-lg full"><img src="${diePicture(before, face)}" alt="${t('Antes')}"></div>
@@ -590,7 +593,7 @@ export class MarketUI {
     if (this.result) return;
     const ids = this.slots.filter(id => id != null);
     const recipe = this.recipe;
-    const spec = forge(this.run, recipe, ids, this.color);
+    const spec = forge(this.run, recipe, ids, this.color, this.kilnRandom(ids[0]));
     if (!spec) return;
     incrementAchievement(ACHIEVEMENTS.kilnMaster, 1);
     const now = performance.now();

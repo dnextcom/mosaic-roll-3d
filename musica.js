@@ -1,13 +1,13 @@
 // Background soundtrack player («The vale path» by Umbría) with Web Audio API
 // underwater/muffled lowpass filtering when entering the workshop (bazaar & kiln).
 
-const TRACK_URL = './musica-umbria.mp3?v=esmaltes-77';
+const TRACK_URL = './musica-umbria.mp3?v=esmaltes-78';
 
 const MOODS = {
-  title: { cutoff: 18000, q: 0.7, gain: 0.75 },
-  play: { cutoff: 18000, q: 0.7, gain: 0.68 },
-  boss: { cutoff: 18000, q: 0.7, gain: 0.78 },
-  shop: { cutoff: 520, q: 1.35, gain: 1.05 },
+  title: { cutoff: 18000, q: 0.7, gain: 0.75, rate: 1 },
+  play: { cutoff: 18000, q: 0.7, gain: 0.68, rate: 1 },
+  boss: { cutoff: 18000, q: 0.7, gain: 0.78, rate: 1.1 },
+  shop: { cutoff: 520, q: 1.35, gain: 1.05, rate: 1 },
 };
 
 export class Music {
@@ -79,6 +79,32 @@ export class Music {
         param.linearRampToValueAtTime(target, now + duration);
       }
     }
+    const targetRate = settings.rate ?? 1;
+    if (this.running && !this.woundDown) this.rampRate(targetRate, duration);
+    else if (!this.woundDown) {
+      this.setPitchLock(true);
+      this.audio.playbackRate = targetRate;
+    }
+  }
+
+  rampRate(targetRate, duration = 0.85) {
+    this.clearRamp();
+    this.setPitchLock(true);
+    const startRate = this.audio.playbackRate || 1;
+    if (Math.abs(startRate - targetRate) < 0.002) {
+      this.audio.playbackRate = targetRate;
+      return;
+    }
+    const started = performance.now();
+    const ms = duration * 1000;
+    const step = () => {
+      if (this.woundDown || !this.running) return;
+      const t = Math.min(1, (performance.now() - started) / ms);
+      this.audio.playbackRate = startRate + (targetRate - startRate) * t;
+      if (t < 1) this.rampTimer = setTimeout(step, 30);
+      else this.rampTimer = null;
+    };
+    this.rampTimer = setTimeout(step, 30);
   }
 
   setVolume(volume) {
@@ -151,7 +177,7 @@ export class Music {
       this.woundDown = false;
       this.audio.currentTime = 0;
     }
-    this.audio.playbackRate = 1;
+    this.audio.playbackRate = MOODS[this.mood]?.rate ?? 1;
     this.setPitchLock(true);
     this.running = true;
     const now = this.context.currentTime;
@@ -167,7 +193,7 @@ export class Music {
     clearTimeout(this.pauseTimer);
     this.clearRamp();
     this.woundDown = false;
-    this.audio.playbackRate = 1;
+    this.audio.playbackRate = MOODS[this.mood]?.rate ?? 1;
     this.setPitchLock(true);
     if (!this.running && this.audio.paused) return;
     this.running = false;

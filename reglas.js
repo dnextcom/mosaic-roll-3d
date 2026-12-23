@@ -1,5 +1,5 @@
-import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-77';
-import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-77';
+import { glazes, rarities, powers, upgrades, basicColors, plainDie, colorDie, uniqueDie, market, ovenOffers, hasFace, choose, dieCount, diceName, canEnchant, enchant, comboCatalog, getDieSpec, hasOwn } from './catalogo.js?v=esmaltes-78';
+import { projectBoard, pickTargets, uniqueDice } from './unicos.js?v=esmaltes-78';
 
 const names = ['Patio de cal', 'Claustro azul', 'El mirador', 'Galería del azahar', 'Sala de la fuente', 'Taller del maestro'];
 const campaignGoals = [55, 80, 105, 130, 155, 178, 205, 232, 262, 295, 330, 370];
@@ -228,8 +228,8 @@ function startStage(state, random) {
   state.turns = state.maxTurns = stage.turns - (bossKey(state) === 'hourglass' ? 1 : 0);
   state.chisels = 2 + (has(state, 'chisel') ? 1 : 0);
   state.chiselCount = 0;
-  // The short-handed boss sends the fourth die of the tray back to the bag.
-  if (handLimit(state) < handSize) state.hand = state.hand.map((die, slot) => slot < handLimit(state) ? die : null);
+  // Return every hand die to the bag so the next mosaic draws and rolls a fresh hand.
+  state.hand = Array(handSize).fill(null);
   state.board = Array(state.rows * state.cols).fill(null);
   state.cellMods = rollCellMods(state, random);
   state.bossData = bossKey(state) === 'rift' ? { rifts: [] } : null;
