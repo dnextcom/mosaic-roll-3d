@@ -1,11 +1,11 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-73';
+import { t, language, scoreText } from './idioma.js?v=esmaltes-74';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-73';
-import { projectBoard } from './unicos.js?v=esmaltes-73';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-73';
-import { stainedTarget } from './reglas.js?v=esmaltes-73';
+import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-74';
+import { projectBoard } from './unicos.js?v=esmaltes-74';
+import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-74';
+import { stainedTarget } from './reglas.js?v=esmaltes-74';
 
 export const HAND = 32;
 export const POWER = 48;
@@ -118,26 +118,28 @@ function rollParams(die) {
 }
 
 export class Table {
-  constructor(canvas, labels, art = new DiceArt()) {
+  constructor(canvas, labels, art = new DiceArt(), { lowPower = false } = {}) {
     this.canvas = canvas;
     this.labels = labels;
     this.art = art;
+    this.lowPower = Boolean(lowPower);
+    this.touchDevice = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+    this.lastRender = 0;
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.lowPower, powerPreference: 'high-performance' });
     } catch {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
     }
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.lowPower ? 1 : (this.touchDevice ? 1.25 : 1.5)));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = .92;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = !this.lowPower;
+    this.renderer.shadowMap.type = this.touchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     // A soft room reflection lets the glaze, the gold marks and the brass catch the light.
-    const environment = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = environment.fromScene(new RoomEnvironment(), .04).texture;
+    this.envTexture = null;
+    this.scene.environment = this.lowPower ? null : this.getEnvTexture();
     this.scene.environmentIntensity = .24;
-    environment.dispose();
     // Skins may tint the room behind the table through the --scene custom property.
     this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || 0xe9e1d4);
     this.camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
@@ -181,7 +183,9 @@ export class Table {
     this.expandAnim = null;
     this.onLayout = null;
     this.dirty = true;
-    this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup);
+    this.decor = new THREE.Group();
+    this.decor.visible = !this.lowPower;
+    this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup, this.decor);
     this.reset();
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(() => this.resize());
@@ -206,15 +210,19 @@ export class Table {
     const hemisphere = new THREE.HemisphereLight(0xfff4e6, 0x6a5a48, .5);
     const lamp = new THREE.DirectionalLight(0xfff0d8, 2.2);
     lamp.position.set(-5, 9, 4);
-    lamp.castShadow = true;
-    lamp.shadow.mapSize.set(2048, 2048);
+    lamp.castShadow = !this.lowPower;
+    const shadowSize = this.touchDevice ? 1024 : 2048;
+    lamp.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(lamp.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: .5, far: 30 });
     lamp.shadow.bias = -.0004;
     lamp.shadow.normalBias = .02;
+    this.lamp = lamp;
     this.scene.add(hemisphere, lamp);
     const floor = mesh(new THREE.PlaneGeometry(40, 40), woodMaterial('#A47E5A', '#7A5A3E', 6, .7), 0, -.89, 0, false);
+    this.floor = floor;
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
+    this.applyMaterialQuality();
     // One walnut board holds the whole game: plates, power tiles, mosaic, hand and unique pockets.
     this.scene.add(mesh(new RoundedBoxGeometry(10.8, .43, 11.2, 3, .07), this.wood, 0, -.67, -.40));
 
@@ -236,6 +244,36 @@ export class Table {
     this.focusRing.visible = false;
     this.scene.add(this.focusRing);
     this.configure(2, 3);
+  }
+
+  applyMaterialQuality() {
+    const cc = this.lowPower ? 0 : 1;
+    if (this.clay) this.clay.clearcoat = cc;
+    if (this.porcelain) this.porcelain.clearcoat = cc;
+    if (this.wood) this.wood.clearcoat = this.lowPower ? 0 : .2;
+    if (this.floor?.material) this.floor.material.clearcoat = this.lowPower ? 0 : .2;
+  }
+
+  getEnvTexture() {
+    if (!this.envTexture) {
+      const environment = new THREE.PMREMGenerator(this.renderer);
+      this.envTexture = environment.fromScene(new RoomEnvironment(), .04).texture;
+      environment.dispose();
+    }
+    return this.envTexture;
+  }
+
+  setLowPower(enabled) {
+    this.lowPower = Boolean(enabled);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.lowPower ? 1 : (this.touchDevice ? 1.25 : 1.5)));
+    if (this.width && this.height) this.renderer.setSize(this.width, this.height, false);
+    this.renderer.shadowMap.enabled = !this.lowPower;
+    this.renderer.shadowMap.needsUpdate = true;
+    if (this.lamp) this.lamp.castShadow = !this.lowPower;
+    this.scene.environment = this.lowPower ? null : this.getEnvTexture();
+    if (this.decor) this.decor.visible = !this.lowPower;
+    this.applyMaterialQuality();
+    this.dirty = true;
   }
 
   createCellFrame(material, thickness = .036, span = 1.17, offset = .575, height = .017) {
@@ -565,7 +603,7 @@ export class Table {
 
   reset() {
     const portrait = this.isPortrait();
-    this.azimuth = portrait ? 9 : 16;
+    this.azimuth = portrait ? 5 : 16;
     this.elevation = portrait ? 65 : 59;
     this.zoom = 1;
     this.updateCamera();
@@ -1047,6 +1085,7 @@ export class Table {
 
   frame(now) {
     if (!this.canvas.clientWidth || !this.canvas.clientHeight) return;
+    if (this.lowPower && !this.dirty && now - this.lastRender < 32) return;
     let moving = false;
     for (const [die, piece] of this.models) {
       if (piece.dragged) continue;
@@ -1098,9 +1137,13 @@ export class Table {
       old.copy(at);
     }
     if (this.focusRing.visible) {
-      const armedRing = this.armed >= 0 && this.armed === this.focused;
-      this.focusRing.scale.setScalar(1 + Math.sin(now * (armedRing ? 0.012 : 0.008)) * (armedRing ? 0.055 : 0.03));
-      moving = true;
+      if (this.lowPower) {
+        this.focusRing.scale.setScalar(1);
+      } else {
+        const armedRing = this.armed >= 0 && this.armed === this.focused;
+        this.focusRing.scale.setScalar(1 + Math.sin(now * (armedRing ? 0.012 : 0.008)) * (armedRing ? 0.055 : 0.03));
+        moving = true;
+      }
     }
     for (const [id, piece] of this.extras) {
       if (piece.source) {
@@ -1126,12 +1169,12 @@ export class Table {
         halo.visible = haloMat.opacity > 0.01;
         moving = true;
       }
-      if (active || scoring) moving = true;
+      if (!this.lowPower && (active || scoring)) moving = true;
     };
     for (let i = 0; i < this.plateEntries.length; i++) {
       const active = this.litPlates.has(i);
       const scoring = this.scoringPlate === i;
-      const shimmer = active || scoring ? 0.5 + 0.5 * Math.sin(now * 0.008 + i * 0.7) : 0;
+      const shimmer = !this.lowPower && (active || scoring) ? 0.5 + 0.5 * Math.sin(now * 0.008 + i * 0.7) : 0;
       animateEntry(
         this.plateEntries[i], active, scoring,
         scoring ? 1.30 : active ? 1.18 : 1.0,
@@ -1144,10 +1187,10 @@ export class Table {
       const entry = this.powerEntries[i];
       const active = this.litPowers.has(i);
       const selected = this.selectedPower === i;
-      const shimmer = active ? 0.5 + 0.5 * Math.sin(now * 0.007 + i * 0.9) : 0;
-      const waveY = active ? 0.24 + Math.sin(now * 0.0045 + i * 0.85) * 0.055 : 0;
-      const targetRotZ = active ? Math.sin(now * 0.0038 + i * 1.1) * 0.065 : 0;
-      const targetRotX = active ? Math.cos(now * 0.0032 + i * 0.9) * 0.045 : 0;
+      const shimmer = !this.lowPower && active ? 0.5 + 0.5 * Math.sin(now * 0.007 + i * 0.9) : 0;
+      const waveY = active ? (this.lowPower ? 0.22 : 0.24 + Math.sin(now * 0.0045 + i * 0.85) * 0.055) : 0;
+      const targetRotZ = !this.lowPower && active ? Math.sin(now * 0.0038 + i * 1.1) * 0.065 : 0;
+      const targetRotX = !this.lowPower && active ? Math.cos(now * 0.0032 + i * 0.9) * 0.045 : 0;
       entry.mesh.rotation.z += (targetRotZ - entry.mesh.rotation.z) * 0.2;
       entry.mesh.rotation.x += (targetRotX - entry.mesh.rotation.x) * 0.2;
       if (Math.abs(entry.mesh.rotation.z) > 0.001 || Math.abs(entry.mesh.rotation.x) > 0.001) moving = true;
@@ -1226,6 +1269,7 @@ export class Table {
     if (moving || this.dirty) {
       this.renderer.render(this.scene, this.camera);
       this.positionTags();
+      this.lastRender = now;
       this.dirty = false;
     }
   }

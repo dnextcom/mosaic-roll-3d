@@ -3,7 +3,7 @@
 // The props are modelled in Blender (scripts/taller-blender.py → modelos/taller.glb); walls and textures are painted here.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { colorDie } from './catalogo.js?v=esmaltes-73';
+import { colorDie } from './catalogo.js?v=esmaltes-74';
 
 const BENCH = -.89;
 let grain = 11;
@@ -174,12 +174,12 @@ function upgrade(material) {
 }
 
 export async function furnish(table) {
-  const scene = table.scene;
+  const scene = table.decor || table.scene;
   scene.add(room());
   table.camera.far = 120;
   table.camera.updateProjectionMatrix();
 
-  const gltf = await new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-73');
+  const gltf = await new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-74');
   const upgraded = new Map();
   gltf.scene.traverse(object => {
     if (!object.isMesh) return;

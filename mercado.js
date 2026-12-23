@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-73';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-73';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-73';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-73';
-import { Workshop } from './taller.js?v=esmaltes-73';
-import { uniqueDice } from './unicos.js?v=esmaltes-73';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-73';
-import { icon } from './iconos.js?v=esmaltes-73';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-73';
-import { showGuide } from './guia.js?v=esmaltes-73';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-74';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-74';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-74';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-74';
+import { Workshop } from './taller.js?v=esmaltes-74';
+import { uniqueDice } from './unicos.js?v=esmaltes-74';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-74';
+import { icon } from './iconos.js?v=esmaltes-74';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-74';
+import { showGuide } from './guia.js?v=esmaltes-74';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -62,11 +62,12 @@ function faceChips(spec, from = null) {
 
 // Workshop controller: the «zoco» (dice stalls and power tiles) and the kiln, each one screen tall.
 export class MarketUI {
-  constructor(art, element, callbacks, tileMap) {
+  constructor(art, element, callbacks, tileMap, { lowPower = false } = {}) {
     this.art = art;
     this.element = element;
     this.callbacks = callbacks;
     this.tileMap = tileMap;
+    this.lowPower = Boolean(lowPower);
     this.mode = null;
     this.tip = null;
     this.tipElement = Object.assign(document.createElement('div'), { className: 'ztip', hidden: true, id: 'ztip' });
@@ -125,7 +126,7 @@ export class MarketUI {
     this.layer = stage.querySelector('.exhibits');
     this.layoutSize = '';
     try {
-      if (!this.scene) this.scene = new Workshop(this.art, this.tileMap);
+      if (!this.scene) this.scene = new Workshop(this.art, this.tileMap, { lowPower: this.lowPower });
       if (mode === 'shop') this.scene.gallery(this.run.market.dice, this.run.market.purchased);
       else this.mountKiln();
       this.scene.attach(stage);
@@ -863,6 +864,12 @@ export class MarketUI {
     this.callbacks.note('chip');
     this.toast(message`${t(powers[key].name)} vendido por ${Math.floor(powers[key].price / 2)} de oro.`);
     this.refreshShop();
+  }
+
+  setLowPower(enabled) {
+    this.lowPower = Boolean(enabled);
+    this.art.matte = this.lowPower;
+    this.scene?.setLowPower(this.lowPower);
   }
 
   back() {

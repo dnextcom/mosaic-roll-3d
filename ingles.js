@@ -447,6 +447,8 @@ export default {
   "Probar sonido": "Test Sound",
   "Vibración háptica": "Haptic Feedback",
   "Velocidad de animaciones": "Animation Speed",
+  "Modo bajo consumo": "Low-power mode",
+  "Reduce sombras, brillos y FPS en tablets o móviles modestos.": "Reduces shadows, reflections, and FPS on modest tablets or phones.",
   "Normal": "Normal",
   "Rápida": "Fast",
   "Idioma detectado automáticamente": "Language detected automatically",

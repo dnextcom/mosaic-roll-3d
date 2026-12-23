@@ -396,6 +396,8 @@ export default {
   "Probar sonido": "Tester le son",
   "Vibración háptica": "Vibrations haptiques",
   "Velocidad de animaciones": "Vitesse d'animation",
+  "Modo bajo consumo": "Mode basse consommation",
+  "Reduce sombras, brillos y FPS en tablets o móviles modestos.": "Réduit les ombres, reflets et FPS sur tablettes ou mobiles modestes.",
   "Normal": "Normale",
   "Rápida": "Rapide",
   "Idioma detectado automáticamente": "Langue détectée automatiquement",

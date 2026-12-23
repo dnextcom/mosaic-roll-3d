@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-73';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-73';
-import { furnish } from './decorado.js?v=esmaltes-73';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-73';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-73';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-73';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-74';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-74';
+import { furnish } from './decorado.js?v=esmaltes-74';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-74';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-74';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-74';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-73';
-import { uniqueDice } from './unicos.js?v=esmaltes-73';
-import { MarketUI } from './mercado.js?v=esmaltes-73';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-73';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-73';
-import { Music } from './musica.js?v=esmaltes-73';
-import { createGamepadController } from './mando.js?v=esmaltes-73';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-73';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-74';
+import { uniqueDice } from './unicos.js?v=esmaltes-74';
+import { MarketUI } from './mercado.js?v=esmaltes-74';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-74';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-74';
+import { Music } from './musica.js?v=esmaltes-74';
+import { createGamepadController } from './mando.js?v=esmaltes-74';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-74';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -25,6 +25,7 @@ const musicVolumeStorage = `${storage}/music-volume`;
 const soundVolumeStorage = `${storage}/sound-volume`;
 const hapticsStorage = `${storage}/haptics`;
 const speedStorage = `${storage}/animation-speed`;
+const lowPowerStorage = `${storage}/low-power`;
 const dialog = $('dialog');
 const canvas = $('canvas');
 const activePowers = $('active-powers');
@@ -73,6 +74,35 @@ let musicVolume = Number(read(musicVolumeStorage) ?? '0.6') || 0.6;
 let sfxVolume = Number(read(soundVolumeStorage) ?? '0.8') || 0.8;
 let hapticsEnabled = read(hapticsStorage) !== 'off';
 let fastSpeed = read(speedStorage) === 'fast';
+let lowPower = read(lowPowerStorage) === 'on';
+let decorLoaded = false;
+document.documentElement.dataset.lowPower = lowPower ? 'true' : 'false';
+
+function detectLowPower(renderer) {
+  try {
+    const gl = renderer?.getContext?.();
+    const dbg = gl?.getExtension?.('WEBGL_debug_renderer_info');
+    const name = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    return /Adreno.*(3\d\d|4\d\d|50\d|51\d|61\d)|Mali-[TG](3\d|5[012]|72|4\d\d)|PowerVR|SwiftShader/i.test(name);
+  } catch {
+    return false;
+  }
+}
+
+function syncDecor() {
+  if (decorLoaded || lowPower || !table) return;
+  decorLoaded = true;
+  furnish(table).catch(error => console.warn('Workshop decoration unavailable', error));
+}
+
+function applyLowPower(enabled, persist = true) {
+  lowPower = Boolean(enabled);
+  if (persist) write(lowPowerStorage, lowPower ? 'on' : 'off');
+  document.documentElement.dataset.lowPower = lowPower ? 'true' : 'false';
+  table?.setLowPower(lowPower);
+  market?.setLowPower(lowPower);
+  if (!lowPower) syncDecor();
+}
 let music = null, musicMood = 'title', musicHalted = false;
 let selected = -1, focused = -1, hovered = -1;
 let tooltip = -1, tooltipPlate = -1, tooltipCell = -1, pinned = false;
@@ -1435,6 +1465,17 @@ function optionsMarkup() {
             </div>
           </div>
 
+          <!-- Modo bajo consumo -->
+          <div class="opt-row">
+            <div class="opt-label-wrap">
+              <span class="opt-label">${t('Modo bajo consumo')}</span>
+              <button type="button" class="opt-toggle ${lowPower ? 'active' : ''}" id="opt-low-power-toggle" aria-pressed="${lowPower}">
+                ${lowPower ? t('sí') : t('no')}
+              </button>
+            </div>
+            <p class="opt-hint">${t('Reduce sombras, brillos y FPS en tablets o móviles modestos.')}</p>
+          </div>
+
           ${document.fullscreenEnabled ? `
           <div class="opt-row">
             <div class="opt-label-wrap">
@@ -1550,6 +1591,17 @@ function bindOptionsEvents() {
       vibrate([15]);
     });
   });
+
+  const lowPowerToggle = $('opt-low-power-toggle');
+  if (lowPowerToggle) {
+    lowPowerToggle.addEventListener('click', () => {
+      applyLowPower(!lowPower, true);
+      lowPowerToggle.classList.toggle('active', lowPower);
+      lowPowerToggle.setAttribute('aria-pressed', String(lowPower));
+      lowPowerToggle.textContent = lowPower ? t('sí') : t('no');
+      vibrate([15]);
+    });
+  }
 
   const fsBtn = $('opt-fullscreen-toggle');
   if (fsBtn) {
@@ -2194,12 +2246,13 @@ function populatePatio() {
   requestAnimationFrame(frame);
   try {
     const art = new DiceArt({ matte: true });
-    table = new Table(canvas, $('world-labels'), art);
+    table = new Table(canvas, $('world-labels'), art, { lowPower });
+    if (read(lowPowerStorage) == null && detectLowPower(table.renderer)) applyLowPower(true, false);
     table.onLayout = updateBreakButton;
     await table.load();
     // The workshop around the table loads after the game is playable; a failure leaves the bare bench.
-    furnish(table).catch(error => console.warn('Workshop decoration unavailable', error));
-    market = new MarketUI(new DiceArt(), workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map);
+    syncDecor();
+    market = new MarketUI(new DiceArt({ matte: lowPower }), workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map, { lowPower });
     populatePatio();
     title();
     cloudSync.syncOnStart().then(changed => {

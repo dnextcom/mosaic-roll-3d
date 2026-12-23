@@ -1,8 +1,8 @@
-import { t } from './idioma.js?v=esmaltes-73';
+import { t } from './idioma.js?v=esmaltes-74';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { rarities } from './catalogo.js?v=esmaltes-73';
+import { rarities } from './catalogo.js?v=esmaltes-74';
 
 // Dice in the workshop are a little smaller than on the table so the whole scene fits on phones.
 const DIE_SCALE = .8;
@@ -146,7 +146,7 @@ function loadKilnModel() {
       'Madera oscura': new THREE.MeshStandardMaterial({ map: woodMap, roughness: .6 }),
       Fuego: new THREE.MeshBasicMaterial({ color: 0xff8a3d, toneMapped: false }),
     };
-    kilnModelPromise = new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-73').then(gltf => {
+    kilnModelPromise = new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-74').then(gltf => {
       const horno = gltf.scene.getObjectByName('Horno');
       if (!horno) return null;
       const clone = horno.clone(true);
@@ -162,16 +162,20 @@ function loadKilnModel() {
 }
 
 export class Workshop {
-  constructor(art, tileMap) {
+  constructor(art, tileMap, { lowPower = false } = {}) {
     this.art = art;
+    this.lowPower = Boolean(lowPower);
+    this.touchDevice = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+    this.dirty = true;
+    this.lastRender = 0;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.lowPower });
     } catch {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
     }
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.lowPower ? 1 : (this.touchDevice ? 1.25 : 1.5)));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();
     // Skins may tint the workshop backdrop through the --scene-workshop custom property.
@@ -190,6 +194,7 @@ export class Workshop {
     this.lamp.position.set(-3, 6, 5);
     this.fireLight = new THREE.PointLight(0xff9440, 0, 7.5, 1.4);
     this.fireLight.position.set(0, .7, -1.45);
+    this.fireLight.visible = !this.lowPower;
     this.scene.add(this.lamp, this.fireLight);
 
     // A repeating copy of the azulejo; each surface scales its own UVs to keep the tiles square.
@@ -221,7 +226,15 @@ export class Workshop {
     this.canvas.addEventListener('pointerleave', () => { if (!this.pointer) this.hover = null; });
   }
 
-  attach(container) { container.prepend(this.canvas); }
+  attach(container) { container.prepend(this.canvas); this.dirty = true; }
+
+  setLowPower(enabled) {
+    this.lowPower = Boolean(enabled);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.lowPower ? 1 : (this.touchDevice ? 1.25 : 1.5)));
+    if (this.width && this.height) this.renderer.setSize(this.width, this.height, false);
+    this.fireLight.visible = !this.lowPower;
+    this.dirty = true;
+  }
 
   clear() {
     this.cancel();
@@ -358,6 +371,7 @@ export class Workshop {
     }
     const light = this.beams.get(index);
     if (light) { light.glow.color.multiplyScalar(.35); light.beam.opacity = .035; }
+    this.dirty = true;
   }
 
   // The kiln: uses the Blender brick kiln from the workshop scene, with fire inside and an octagonal hearth in front.
@@ -378,6 +392,7 @@ export class Workshop {
       horno.scale.setScalar(1.38);
       horno.position.set(0, FLOOR + 1.18, -2.25);
       kilnShell.add(horno);
+      this.dirty = true;
     });
 
     // Inside: warm brick, coals and flame tongues.
@@ -444,6 +459,7 @@ export class Workshop {
     this.fireMaterials.back.color.setScalar(lit ? 1 : .22);
     this.fireMaterials.coal.emissiveIntensity = lit ? 1 : .12;
     for (const flame of this.fire.flames) flame.visible = lit;
+    this.dirty = true;
   }
 
   // Places a finished die on the hearth, used when the kiln was fired earlier in this workshop.
@@ -451,6 +467,7 @@ export class Workshop {
     this.model(spec, -1, RESULT.x, RESULT.y, RESULT.z).mesh.scale.setScalar(1);
     this.mode = 'result';
     this.celebration = { spec, ids: [], start: -Infinity, finished: true };
+    this.dirty = true;
   }
 
   // Sizes the HTML hit areas over each stall from the projected 3D geometry (all values in % of the stage).
@@ -544,6 +561,7 @@ export class Workshop {
 
   glow(socket) {
     for (const hole of this.sockets) hole.userData.ring.material.emissive.setHex(hole === socket ? 0x8a5a18 : 0x000000);
+    this.dirty = true;
   }
 
   up(event) {
@@ -575,61 +593,95 @@ export class Workshop {
     const halfWidth = halfHeight * width / height;
     Object.assign(this.camera, { top: halfHeight, bottom: -halfHeight, left: -halfWidth, right: halfWidth });
     this.camera.updateProjectionMatrix();
+    this.dirty = true;
   }
 
   animateFire(t) {
     const fire = this.fire;
     fire.flare = Math.max(0, fire.flare - .02);
+    if (!fire.lit && !fire.flare) {
+      this.fireLight.intensity = 1;
+      return false;
+    }
     const flicker = Math.sin(t * 9.1) * .5 + Math.sin(t * 15.7 + 1.3) * .3 + Math.sin(t * 4.3) * .2;
     this.fireLight.intensity = fire.lit ? 7 + flicker * 1.6 + fire.flare * 30 : 1 + fire.flare * 30;
     fire.flames.forEach((flame, index) => {
       flame.scale.set(1 + Math.sin(t * 5 + index) * .04 + fire.flare * .5, 1 + Math.sin(t * 7.3 + index * 2.1) * .1 + Math.sin(t * 12.9 + index) * .05 + fire.flare * .9, 1);
       flame.position.x = (index ? (index === 1 ? -.2 : .2) : 0) + Math.sin(t * 3.1 + index * 1.7) * .025;
     });
-    if (!fire.lit && !fire.flare) return;
     const positions = fire.points.geometry.attributes.position;
     fire.seeds.forEach((seed, index) => {
       const life = (t * seed.speed + seed.phase) % 1;
       positions.setXYZ(index, seed.x * (1 - life * .4) + Math.sin(t * 2 + seed.sway) * .06, .15 + life * 1.45, seed.z);
     });
     positions.needsUpdate = true;
+    return true;
   }
 
   frame(now) {
     if (!this.mode || !this.canvas.clientWidth || !this.canvas.clientHeight) return;
     this.resize();
+    if (this.lowPower && !this.dirty && now - this.lastRender < 32) return;
     const t = now / 1000;
-    if (this.fire) this.animateFire(t);
-    if (this.mode === 'gallery') for (const [id, item] of this.models) {
-      const chosen = this.selected === id;
-      if (item.isPlate) {
-        item.mesh.position.y = item.home.y + Math.sin(t * 1.8 + id * 1.2) * .04 + (chosen ? .08 : 0);
-        item.mesh.rotation.y = Math.sin(t * 1.2 + id * 0.7) * .22;
-        item.mesh.scale.setScalar(chosen ? 1.05 : 0.95);
-      } else {
-        item.mesh.position.y = item.home.y + Math.sin(t * 2.1 + id * 1.4) * .09 + (chosen ? .12 : 0);
-        item.mesh.rotation.set(.33 + Math.sin(t + id) * .19, t * (.6 + id * .09) + id * .9, .16 + Math.cos(t + id) * .12);
-        item.mesh.scale.setScalar(chosen ? .98 : .86);
+    let moving = false;
+    if (this.fire && (!this.lowPower || this.fire.lit || this.fire.flare)) {
+      if (this.animateFire(t)) moving = true;
+    }
+    if (this.mode === 'gallery') {
+      for (const [id, item] of this.models) {
+        const chosen = this.selected === id;
+        if (this.lowPower) {
+          const targetY = item.home.y + (chosen ? .08 : 0);
+          const targetScale = item.isPlate ? (chosen ? 1.05 : 0.95) : (chosen ? .96 : .86);
+          if (Math.abs(item.mesh.position.y - targetY) > 0.002 || Math.abs(item.mesh.scale.x - targetScale) > 0.002) {
+            item.mesh.position.y += (targetY - item.mesh.position.y) * .28;
+            item.mesh.scale.setScalar(item.mesh.scale.x + (targetScale - item.mesh.scale.x) * .28);
+            moving = true;
+          }
+          if (!item.isPlate && Math.abs(item.mesh.rotation.x - .33) > 0.002) {
+            item.mesh.rotation.set(.33, .35 + id * .5, .14);
+            moving = true;
+          }
+        } else {
+          if (item.isPlate) {
+            item.mesh.position.y = item.home.y + Math.sin(t * 1.8 + id * 1.2) * .04 + (chosen ? .08 : 0);
+            item.mesh.rotation.y = Math.sin(t * 1.2 + id * 0.7) * .22;
+            item.mesh.scale.setScalar(chosen ? 1.05 : 0.95);
+          } else {
+            item.mesh.position.y = item.home.y + Math.sin(t * 2.1 + id * 1.4) * .09 + (chosen ? .12 : 0);
+            item.mesh.rotation.set(.33 + Math.sin(t + id) * .19, t * (.6 + id * .09) + id * .9, .16 + Math.cos(t + id) * .12);
+            item.mesh.scale.setScalar(chosen ? .98 : .86);
+          }
+          moving = true;
+        }
       }
     }
     if (this.mode === 'kiln') for (const [id, item] of this.models) {
-      if (this.pointer?.moving && this.pointer.id === id) continue;
-      item.lift += ((this.hover === id ? .12 : 0) - item.lift) * .2;
-      item.mesh.position.lerp(item.target, .22);
-      item.mesh.position.y += item.lift * .2;
+      if (this.pointer?.moving && this.pointer.id === id) { moving = true; continue; }
+      const targetLift = this.hover === id ? .12 : 0;
+      const goalY = item.target.y + targetLift * .2;
+      if (Math.abs(item.lift - targetLift) > 0.002 || item.mesh.position.distanceToSquared(item.target) > 0.00001 || Math.abs(item.mesh.position.y - goalY) > 0.002) {
+        item.lift += (targetLift - item.lift) * .2;
+        item.mesh.position.lerp(item.target, .22);
+        item.mesh.position.y += item.lift * .2;
+        moving = true;
+      }
     }
     if (this.mode === 'result') {
       const effect = this.celebration;
       const elapsed = (now - effect.start) / 1400;
       const k = Math.min(1, elapsed);
-      if (k < .5) for (const id of effect.ids) {
-        const item = this.models.get(id);
-        if (!item) continue;
-        const p = k / .5, ease = p * p;
-        item.mesh.position.lerpVectors(item.home, MOUTH, ease);
-        item.mesh.position.y += Math.sin(p * Math.PI) * .6;
-        item.mesh.rotation.y += .18;
-        item.mesh.scale.setScalar(DIE_SCALE * (1 - ease * .75));
+      if (k < .5) {
+        for (const id of effect.ids) {
+          const item = this.models.get(id);
+          if (!item) continue;
+          const p = k / .5, ease = p * p;
+          item.mesh.position.lerpVectors(item.home, MOUTH, ease);
+          item.mesh.position.y += Math.sin(p * Math.PI) * .6;
+          item.mesh.rotation.y += .18;
+          item.mesh.scale.setScalar(DIE_SCALE * (1 - ease * .75));
+        }
+        moving = true;
       } else {
         if (!effect.finished) {
           for (const id of effect.ids) {
@@ -643,11 +695,16 @@ export class Workshop {
         const item = this.models.get(-1);
         const p = Math.min(1, (k - .5) / .5), ease = 1 - (1 - p) ** 3;
         item.mesh.position.lerpVectors(MOUTH, RESULT, ease);
-        item.mesh.position.y += Math.sin(p * Math.PI) * .5 + (p >= 1 ? Math.sin(t * 2) * .05 : 0);
-        item.mesh.rotation.set(.32, t * 1.1, .14);
+        item.mesh.position.y += Math.sin(p * Math.PI) * .5 + (p >= 1 && !this.lowPower ? Math.sin(t * 2) * .05 : 0);
+        item.mesh.rotation.set(.32, this.lowPower ? .45 : t * 1.1, .14);
         item.mesh.scale.setScalar(.3 + ease * .7);
+        if (p < 1 || !this.lowPower) moving = true;
       }
     }
-    this.renderer.render(this.scene, this.camera);
+    if (this.dirty || moving) {
+      this.renderer.render(this.scene, this.camera);
+      this.dirty = false;
+      this.lastRender = now;
+    }
   }
 }
