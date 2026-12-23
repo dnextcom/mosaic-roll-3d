@@ -1,18 +1,18 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-76';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-76';
-import { furnish } from './decorado.js?v=esmaltes-76';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-76';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-76';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-76';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-77';
+import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-77';
+import { furnish } from './decorado.js?v=esmaltes-77';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-77';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-77';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-77';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-76';
-import { uniqueDice } from './unicos.js?v=esmaltes-76';
-import { MarketUI } from './mercado.js?v=esmaltes-76';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-76';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-76';
-import { Music } from './musica.js?v=esmaltes-76';
-import { createGamepadController } from './mando.js?v=esmaltes-76';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-76';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-77';
+import { uniqueDice } from './unicos.js?v=esmaltes-77';
+import { MarketUI } from './mercado.js?v=esmaltes-77';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-77';
+import { icon, hydrateIcons } from './iconos.js?v=esmaltes-77';
+import { Music } from './musica.js?v=esmaltes-77';
+import { createGamepadController } from './mando.js?v=esmaltes-77';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-77';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -26,6 +26,7 @@ const soundVolumeStorage = `${storage}/sound-volume`;
 const hapticsStorage = `${storage}/haptics`;
 const speedStorage = `${storage}/animation-speed`;
 const lowPowerStorage = `${storage}/low-power`;
+const largeFontStorage = `${storage}/large-font`;
 const dialog = $('dialog');
 const canvas = $('canvas');
 const activePowers = $('active-powers');
@@ -75,8 +76,10 @@ let sfxVolume = Number(read(soundVolumeStorage) ?? '0.8') || 0.8;
 let hapticsEnabled = read(hapticsStorage) !== 'off';
 let fastSpeed = read(speedStorage) === 'fast';
 let lowPower = read(lowPowerStorage) === 'on';
+let largeFont = read(largeFontStorage) === 'large';
 let decorLoaded = false;
 document.documentElement.dataset.lowPower = lowPower ? 'true' : 'false';
+document.documentElement.dataset.largeFont = largeFont ? 'true' : 'false';
 
 function detectLowPower(renderer) {
   try {
@@ -1464,6 +1467,17 @@ function optionsMarkup() {
             </div>
           </div>
 
+          <!-- Tamaño de fuente -->
+          <div class="opt-row">
+            <div class="opt-label-wrap">
+              <span class="opt-label">${t('Tamaño de fuente')}</span>
+              <div class="opt-pill-group">
+                <button type="button" class="opt-pill ${!largeFont ? 'active' : ''}" data-font="normal">${t('Normal')}</button>
+                <button type="button" class="opt-pill ${largeFont ? 'active' : ''}" data-font="large">${t('Grande')}</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Modo bajo consumo -->
           <div class="opt-row">
             <div class="opt-label-wrap">
@@ -1582,11 +1596,26 @@ function bindOptionsEvents() {
     });
   }
 
-  dialog.querySelectorAll('.opt-pill').forEach(pill => {
+  dialog.querySelectorAll('.opt-pill[data-speed]').forEach(pill => {
     pill.addEventListener('click', () => {
       fastSpeed = (pill.dataset.speed === 'fast');
       write(speedStorage, fastSpeed ? 'fast' : 'normal');
-      dialog.querySelectorAll('.opt-pill').forEach(p => p.classList.toggle('active', p === pill));
+      dialog.querySelectorAll('.opt-pill[data-speed]').forEach(p => p.classList.toggle('active', p === pill));
+      vibrate([15]);
+    });
+  });
+
+  dialog.querySelectorAll('.opt-pill[data-font]').forEach(pill => {
+    pill.addEventListener('click', () => {
+      largeFont = (pill.dataset.font === 'large');
+      write(largeFontStorage, largeFont ? 'large' : 'normal');
+      document.documentElement.dataset.largeFont = largeFont ? 'true' : 'false';
+      dialog.querySelectorAll('.opt-pill[data-font]').forEach(p => p.classList.toggle('active', p === pill));
+      if (playing && table) {
+        table.dirty = true;
+        table.positionTags();
+      }
+      market?.placeTip?.();
       vibrate([15]);
     });
   });
