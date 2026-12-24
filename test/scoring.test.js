@@ -145,6 +145,11 @@ describe('azulejos', () => {
     assert.ok(!ids(scoreBoard(b)).includes('r0:straight'));
     assert.ok(ids(scoreBoard(b, { tiles: [{ uid: 1, id: 'leap', n: 0 }] })).includes('r0:straight'));
   });
+  test('Noria une el 6 y el 1 aunque haya caras de más de 6', () => {
+    const wheel = { tiles: [{ uid: 1, id: 'wheel', n: 0 }] };
+    assert.ok(ids(scoreBoard(board('5b 6c 1b 8c'), wheel)).includes('r0:straight'));
+    assert.ok(ids(scoreBoard(board('6b 7c 8b 1c'), wheel)).includes('r0:straight'));
+  });
   test('el orden de los azulejos importa', () => {
     const b = board('4b 4c .', '. . .');
     const twins = { uid: 1, id: 'twins', n: 0 };

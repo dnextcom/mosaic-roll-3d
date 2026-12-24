@@ -40,25 +40,29 @@ function straights(dice, rules) {
     if (!known || (!known.fresh && d.fresh)) byValue.set(d.value, d);
   }
   const values = [...byValue.keys()].sort((a, b) => a - b);
-  const starts = rules.wrap && byValue.has(6) && byValue.has(1) ? [...values, ...values.map((v) => v + 6)] : values;
+  // Faces above 6 come from the kiln and never take part in the wrap
+  const low = values.filter((v) => v <= 6);
+  const sequences = [values];
+  if (rules.wrap && byValue.has(6) && byValue.has(1)) sequences.push([...low, ...low.map((v) => v + 6)]);
   const runs = [];
-  for (let i = 0; i < starts.length; i++) {
-    const run = [starts[i]];
-    let gap = rules.gap ? 1 : 0;
-    for (let j = i + 1; j < starts.length; j++) {
-      const step = starts[j] - run[run.length - 1];
-      if (step === 0) continue;
-      if (step === 2 && gap) gap--;
-      else if (step !== 1) break;
-      run.push(starts[j]);
+  for (const starts of sequences) {
+    for (let i = 0; i < starts.length; i++) {
+      const run = [starts[i]];
+      let gap = rules.gap ? 1 : 0;
+      for (let j = i + 1; j < starts.length; j++) {
+        const step = starts[j] - run[run.length - 1];
+        if (step === 2 && gap) gap--;
+        else if (step !== 1) break;
+        run.push(starts[j]);
+      }
+      const members = [...new Set(run.map((v) => byValue.get(starts === values ? v : ((v - 1) % 6) + 1)))];
+      if (members.length >= 3) runs.push(members);
     }
-    const members = [...new Set(run.map((v) => byValue.get(v) ?? byValue.get(v - 6)))];
-    if (members.length >= 3) runs.push(members);
   }
   return runs;
 }
 
-function numberCombos(dice, { rules, boss }) {
+export function numberCombos(dice, { rules, boss }) {
   const groups = [...new Set(dice.map((d) => d.value))]
     .map((v) => dice.filter((d) => d.value === v))
     .filter((g) => g.length > 1)

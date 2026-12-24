@@ -149,6 +149,17 @@ describe('dados especiales', () => {
     assert.equal(run.board.cells[0], null);
     assert.ok(run.board.cells[1].used);
   });
+  test('un espejo gris conserva el número y el color que copió', () => {
+    const run = start();
+    run.target = 9999;
+    run.specials.push({ uid: 500, id: 'mirror', value: 3, used: false });
+    const die = run.hand.find((d) => d.colors[0] !== 'cobalt');
+    game.place(run, die.uid, 0);
+    game.place(run, 500, 1);
+    game.endTurn(run);
+    assert.equal(run.board.cells[1].value, die.value);
+    assert.deepEqual(run.board.cells[1].colors, die.colors);
+  });
   test('el espejo cambia de vecino al tocarlo', () => {
     const run = start();
     run.specials.push({ uid: 500, id: 'mirror', value: 3, used: false });
@@ -174,6 +185,16 @@ describe('progresión', () => {
     assert.ok(announced);
     for (let i = 0; i < 3; i++) { toShop(run); game.nextRound(run); }
     assert.equal(run.boss, announced);
+  });
+  test('las rondas especiales más duras piden menos puntos y se avisa del objetivo real', () => {
+    const run = start();
+    for (let i = 0; i < 2; i++) { toShop(run); game.nextRound(run); }
+    run.nextBoss = 'short';
+    const announced = game.nextTarget(run);
+    assert.ok(announced < game.targetFor(4));
+    toShop(run); game.nextRound(run);
+    assert.equal(run.boss, 'short');
+    assert.equal(run.target, announced);
   });
   test('superar la ronda 16 gana la partida y permite seguir', () => {
     const run = start();
@@ -247,6 +268,15 @@ describe('tienda', () => {
   });
 });
 
+describe('oro', () => {
+  test('Hucha da 1 de oro por turno sin usar', () => {
+    const run = start();
+    give(run, 'purse');
+    toShop(run);
+    assert.deepEqual(run.income.extra.map((e) => e.gold), [2]);
+  });
+});
+
 describe('horno', () => {
   const ready = () => { const run = start(); toShop(run); run.gold = 100; return run; };
   test('fusionar convierte dos dados en uno con sus mejores caras y sus dos colores', () => {
@@ -263,7 +293,7 @@ describe('horno', () => {
     const run = ready();
     const { uid } = run.bag[0];
     run.gold = 9999;
-    assert.deepEqual(game.stoke(run, uid).faces, [2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(game.stoke(run, uid).faces, [3, 4, 5, 6, 7, 8]);
     for (let i = 0; i < 12; i++) game.stoke(run, uid);
     assert.deepEqual(run.bag[0].faces, [9, 9, 9, 9, 9, 9]);
     assert.equal(game.stoke(run, uid), null);

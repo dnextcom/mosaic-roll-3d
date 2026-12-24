@@ -244,7 +244,7 @@ function shopHud() {
 function nextNotice() {
   const next = run.round + 1;
   const special = next % ROUNDS_PER_STAGE === 0;
-  return h('p', {}, `Siguiente objetivo: ${num(game.targetFor(next))}${special ? `. ${BOSSES[run.nextBoss].text}` : ''}`);
+  return h('p', {}, `Siguiente objetivo: ${num(game.nextTarget(run))}${special ? `. ${BOSSES[run.nextBoss].text}` : ''}`);
 }
 
 async function openShop() {

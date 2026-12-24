@@ -1,6 +1,6 @@
 import {
   BOSSES, COLORS, COMBOS, ENDLESS_GROWTH, FINAL_ROUND, GOLD, MAX_FACE, MIN_BAG, RARITY, ROUNDS_PER_STAGE,
-  SPECIALS, SPECIAL_SLOTS, STAGES, TARGETS, TILES, TILE_SLOTS, TURNS, comboPrice, tileRules,
+  SPECIALS, SPECIAL_SLOTS, STAGES, STOKE, TARGETS, TILES, TILE_SLOTS, TURNS, comboPrice, tileRules,
 } from './catalog.js';
 import { pick, pickWeighted, random, shuffle } from './rng.js';
 import { neighbors, scoreBoard } from './scoring.js';
@@ -9,6 +9,12 @@ const newDie = (run, color, faces = [1, 2, 3, 4, 5, 6]) => ({ uid: run.nextUid++
 const stageOf = (round) => Math.min(STAGES.length - 1, Math.floor((round - 1) / ROUNDS_PER_STAGE));
 export const targetFor = (round) => TARGETS[round - 1]
   ?? Math.round((TARGETS[TARGETS.length - 1] * ENDLESS_GROWTH ** (round - TARGETS.length)) / 50) * 50;
+
+const bossTarget = (round, boss) => Math.round((targetFor(round) * (BOSSES[boss]?.ease ?? 1)) / 5) * 5;
+export function nextTarget(run) {
+  const round = run.round + 1;
+  return bossTarget(round, round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null);
+}
 
 export function createRun(seed) {
   const run = {
@@ -40,7 +46,7 @@ function startRound(run) {
   run.phase = 'play';
   run.score = 0;
   run.turn = 1;
-  run.target = targetFor(run.round);
+  run.target = bossTarget(run.round, run.boss);
   run.maxTurns = TURNS - (run.boss === 'short' ? 1 : 0);
   run.chiselLeft = run.chisel;
   run.handSize = hand;
@@ -145,6 +151,8 @@ export function endTurn(run) {
   cells.forEach((c, i) => {
     if (!c || c.used) return;
     c.value = result.values[i];
+    const copied = c.special === 'mirror' && cells[c.aim];
+    if (copied && copied.special !== 'mirror') c.colors = [...copied.colors];
     c.used = true;
     const special = run.specials.find((s) => s.uid === c.uid);
     if (special) special.used = true;
@@ -277,7 +285,7 @@ export function sellSpecial(run, uid) {
 }
 
 export const CHISEL_MAX = 3;
-export const chiselPrice = (run) => 4 + 4 * run.chisel;
+export const chiselPrice = (run) => 2 + 4 * run.chisel;
 
 export function buyChisel(run) {
   if (run.chisel >= CHISEL_MAX || !pay(run, chiselPrice(run))) return false;
@@ -287,10 +295,10 @@ export function buyChisel(run) {
 
 // ---- Kiln ----
 
-const KILN = { fuse: 4, stoke: 4, stamp: 3 };
+const KILN = { fuse: 3, stoke: 2, stamp: 2, step: 1 };
 
 export function kilnPrice(run, recipe) {
-  return Math.max(1, KILN[recipe] + 2 * (run.shop?.baked ?? 0) - (tileRules(run.tiles).kilnDiscount ?? 0));
+  return Math.max(1, KILN[recipe] + KILN.step * (run.shop?.baked ?? 0) - (tileRules(run.tiles).kilnDiscount ?? 0));
 }
 
 const ascending = (faces) => [...faces].sort((a, b) => a - b);
@@ -320,7 +328,7 @@ export function fuse(run, uidA, uidB) {
 export function stoke(run, uid) {
   const die = run.bag.find((d) => d.uid === uid);
   if (!die || die.faces.every((f) => f >= MAX_FACE) || !bake(run, 'stoke')) return null;
-  die.faces = die.faces.map((f) => Math.min(MAX_FACE, f + 1));
+  die.faces = die.faces.map((f) => Math.min(MAX_FACE, f + STOKE));
   return die;
 }
 

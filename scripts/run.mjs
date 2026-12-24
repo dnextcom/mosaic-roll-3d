@@ -44,7 +44,7 @@ for (let guard = 0; guard < 80; guard++) {
         });
         if (best) table.actions.place(uid, best.i);
       }
-      if (run.round > 2) run.target = Math.min(run.target, 60);
+      run.target = Math.min(run.target, 40);
     });
     const problem = await sceneMatches();
     if (problem) errors.push(`round ${round} turn ${turn}: ${problem}`);
