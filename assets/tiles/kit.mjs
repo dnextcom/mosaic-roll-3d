@@ -1,0 +1,223 @@
+// Small brush toolkit: everything is a filled shape with uneven weight, like
+// pigment laid by hand. Motifs are drawn pointing up (-y) from the origin.
+
+export const P = {
+  glaze: '#efe6d2', cobalt: '#1f3f7a', deep: '#14294f', clay: '#a8502f',
+  olive: '#6b7340', saffron: '#c98f2b', brown: '#4a2f2a', green: '#3f7a68',
+};
+
+export function mix(a, b, t) {
+  const v = (h, i) => parseInt(h.slice(i, i + 2), 16);
+  return '#' + [1, 3, 5].map((i) => Math.round(v(a, i) + (v(b, i) - v(a, i)) * t).toString(16).padStart(2, '0')).join('');
+}
+// Thinned cobalt turns brighter, not greyer, so it shifts to a clearer blue before mixing
+export const wash = (c, t = 0.5) => mix(c === P.cobalt ? mix(c, '#2f6fc0', Math.min(1, t * 1.3)) : c, P.glaze, t);
+
+let seed = 1;
+let defs = [];
+let prefix = '';
+export function begin(id) {
+  prefix = id;
+  defs = [];
+  seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+}
+export function rnd(a = 0, b = 1) {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return a + (b - a) * (((t ^ (t >>> 14)) >>> 0) / 4294967296);
+}
+export function finish(body) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs>${defs.join('')}</defs><g transform="translate(256 256)">${body}</g></svg>\n`;
+}
+
+const f = (n) => String(Math.round(n * 10) / 10 || 0);
+const pair = (x, y) => f(x) + (y < 0 && f(y) !== '0' ? '' : ' ') + f(y);
+
+// --- placement -------------------------------------------------------------
+export function def(content) {
+  const id = `${prefix}${defs.length}`;
+  defs.push(`<g id="${id}">${content}</g>`);
+  return id;
+}
+export function clip(d) {
+  const id = `${prefix}${defs.length}`;
+  defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`);
+  return id;
+}
+export function at(content, x = 0, y = 0, r = 0, sx = 1, sy = sx) {
+  const t = [];
+  if (x || y) t.push(`translate(${f(x)} ${f(y)})`);
+  if (r) t.push(`rotate(${f(r)})`);
+  if (sx !== 1 || sy !== 1) t.push(`scale(${+sx.toFixed(3)}${sy !== sx ? ' ' + +sy.toFixed(3) : ''})`);
+  return `<g transform="${t.join('')}">${content}</g>`;
+}
+export function use(id, x = 0, y = 0, r = 0, sx = 1, sy = sx) {
+  const g = at('', x, y, r, sx, sy).match(/transform="([^"]*)"/)[1];
+  return `<use href="#${id}"${g ? ` transform="${g}"` : ''}/>`;
+}
+// n copies around the centre, pushed out by r
+export function ring(n, content, r = 0, start = 0) {
+  const id = def(content);
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const a = start + (360 / n) * i;
+    const q = (a * Math.PI) / 180;
+    s += use(id, r * Math.sin(q), -r * Math.cos(q), a);
+  }
+  return s;
+}
+// A whole motif on each corner, so four neighbouring tiles complete it
+export function corners(content, d = 256) {
+  const id = def(content);
+  return [[-d, -d, 0], [d, -d, 90], [d, d, 180], [-d, d, 270]].map((p) => use(id, ...p)).join('');
+}
+
+// --- curves ----------------------------------------------------------------
+export function spline(pts, n = 10) {
+  const out = [];
+  const k = pts.length - 1;
+  for (let i = 0; i <= n; i++) {
+    const u = Math.min((i / n) * k, k - 1e-6);
+    const j = Math.floor(u), t = u - j;
+    const [a, b, c, d] = [pts[j - 1] || pts[j], pts[j], pts[j + 1], pts[j + 2] || pts[j + 1]];
+    out.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t)));
+  }
+  return out;
+}
+export function spiral(cx, cy, r0, r1, a0, turns, n = 12) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, a = a0 + turns * 2 * Math.PI * t, r = r0 + (r1 - r0) * Math.pow(t, 0.8);
+    out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  return out;
+}
+export function smooth(pts, closed = false) {
+  const n = pts.length;
+  const g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+  let s = '', [px, py] = pts[0].map((v) => Math.round(v * 10) / 10);
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+    const q = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]];
+    s += 'c' + [0, 2, 4].map((j) => pair(q[j] - px, q[j + 1] - py)).join(' ');
+    px = Math.round(c[0] * 10) / 10; py = Math.round(c[1] * 10) / 10;
+  }
+  return s;
+}
+export const blob = (pts) => `M${pair(...pts[0])}${smooth(pts, true)}z`;
+export const poly = (pts) => `M${pts.map((p) => pair(...p)).join('L')}z`;
+export const line = (pts) => `M${pts.map((p) => pair(...p)).join('L')}`;
+export const fill = (d, c, extra = '') => `<path d="${d}" fill="${c}"${extra}/>`;
+export const stroke = (d, c, w, extra = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
+
+// Outline of a centre line whose half width is h(t). Both ends close to a point.
+export function ribbon(center, h) {
+  const n = center.length - 1, L = [], R = [];
+  center.forEach(([x, y], i) => {
+    const a = center[Math.max(0, i - 1)], b = center[Math.min(n, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = h(i / n);
+    L.push([x + (dy / m) * w, y - (dx / m) * w]);
+    R.unshift([x - (dy / m) * w, y + (dx / m) * w]);
+  });
+  return `M${pair(...L[0])}${smooth(L)}L${pair(...R[0])}${smooth(R)}z`;
+}
+// A single brush stroke: lands thin, presses, lifts
+export function brush(pts, w, c, { n = 8, tail = false, raw = false } = {}) {
+  const j = [rnd(-0.12, 0.12), rnd(-0.12, 0.12)];
+  const h = tail
+    ? (t) => (w / 2) * (t < 0.08 ? 0.75 : 1.05 * Math.pow(1 - t, 0.7) + 0.05)
+    : (t) => (w / 2) * (0.1 + (0.9 + (t < 0.5 ? j[0] : j[1])) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.85))), 0.7));
+  return fill(ribbon(raw ? pts : spline(pts, n), h), c);
+}
+
+// --- shapes ----------------------------------------------------------------
+const profiles = {
+  leaf: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 1.1),
+  petal: (t) => 1.02 * Math.pow(t, 0.75) * Math.sqrt(Math.max(0, 1 - Math.pow(t, 5))) * 1.12,
+  drop: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(1 - t, 4))) * Math.pow(1 - t, 0.75) * 1.45,
+  // Round belly and a long concave neck
+  ogee: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(1 - Math.min(1, t / 0.3), 2))) * (t < 0.3 ? 1 : Math.pow(Math.cos(((t - 0.3) / 0.7) * Math.PI / 2), 1.5)),
+  oval: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 1, 2))),
+};
+export function leafPath(len, wid, { shape = 'leaf', bend = 0, y = 0, dx = 0, n = 7 } = {}) {
+  const c = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (1 - Math.cos((Math.PI * i) / n)) / 2;
+    c.push([t, [dx + bend * t * t, -y - len * t]]);
+  }
+  const ts = c.map((q) => q[0]);
+  return ribbon(c.map((q) => q[1]), (u) => (wid / 2) * profiles[shape](ts[Math.round(u * n)]));
+}
+// Painted leaf or petal: dark shape, then a lighter wash slightly off-centre,
+// which leaves an outline that swells on one side
+export function leaf(len, wid, c, o = {}) {
+  const { edge, lw = 5, vein, vw = 5, y = 0, bend = 0 } = o;
+  let s = '';
+  if (edge) {
+    s += fill(leafPath(len, wid, o), edge);
+    s += fill(leafPath(len - lw * 2.6, wid - lw * 1.9, { ...o, y: y + lw * 1.1, dx: lw * 0.28, bend: bend * 0.92 }), c);
+  } else s += fill(leafPath(len, wid, o), c);
+  if (vein) s += brush([[0, -y - len * 0.1], [bend * 0.2, -y - len * 0.42], [bend * 0.62, -y - len * 0.78]], vw, vein, { tail: true, n: 4 });
+  return s;
+}
+export function disc(r, c, edge, lw = 5, x = 0, y = 0) {
+  const o = (R, X, Y, k) => `<circle${X ? ` cx="${f(X)}"` : ''}${Y ? ` cy="${f(Y)}"` : ''} r="${f(R)}" fill="${k}"/>`;
+  return edge ? o(r, x, y, edge) + o(r - lw, x + lw * 0.3, y + lw * 0.2, c) : o(r, x, y, c);
+}
+export function hoop(r, w, c, x = 0, y = 0) {
+  const o = (R, X, Y) => `M${f(X - R)} ${f(Y)}a${f(R)} ${f(R)} 0 1 0 ${f(2 * R)} 0a${f(R)} ${f(R)} 0 1 0 ${f(-2 * R)} 0z`;
+  return fill(o(r + w / 2, x, y) + o(r - w / 2, x + w * 0.16, y - w * 0.12), c, ' fill-rule="evenodd"');
+}
+export function dots(list, r, c) {
+  return `<g fill="${c}">${list.map(([x, y, k = 1]) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * k * rnd(0.92, 1.08))}"/>`).join('')}</g>`;
+}
+export function star(n, R, r, rot = 0) {
+  const out = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = ((rot + (180 / n) * i) * Math.PI) / 180, q = i % 2 ? r : R;
+    out.push([q * Math.sin(a), -q * Math.cos(a)]);
+  }
+  return out;
+}
+export const OCT = 0.7654; // inner radius of the star made by two squares
+export const rect = (x, y, w, h) => `M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}z`;
+
+// Glaze ground: flat colour plus long translucent strokes, so that it reads as
+// pigment and not as a vector fill
+export function ground(c, { tone = mix(c, P.deep, 0.3), n = 11, o = 0.22, angle = -12 } = {}) {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const y = -300 + (600 / n) * (i + rnd(0, 0.9)), x = rnd(-90, 90), l = rnd(150, 330), w = rnd(4, 13);
+    d += ribbon(spline([[x - l, y + rnd(-9, 9)], [x, y + rnd(-9, 9)], [x + l, y + rnd(-9, 9)]], 3), (t) => 2 + w * Math.sin(Math.PI * t));
+  }
+  return fill(rect(-256, -256, 512, 512), c) + at(fill(d, tone, ` opacity="${+(o * 0.7).toFixed(2)}"`), 0, 0, angle, 1.15);
+}
+export const white = () => ground(P.glaze, { tone: mix(P.glaze, P.saffron, 0.25), o: 0.28 });
+
+// Interlaced straps. Each segment alternates over and under at its crossings;
+// `first` tells whether it starts over.
+export function weave(segs, w, c, edge, ew) {
+  const all = segs.map(([p, q]) => line([p, q])).join('');
+  const over = [];
+  for (const [p, q, first] of segs) {
+    const hits = [];
+    for (const [a, b] of segs) {
+      const d1 = [q[0] - p[0], q[1] - p[1]], d2 = [b[0] - a[0], b[1] - a[1]];
+      const k = d1[0] * d2[1] - d1[1] * d2[0];
+      if (Math.abs(k) < 1e-6) continue;
+      const t = ((a[0] - p[0]) * d2[1] - (a[1] - p[1]) * d2[0]) / k;
+      const u = ((a[0] - p[0]) * d1[1] - (a[1] - p[1]) * d1[0]) / k;
+      if (t > 0.01 && t < 0.99 && u > 0.01 && u < 0.99) hits.push([t, Math.abs(k) / Math.hypot(...d1) / Math.hypot(...d2)]);
+    }
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    hits.sort((x, y) => x[0] - y[0]).forEach(([t, sin], i) => {
+      if ((i % 2 === 0) !== !!first) return;
+      const reach = ((w / 2 + ew) * (1 + Math.sqrt(Math.max(0, 1 - sin * sin)))) / sin;
+      const piece = (r) => line([-1, 1].map((s) => [0, 1].map((j) => p[j] + (q[j] - p[j]) * (t + (s * r) / len))));
+      over.push([piece(reach), piece(reach + 2)]);
+    });
+  }
+  const top = (i) => over.map((o) => o[i]).join('');
+  return stroke(all, edge, w + ew * 2) + stroke(all, c, w) + stroke(top(0), edge, w + ew * 2) + stroke(top(1), c, w);
+}

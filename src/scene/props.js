@@ -1,0 +1,209 @@
+import * as THREE from 'three';
+import { artTexture, hasModel, model } from './assets.js';
+import { pipSpots } from './glaze.js';
+import { ease, moveTo, tween } from './tween.js';
+
+const solid = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+export const box = (w, h, d, material) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+};
+
+export function buildTable() {
+  if (hasModel('table')) return model('table');
+  const top = box(12, 0.4, 14, solid('#7a5535', 0.6));
+  top.position.y = -0.2;
+  return top;
+}
+
+export function buildCell(broken) {
+  const name = broken ? 'cell_broken' : 'cell';
+  if (hasModel(name)) return model(name);
+  const cell = new THREE.Group();
+  const floor = box(0.96, 0.04, 0.96, solid(broken ? '#3a2f28' : '#d9cdb4', 0.5));
+  floor.position.y = -0.14;
+  cell.add(floor);
+  for (const [x, z, w, d] of [[0, 0.46, 1, 0.08], [0, -0.46, 1, 0.08], [0.46, 0, 0.08, 1], [-0.46, 0, 0.08, 1]]) {
+    const rim = box(w, 0.14, d, solid('#b98c62', 0.7));
+    rim.position.set(x, -0.07, z);
+    cell.add(rim);
+  }
+  return cell;
+}
+
+export function buildFrame(cols, rows) {
+  const frame = new THREE.Group();
+  const edge = () => {
+    if (hasModel('frame_edge')) return model('frame_edge');
+    const g = new THREE.Group();
+    const m = box(1, 0.24, 0.35, solid('#8a4b2e', 0.7));
+    m.position.set(0, -0.08, 0.175);
+    return g.add(m);
+  };
+  const corner = () => {
+    if (hasModel('frame_corner')) return model('frame_corner');
+    const g = new THREE.Group();
+    const m = box(0.35, 0.24, 0.35, solid('#8a4b2e', 0.7));
+    m.position.set(0.175, -0.08, 0.175);
+    return g.add(m);
+  };
+  const add = (piece, x, z, turn) => {
+    piece.position.set(x, 0, z);
+    piece.rotation.y = (turn * Math.PI) / 2;
+    frame.add(piece);
+  };
+  const w = cols / 2;
+  const h = rows / 2;
+  for (let i = 0; i < cols; i++) {
+    add(edge(), i - w + 0.5, h, 0);
+    add(edge(), i - w + 0.5, -h, 2);
+  }
+  for (let i = 0; i < rows; i++) {
+    add(edge(), w, i - h + 0.5, 1);
+    add(edge(), -w, i - h + 0.5, 3);
+  }
+  add(corner(), w, h, 0);
+  add(corner(), w, -h, 1);
+  add(corner(), -w, -h, 2);
+  add(corner(), -w, h, 3);
+  return frame;
+}
+
+export function buildChisel() {
+  if (hasModel('chisel')) return model('chisel');
+  const chisel = new THREE.Group();
+  const blade = box(0.12, 0.8, 0.05, solid('#9aa0a4', 0.3, { metalness: 0.9 }));
+  blade.position.y = 0.4;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.75, 16), solid('#8a5c34', 0.5));
+  handle.position.y = 1.18;
+  handle.castShadow = true;
+  return chisel.add(blade, handle);
+}
+
+const comboArt = new Map();
+// Combo upgrades show the combo itself with small dice pips instead of a word
+function comboTexture(id) {
+  if (comboArt.has(id)) return comboArt.get(id);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ece2cc';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#1f3f7a';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(14, 14, 228, 228);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(25, 25, 206, 206);
+  const C = { b: '#1d4591', c: '#a8432a', o: '#66743a', s: '#d29a2c', n: '#5b4a3c' };
+  const dice = {
+    line: '0n 0n 0n', pair: '5b 5b', trio: '4b 4b 4b', straight: '1b 2b 3b', mono: '0c 0c 0c', rainbow: '0b 0c 0o',
+    panel: '0n 0n 0n 0n 0n 0n', twoPair: '2b 2b 5c 5c', longStraight: '1b 2b 3b 4b', poker: '6b 6b 6b 6b',
+    full: '3b 3b 3b 6c 6c', five: '5b 5b 5b 5b 5b',
+  }[id].split(' ');
+  const perRow = dice.length === 2 ? 2 : dice.length === 4 ? 2 : 3;
+  const size = perRow === 2 ? 72 : 56;
+  const rows = Math.ceil(dice.length / perRow);
+  dice.forEach((d, i) => {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, dice.length - row * perRow);
+    const x = 128 + ((i % perRow) - (inRow - 1) / 2) * (size + 8) - size / 2;
+    const y = 128 + (row - (rows - 1) / 2) * (size + 8) - size / 2;
+    ctx.fillStyle = C[d[1]];
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, 7);
+    ctx.fill();
+    ctx.fillStyle = '#f1e7d0';
+    if (d[0] !== '0') {
+      for (const [px, py] of pipSpots(Number(d[0]))) {
+        ctx.beginPath();
+        ctx.arc(x + px * size, y + py * size, size * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  comboArt.set(id, texture);
+  return texture;
+}
+
+export class Plaque extends THREE.Group {
+  constructor({ uid, id, combo = false }) {
+    super();
+    this.uid = uid;
+    const map = combo ? comboTexture(id) : artTexture(id);
+    this.face = new THREE.MeshStandardMaterial({ map, color: map ? '#ffffff' : '#d9cdb4', roughness: 0.22, emissive: '#ffb765', emissiveMap: map, emissiveIntensity: 0 });
+    if (hasModel('plaque')) {
+      const body = model('plaque');
+      body.traverse((o) => {
+        if (o.isMesh && (o.name === 'face' || o.parent.name === 'face')) {
+          const { normalMap } = o.material;
+          o.material = this.face;
+          if (normalMap) o.material.normalMap = normalMap;
+        }
+      });
+      this.add(body);
+    } else {
+      const body = box(1, 0.08, 1, solid('#a4643f', 0.9));
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(0.97, 0.97).rotateX(-Math.PI / 2), this.face);
+      const { uv } = top.geometry.attributes;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+      top.position.y = 0.042;
+      top.receiveShadow = true;
+      this.add(body, top);
+    }
+  }
+
+  setGlow(amount) { this.face.emissiveIntensity = amount; }
+
+  async pulse() {
+    const y = this.position.y;
+    await tween(0.3, (k) => {
+      const s = Math.sin(k * Math.PI);
+      this.position.y = y + s * 0.4;
+      this.setGlow(s * 0.55);
+    }, ease.linear);
+    this.position.y = y;
+  }
+}
+
+const shardShape = new THREE.TetrahedronGeometry(0.16);
+export function shatter(parent, at, colors = ['#8d8880']) {
+  const pieces = Array.from({ length: 16 }, (_, i) => {
+    const mesh = new THREE.Mesh(shardShape, solid(colors[i % colors.length], 0.9));
+    mesh.scale.set(0.4 + Math.random(), 0.3 + Math.random() * 0.6, 0.4 + Math.random());
+    mesh.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, Math.random() * 0.3, (Math.random() - 0.5) * 0.4));
+    mesh.castShadow = true;
+    parent.add(mesh);
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.8 + Math.random() * 2;
+    return { mesh, from: mesh.position.clone(), v: new THREE.Vector3(Math.cos(angle) * speed, 2 + Math.random() * 3, Math.sin(angle) * speed), spin: Math.random() * 14 };
+  });
+  return tween(0.75, (k) => {
+    const t = k * 0.75;
+    for (const { mesh, from, v, spin } of pieces) {
+      mesh.position.set(from.x + v.x * t, Math.max(0.03, from.y + v.y * t - 9 * t * t), from.z + v.z * t);
+      mesh.rotation.set(spin * t, spin * t * 0.7, 0);
+      if (k > 0.75) mesh.scale.multiplyScalar(0.86);
+    }
+  }, ease.linear).then(() => pieces.forEach(({ mesh }) => { mesh.material.dispose(); mesh.removeFromParent(); }));
+}
+
+export function vanish(object) {
+  return moveTo(object, { scale: 0.001 }, 0.2).then(() => object.removeFromParent());
+}
+
+export function buildPatio(scene) {
+  if (hasModel('patio')) {
+    scene.add(model('patio'));
+    return;
+  }
+  const ground = box(40, 0.1, 30, solid('#a88f6c', 0.95));
+  ground.position.set(0, -1.6, -6);
+  const wall = box(40, 12, 0.4, solid('#e6d8bd', 0.95));
+  wall.position.set(0, 4, -14);
+  scene.add(ground, wall);
+}

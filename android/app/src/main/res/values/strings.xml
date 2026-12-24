@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Biscuit</string>
+    <string name="title_activity_main">Biscuit</string>
+    <string name="package_name">net.wonderbits.biscuit</string>
+    <string name="custom_url_scheme">net.wonderbits.biscuit</string>
+</resources>
