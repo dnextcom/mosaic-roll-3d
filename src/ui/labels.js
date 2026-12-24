@@ -13,7 +13,7 @@ export class Labels {
     const { x, y } = this.stage.toScreen(label.point);
     const half = label.node.offsetWidth / 2 + 6;
     const cx = Math.min(this.stage.width - half, Math.max(half, x));
-    label.node.style.transform = `translate(${cx}px, ${y}px) translate(-50%, -50%)`;
+    label.node.style.transform = `translate(${cx}px, ${y}px) translate(-50%, ${label.hang ? 0 : -50}%)`;
   }
 
   follow() { this.fixed.forEach((l) => this.put(l)); }
@@ -27,10 +27,10 @@ export class Labels {
 
   tags(list) {
     this.fixed.forEach((l) => l.node.remove());
-    this.fixed = list.map(({ point, text, dim }) => {
+    this.fixed = list.map(({ point, text, dim, hang }) => {
       const node = h(`div.tag${dim ? '.dim' : ''}`, {}, text);
       this.layer.append(node);
-      return { node, point };
+      return { node, point, hang };
     });
     this.follow();
   }

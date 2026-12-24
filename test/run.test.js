@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
-import { STAGES, SPECIALS } from '../src/core/catalog.js';
+import { STAGES, SPECIALS, comboRound } from '../src/core/catalog.js';
 
 const start = (seed = 1) => game.createRun(seed);
 const give = (run, id) => { run.tiles.push({ uid: 900 + run.tiles.length, id, n: 0 }); };
@@ -257,6 +257,32 @@ describe('tienda', () => {
       const owned = run.tiles.map((t) => t.id);
       assert.ok(run.shop.tiles.every((o) => !owned.includes(o.id)));
     }
+  });
+  test('ofrece tres mejoras de combo distintas que ya sirven en la ronda siguiente', () => {
+    const run = start();
+    toShop(run);
+    for (let i = 0; i < 20; i++) {
+      const ids = run.shop.combos.map((o) => o.id);
+      assert.equal(new Set(ids).size, 3);
+      assert.ok(ids.every((id) => comboRound(id) <= run.round + 1));
+      run.gold = 500;
+      game.refreshShop(run);
+    }
+  });
+  test('el cuarteto y la escalera larga llegan con el tablero de cuatro y se pueden mejorar', () => {
+    assert.equal(comboRound('pair'), 1);
+    assert.equal(comboRound('poker'), 9);
+    assert.equal(comboRound('longStraight'), 9);
+    const run = start();
+    run.round = 8;
+    toShop(run);
+    const seen = new Set();
+    for (let i = 0; i < 40; i++) {
+      run.gold = 500;
+      game.refreshShop(run);
+      run.shop.combos.forEach((o) => seen.add(o.id));
+    }
+    assert.ok(seen.has('poker') && seen.has('longStraight'));
   });
   test('subir un combo aumenta su nivel', () => {
     const run = start();

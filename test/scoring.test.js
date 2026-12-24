@@ -46,7 +46,7 @@ describe('combos de números', () => {
   test('las columnas también puntúan', () => {
     assert.deepEqual(ids(scoreBoard(board('5b . .', '5c . .'))), ['c0:line', 'c0:pair']);
   });
-  test('en líneas largas hay doble pareja, full, póker y escalera larga', () => {
+  test('en líneas largas hay doble pareja, full, cuarteto, quinteto y escalera larga', () => {
     const kinds = (row) => ids(scoreBoard(board(row))).filter((i) => i.startsWith('r0')).map((i) => i.slice(3));
     assert.ok(kinds('2b 2c 5b 5c').includes('twoPair'));
     assert.ok(kinds('2b 2c 2b 5b 5c').includes('full'));

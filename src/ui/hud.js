@@ -1,4 +1,4 @@
-import { BOSSES, COMBOS, FINAL_ROUND, comboValue } from '../core/catalog.js';
+import { BOSSES, COMBOS, FINAL_ROUND, comboRound, comboValue } from '../core/catalog.js';
 import { h, icon, num } from './dom.js';
 
 export const comboText = (id, value) => (COMBOS[id].kind === 'mult' ? `+${num(value)}×` : `+${num(value)}`);
@@ -104,11 +104,11 @@ export class Hud {
 
   combos(run) {
     const rows = Object.keys(COMBOS)
-      .filter((id) => (COMBOS[id].size ?? 0) <= Math.max(run.board.cols, run.board.rows))
-      .map((id) => h('tr', {},
+      .filter((id) => comboRound(id) <= Math.max(run.round, FINAL_ROUND))
+      .map((id) => h(`tr${comboRound(id) > run.round ? '.later' : ''}`, {},
         h('td', {}, COMBOS[id].name),
         h('td.level', {}, run.levels[id] > 1 ? `nivel ${run.levels[id]}` : ''),
-        h('td.uses', {}, `${run.uses[id]} ${run.uses[id] === 1 ? 'uso' : 'usos'}`),
+        h('td.uses', {}, comboRound(id) > run.round ? `desde la ronda ${comboRound(id)}` : `${run.uses[id]} ${run.uses[id] === 1 ? 'uso' : 'usos'}`),
         h('td.value', {}, comboText(id, comboValue(id, run.levels[id])))));
     this.sheet({ title: 'Combos', text: 'Dados pegados. Escaleras en orden.', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
   }

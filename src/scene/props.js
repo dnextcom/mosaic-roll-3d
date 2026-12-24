@@ -82,8 +82,8 @@ export function buildChisel() {
 }
 
 const comboArt = new Map();
-// Combo upgrades show the combo itself, dice side by side as they have to be played, instead of a word
-function comboTexture(id) {
+// Combo upgrades show the combo itself, dice side by side as they have to be played, and what they add
+function comboTexture(id, gain) {
   if (comboArt.has(id)) return comboArt.get(id);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
@@ -103,10 +103,14 @@ function comboTexture(id) {
   const size = { 2: 86, 3: 66, 4: 52, 5: 42 }[perRow];
   const gap = size / 12;
   const rows = Math.ceil(dice.length / perRow);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1f3f7a';
+  ctx.font = '600 84px "Source Serif 4", Georgia, serif';
+  ctx.fillText(gain, 128, 222, 212);
   dice.forEach((d, i) => {
     const row = Math.floor(i / perRow);
     const x = 128 + ((i % perRow) - (perRow - 1) / 2) * (size + gap) - size / 2;
-    const y = 128 + (row - (rows - 1) / 2) * (size + gap) - size / 2;
+    const y = 88 + (row - (rows - 1) / 2) * (size + gap) - size / 2;
     ctx.fillStyle = C[d[1]];
     ctx.beginPath();
     ctx.roundRect(x, y, size, size, 7);
@@ -129,10 +133,10 @@ function comboTexture(id) {
 }
 
 export class Plaque extends THREE.Group {
-  constructor({ uid, id, combo = false }) {
+  constructor({ uid, id, gain = null }) {
     super();
     this.uid = uid;
-    const map = combo ? comboTexture(id) : artTexture(id);
+    const map = gain ? comboTexture(id, gain) : artTexture(id);
     this.face = new THREE.MeshStandardMaterial({ map, color: map ? '#ffffff' : '#d9cdb4', roughness: 0.22, emissive: '#ffb765', emissiveMap: map, emissiveIntensity: 0 });
     if (hasModel('plaque')) {
       const body = model('plaque');

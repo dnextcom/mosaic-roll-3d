@@ -248,7 +248,8 @@ function shopHud() {
     h('button.quiet', { onclick: refresh, disabled: run.gold < run.shop.refreshPrice }, 'Cambiar ', price(run.shop.refreshPrice)),
     h('button.main', { onclick: openKiln }, 'Siguiente'),
   ], menu, nextNotice());
-  labels.tags(shop.tags(run).map((t) => ({ point: t.point, text: price(t.price), dim: t.poor })));
+  // Named tags hang below their card, so that a long name does not hide it
+  labels.tags(shop.tags(run).map((t) => ({ point: t.point, text: [t.name && h('b', {}, t.name), price(t.price)], dim: t.poor, hang: Boolean(t.name) })));
 }
 
 function nextNotice() {
@@ -471,7 +472,7 @@ async function boot() {
     mirror: (cell) => { const ok = game.turnMirror(run, cell); if (ok) afterMove(true); return ok; },
     chisel: useChisel, explainChisel: () => hud.hint('Toca un dado gris para romperlo'), showTile, showSpecial, moveTile,
   };
-  shop.actions = { run: () => run, showOffer, showTile, showSpecial, moveTile, chiselPrice: (r) => (r.chisel >= game.CHISEL_MAX ? null : game.chiselPrice(r)) };
+  shop.actions = { run: () => run, showOffer, showTile, showSpecial, moveTile, comboGain: (id) => comboText(id, COMBOS[id].step), chiselPrice: (r) => (r.chisel >= game.CHISEL_MAX ? null : game.chiselPrice(r)) };
   kiln.actions = { run: () => run, changed: kilnHud };
   pointer.targets = () => ({ table, shop, kiln }[place]?.targets() ?? []);
   pointer.onDown = () => hud.closeTip();

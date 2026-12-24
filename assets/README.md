@@ -15,6 +15,6 @@ Look: realistic and restrained. Glazed ceramic, terracotta, olive wood, lime was
 | `table.glb` | tabletop, surface at y=0, 12 wide (X) by 14 deep (Z), centred |
 | `patio.glb` | backdrop behind the table (z < -7): wall, arch, pots, olive branches, sea |
 | `kiln.glb` | nodes `kiln_body`, `kiln_door` (pivot on the hinge), `kiln_embers`, `kiln_tray`, empties `slot_a`, `slot_b`, `slot_out`. About 5 wide, mouth facing +Z, standing at y=0 |
-| `stall.glb` | shop stall facing +Z, standing at y=0, about 5 wide, empties `tile_0..2`, `combo_0..1`, `special_0`, `chisel_0` |
+| `stall.glb` | shop stall facing +Z, standing at y=0, about 5 wide, empties `tile_0..2`, `combo_0..2`, `special_0`, `chisel_0` |
 
 `assets/tiles/<tile id>.svg`: art of each azulejo, 512x512, plus `cell.svg` for the board floor.

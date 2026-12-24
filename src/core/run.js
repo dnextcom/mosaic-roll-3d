@@ -1,6 +1,6 @@
 import {
-  BOSSES, COLORS, COMBOS, ENDLESS_GROWTH, FINAL_ROUND, GOLD, MAX_FACE, RARITY, ROUNDS_PER_STAGE,
-  SPECIALS, SPECIAL_SLOTS, STAGES, STOKE, TARGETS, TILES, TILE_SLOTS, TURNS, comboPrice, tileRules,
+  BOSSES, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, FINAL_ROUND, GOLD, MAX_FACE, RARITY, ROUNDS_PER_STAGE,
+  SPECIALS, SPECIAL_SLOTS, STAGES, STOKE, TARGETS, TILES, TILE_SLOTS, TURNS, comboPrice, comboRound, tileRules,
 } from './catalog.js';
 import { pick, pickWeighted, random, shuffle } from './rng.js';
 import { neighbors, scoreBoard } from './scoring.js';
@@ -217,9 +217,8 @@ function stockShop(run) {
     owned.add(id);
     tiles.push({ id, price: RARITY[TILES[id].rarity].price, sold: false });
   }
-  const { cols, rows } = STAGES[stageOf(run.round + 1)];
-  const useful = Object.keys(COMBOS).filter((id) => (COMBOS[id].size ?? 0) <= Math.max(cols, rows));
-  const combos = shuffle(run, useful).slice(0, 2).map((id) => ({ id, price: comboPrice(run.levels[id]), sold: false }));
+  const useful = Object.keys(COMBOS).filter((id) => comboRound(id) <= run.round + 1);
+  const combos = shuffle(run, useful).slice(0, COMBO_OFFERS).map((id) => ({ id, price: comboPrice(run.levels[id]), sold: false }));
   const special = pick(run, Object.keys(SPECIALS).filter((id) => !run.specials.some((s) => s.id === id)));
   Object.assign(run.shop, { tiles, combos, special: { id: special, price: SPECIALS[special].price, sold: false } });
 }

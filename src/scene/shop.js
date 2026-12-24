@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TILE_SLOTS } from '../core/catalog.js';
+import { COMBOS, TILE_SLOTS } from '../core/catalog.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
 import { Plaque, box, buildChisel } from './props.js';
@@ -13,8 +13,8 @@ const OWNED_Z = -6.2;
 const STEP = 1.05;
 
 const FALLBACK = {
-  tile_0: [-1.3, 1.9, -0.3], tile_1: [0, 1.9, -0.3], tile_2: [1.3, 1.9, -0.3],
-  combo_0: [-1.6, 0.9, 0.5], combo_1: [-0.4, 0.9, 0.5], special_0: [0.8, 0.9, 0.5], chisel_0: [1.8, 0.9, 0.5],
+  tile_0: [-1.7, 1.9, -0.3], tile_1: [-0.6, 1.9, -0.3], tile_2: [0.5, 1.9, -0.3], chisel_0: [1.4, 1.6, -0.1],
+  combo_0: [-1.8, 0.9, 0.5], combo_1: [-0.65, 0.9, 0.5], combo_2: [0.5, 0.9, 0.5], special_0: [1.7, 0.9, 0.5],
 };
 
 export class Shop {
@@ -73,11 +73,11 @@ export class Shop {
       if (offer.sold) continue;
       const { p, q } = this.anchor(offer.spot);
       const object = this.build(offer);
-      const size = { tile: 1, combo: 0.8, special: 0.72, chisel: 0.8 }[offer.kind];
+      const size = { tile: 1, combo: 0.9, special: 0.72, chisel: 0.8 }[offer.kind];
       object.position.copy(p);
       object.quaternion.copy(q);
       if (offer.kind === 'special') { object.quaternion.setFromEuler(new THREE.Euler(0.35, 0.5, 0)); object.position.y += 0.4; }
-      if (offer.kind === 'chisel') object.quaternion.setFromEuler(new THREE.Euler(-1.2, 0, 0.5));
+      if (offer.kind === 'chisel') object.quaternion.setFromEuler(new THREE.Euler(-0.576, 0, -0.35));
       object.scale.setScalar(0.001);
       this.root.add(object);
       moveTo(object, { scale: size }, 0.35);
@@ -90,7 +90,7 @@ export class Shop {
   build({ kind, id }) {
     if (kind === 'special') return new Die({ uid: -1, special: id });
     if (kind === 'chisel') return new THREE.Group().add(buildChisel());
-    return new Plaque({ uid: -1, id, combo: kind === 'combo' });
+    return new Plaque({ uid: -1, id, gain: kind === 'combo' ? this.actions.comboGain(id) : null });
   }
 
   plaquePoint(index, total) { return V(AT.x + (index - (total - 1) / 2) * STEP, 0.05, OWNED_Z); }
@@ -128,7 +128,7 @@ export class Shop {
   }
 
   tagPoint({ object, offer }) {
-    return object.position.clone().add({ tile: V(0, -0.55, 0.35), combo: V(0, -0.3, 0.5), special: V(0, -0.3, 0.5), chisel: V(0.1, 0, 0.1) }[offer.kind]);
+    return object.position.clone().add({ tile: V(0, -0.55, 0.35), combo: V(0, -0.27, 0.36), special: V(0, -0.3, 0.5), chisel: V(0.2, -0.13, 0.17) }[offer.kind]);
   }
 
   targets() {
@@ -147,6 +147,9 @@ export class Shop {
   }
 
   tags(run) {
-    return [...this.items.values()].map((item) => ({ point: this.tagPoint(item), price: item.offer.price, poor: run.gold < item.offer.price }));
+    return [...this.items.values()].map((item) => ({
+      point: this.tagPoint(item), price: item.offer.price, poor: run.gold < item.offer.price,
+      name: item.offer.kind === 'combo' ? COMBOS[item.offer.id].name : null,
+    }));
   }
 }

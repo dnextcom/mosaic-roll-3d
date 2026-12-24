@@ -17,6 +17,7 @@ export const FINAL_ROUND = 16;
 export const TURNS = 3;
 export const TILE_SLOTS = 5;
 export const SPECIAL_SLOTS = 3;
+export const COMBO_OFFERS = 3;
 
 export const TARGETS = [
   60, 85, 115, 140,
@@ -39,12 +40,14 @@ export const COMBOS = {
   panel: { name: 'Panel completo', kind: 'points', base: 10, step: 12 },
   twoPair: { name: 'Doble pareja', kind: 'points', base: 16, step: 14, size: 4 },
   longStraight: { name: 'Escalera larga', kind: 'points', base: 24, step: 20, size: 4 },
-  poker: { name: 'Póker', kind: 'points', base: 32, step: 34, size: 4 },
+  poker: { name: 'Cuarteto', kind: 'points', base: 32, step: 34, size: 4 },
   full: { name: 'Full', kind: 'points', base: 28, step: 20, size: 5 },
-  five: { name: 'Repóker', kind: 'points', base: 60, step: 35, size: 5 },
+  five: { name: 'Quinteto', kind: 'points', base: 60, step: 35, size: 5 },
 };
 export const comboValue = (id, level = 1) => COMBOS[id].base + COMBOS[id].step * (level - 1);
 export const comboPrice = (level) => 3 + 2 * (level - 1);
+// First round with a board long enough for the combo
+export const comboRound = (id) => 1 + ROUNDS_PER_STAGE * STAGES.findIndex((s) => Math.max(s.cols, s.rows) >= (COMBOS[id].size ?? 0));
 
 export const SPECIALS = {
   mirror: { name: 'Espejo', text: 'Copia al vecino que elijas', price: 6 },

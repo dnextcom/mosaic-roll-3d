@@ -211,7 +211,7 @@ def kiln(g):
 
 
 def stall(g):
-    names = ['tile_0', 'tile_1', 'tile_2', 'combo_0', 'combo_1', 'special_0', 'chisel_0']
+    names = ['tile_0', 'tile_1', 'tile_2', 'combo_0', 'combo_1', 'combo_2', 'special_0', 'chisel_0']
     if has(g, names):
         a, b = g.bounds()
         check('about 5 wide, standing at 0', 4.6 < b[0] - a[0] < 5.6 and near(a[1], 0, .03), f'{a.round(2)} {b.round(2)}')

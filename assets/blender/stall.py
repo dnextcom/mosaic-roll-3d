@@ -72,7 +72,7 @@ def stall():
     for x in (-2.37, -.8, .8, 2.37):
         plank(b, .07, LEDGE - TOP - .08, .55, move(x, (LEDGE + TOP) / 2 - .05, -.33), along=1, tint=.85)
 
-    # Sloping rack for the three tiles
+    # Sloping rack for the three tiles, with the chisel leaning at the end
     a = np.radians(SLOPE)
     normal, down = np.array([0, np.cos(a), np.sin(a)]), np.array([0, -np.sin(a), np.cos(a)])
     centre = np.array([0, LEDGE + .06 + .5 * np.sin(a) + .02, -.40])
@@ -81,12 +81,13 @@ def stall():
         plank(b, 4.5, .05, .32, move(*q) @ turn('X', SLOPE), tint=.72)
     lip = centre + down * .53 - normal * .01
     plank(b, 4.6, .13, .06, move(*lip) @ turn('X', SLOPE))
-    for k, x in enumerate((-1.36, 0, 1.36)):
+    for k, x in enumerate((-1.68, -.58, .52)):
         c.empty(f'tile_{k}', x, centre[1], centre[2], rx=SLOPE)
+    c.empty('chisel_0', 1.42, *(centre + down * .47 + normal * .02)[1:])
 
-    # Easels for the two combo tiles
+    # Easels for the three combo tiles
     e = np.radians(40)
-    for k, x in enumerate((-1.72, -.68)):
+    for k, x in enumerate((-1.86, -.66, .54)):
         y, z = TOP + .035 + .4 * np.sin(e) + .035, .72
         c.empty(f'combo_{k}', x, y, z, rx=40)
         n, dn = np.array([0, np.cos(e), np.sin(e)]), np.array([0, -np.sin(e), np.cos(e)])
@@ -99,14 +100,12 @@ def stall():
 
     # Turned stand for the special die
     foot = [(.30, TOP), (.32, TOP + .02), (.31, TOP + .045), (.24, TOP + .06), (.22, TOP + .09), (.30, TOP + .115), (.34, TOP + .13), (.34, TOP + .155), (.32, TOP + .165), (0, TOP + .165)]
-    b.add(c.lathe(foot, 28, (2, 1)), move(.55, 0, .85), sharp=40, tint=.95)
-    c.empty('special_0', .55, TOP + .21, .85)
+    b.add(c.lathe(foot, 28, (2, 1)), move(1.74, 0, .85), sharp=40, tint=.95)
+    c.empty('special_0', 1.74, TOP + .21, .85)
 
-    # The chisel leans back over a stack of blank tiles
-    p = np.array([2.05, TOP + .05, 1.25])
-    c.empty('chisel_0', *p)
+    # Blank tiles waiting for their glaze
     for k in range(4):
-        b.add(c.block(.5, .055, .5, .01, .004, k, uv=1.), move(1.58, TOP + .03 + k * .058, .36) @ turn('Y', gen.uniform(-9, 9)), mat=3, tint=gen.uniform(.85, 1.05), sharp=50, bias=2)
+        b.add(c.block(.5, .055, .5, .01, .004, k, uv=1.), move(2.1, TOP + .03 + k * .058, .22) @ turn('Y', gen.uniform(-9, 9)), mat=3, tint=gen.uniform(.85, 1.05), sharp=50, bias=2)
 
     # Stock
     bowl = [(.07, 0), (.08, .02), (.15, .07), (.2, .15), (.215, .2)]
