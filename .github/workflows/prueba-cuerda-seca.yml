@@ -1,0 +1,46 @@
+name: Publicar prueba «Cuerda seca»
+
+# Publishes the current game from main at the root, untouched, and this branch under /cuerda-seca/.
+on:
+  push:
+    branches: [cuerda-seca]
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}cuerda-seca/
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: actual
+      - uses: actions/checkout@v4
+        with:
+          path: prueba
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ejecutar tests
+        run: npm test
+        working-directory: prueba
+      - name: Preparar las dos versiones
+        run: |
+          rsync -a --exclude .git --exclude .github --exclude tests --exclude scripts --exclude package.json --exclude .gitignore actual/ _site/
+          rsync -a --exclude .git --exclude .github --exclude tests --exclude scripts --exclude package.json --exclude .gitignore --exclude v1 --exclude v2 --exclude v3 --exclude Mosaic-Roll-3D.zip prueba/ _site/cuerda-seca/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: publish
+        uses: actions/deploy-pages@v4

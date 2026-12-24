@@ -1,13 +1,13 @@
-import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=esmaltes-78';
-import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=esmaltes-78';
-import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=esmaltes-78';
-import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=esmaltes-78';
-import { Workshop } from './taller.js?v=esmaltes-78';
-import { uniqueDice } from './unicos.js?v=esmaltes-78';
-import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=esmaltes-78';
-import { icon } from './iconos.js?v=esmaltes-78';
-import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=esmaltes-78';
-import { showGuide } from './guia.js?v=esmaltes-78';
+import { t, message, displayDie, displayBossRule, displayComboGain } from './idioma.js?v=cuerda-1';
+import { glazes, basicColors, rarities, powers, upgrades, comboCatalog, enchant, hasFace } from './catalogo.js?v=cuerda-1';
+import { buy, canBuy, sellTile, forge, canForge, ovenCost, maxTiles, maxUniques, stageAt, handSize, bossAt, bossText, bosses, BOSS_GOLD } from './reglas.js?v=cuerda-1';
+import { diePortrait, diePicture, tileArt, platePortrait } from './arte.js?v=cuerda-1';
+import { Workshop } from './taller.js?v=cuerda-1';
+import { uniqueDice } from './unicos.js?v=cuerda-1';
+import { dieFaces, dieTraits, openPlateShelf, comboUsesLabel, comboUsesSentence } from './coleccion.js?v=cuerda-1';
+import { icon } from './iconos.js?v=cuerda-1';
+import { ACHIEVEMENTS, incrementAchievement } from './nube.js?v=cuerda-1';
+import { showGuide } from './guia.js?v=cuerda-1';
 
 const coins = value => `<span class="coins">${value}<i class="coin" aria-hidden="true"></i></span>`;
 // Time the kiln animation needs before the finished die is presented.
@@ -871,7 +871,6 @@ export class MarketUI {
 
   setLowPower(enabled) {
     this.lowPower = Boolean(enabled);
-    this.art.matte = this.lowPower;
     this.scene?.setLowPower(this.lowPower);
   }
 

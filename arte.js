@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { glazes, hasFace, powers, rarities } from './catalogo.js?v=esmaltes-78';
+import { glazes, hasFace, powers, rarities } from './catalogo.js?v=cuerda-1';
+import { INK, clays, glaze as glazed, outlined, brushed, cell, starPath, discPath, petalPath } from './esmalte.js?v=cuerda-1';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
@@ -17,8 +18,10 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 }
 
 const pips = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-const stoneGlaze = { color: '#65737c', light: '#a7adb1', darkPips: true };
-const rainbow = ['#ef8a76', '#f1c563', '#a0cf9d', '#69a7db', '#9874c1', '#de8aaf'];
+const stoneGlaze = { color: '#9c978c', light: '#c9c3b4', darkPips: true };
+const rainbow = ['#e2603f', '#f0b02c', '#38a86c', '#3b83dc', '#8d4fc9', '#e0699f'];
+// Faces are drawn on a 128-unit grid at twice the resolution, so the ink lines stay sharp up close.
+const FACE = 128, SHARP = 2;
 // The devices correspond to the powers and stay legible on every face.
 const relics = {
   bud:     { light: '#edf5d6', color: '#9ad187', ink: '#184e35', trim: '#34784d', cut: .16, device: 'M64 35V26 M64 33Q46 33 39 17Q57 16 64 30Q71 16 89 17Q82 33 64 33 M29 94Q16 83 17 66 M99 94Q112 83 111 66' },
@@ -44,25 +47,29 @@ function relicFace(ctx, spec, face, stone) {
   const pale = stone ? '#d7d5c8' : spec.tint == null ? art.light : '#edf1f4';
   const trim = stone ? '#45545c' : spec.echo ? '#157769' : spec.tint == null ? art.trim : '#1c467b';
   const ink = stone ? '#26323a' : art.ink;
-  const wash = ctx.createLinearGradient(7, 0, 118, 123);
-  wash.addColorStop(0, glaze.light);
-  wash.addColorStop(1, glaze.color);
-  ctx.fillStyle = wash;
+  ctx.fillStyle = glaze.color;
   ctx.fillRect(0, 0, 128, 128);
+  brushed(ctx, 128, 128, 9, .1);
   ctx.beginPath();
   ctx.roundRect(9, 9, 110, 110, 14);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = trim;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = glaze.light;
   ctx.stroke();
+  ctx.strokeStyle = INK;
   ctx.fillStyle = pale;
   ctx.beginPath();
   ctx.roundRect(33, 39, 62, 59, 17);
   ctx.fill();
+  ctx.lineWidth = 3.6;
   ctx.stroke();
-  ctx.lineWidth = 4.2;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  ctx.lineWidth = 7.4;
   ctx.stroke(new Path2D(art.device));
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = stone ? stoneGlaze.light : spec.echo ? '#8ae6d6' : pale;
+  ctx.stroke(new Path2D(art.device));
+  ctx.strokeStyle = trim;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = ink;
@@ -149,14 +156,7 @@ function relicFace(ctx, spec, face, stone) {
 
 function comboFace(ctx, spec, face, stone) {
   const glaze = glazes[spec.glaze ?? 4];
-  const wash = ctx.createLinearGradient(0, 0, 128, 128);
-  if (spec.rainbow) rainbow.forEach((color, i) => wash.addColorStop(i / (rainbow.length - 1), color));
-  else {
-    wash.addColorStop(0, glaze.light);
-    wash.addColorStop(1, glaze.color);
-  }
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, 128, 128);
+  paintGlaze(ctx, spec, glaze);
 
   ctx.beginPath();
   ctx.roundRect(8, 8, 112, 112, 14);
@@ -194,14 +194,31 @@ function comboFace(ctx, spec, face, stone) {
 function texture(canvas) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   return map;
+}
+
+// Flat glaze; two-colour and rainbow dice keep each colour apart with ink, as in a real cuerda seca tile.
+function paintGlaze(ctx, spec, glaze, plain = false) {
+  const bands = plain ? [glaze.color] : spec.rainbow ? rainbow : spec.second != null ? [glaze.color, glazes[spec.second].color] : [glaze.color];
+  ctx.fillStyle = bands[0];
+  ctx.fillRect(0, 0, FACE, FACE);
+  // Diagonal bands from the top left corner to the bottom right one.
+  bands.forEach((color, index) => {
+    if (!index) return;
+    const reach = FACE * 2 * index / bands.length;
+    const band = new Path2D();
+    band.moveTo(reach, 0); band.lineTo(FACE * 2, 0); band.lineTo(FACE * 2, FACE * 2); band.lineTo(0, FACE * 2); band.lineTo(0, reach); band.closePath();
+    cell(ctx, band, color, 3);
+  });
+  brushed(ctx, FACE, FACE, 9, .1);
 }
 
 function dieFace(spec, face, stone) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = FACE * SHARP;
   const ctx = canvas.getContext('2d');
+  ctx.scale(SHARP, SHARP);
   if (spec.combo) {
     comboFace(ctx, spec, face, stone);
     return canvas;
@@ -213,164 +230,116 @@ function dieFace(spec, face, stone) {
   const tinted = !stone && spec.tint != null;
   const gilded = !stone && hasFace(spec.gild, face);
   const glaze = stone ? stoneGlaze : tinted ? glazes[spec.tint] : glazes[spec.glaze];
-  const wash = ctx.createLinearGradient(5, 7, 124, 115);
-  if (spec.rainbow && !tinted && !stone) rainbow.forEach((color, i) => wash.addColorStop(i / (rainbow.length - 1), color));
-  else {
-    wash.addColorStop(0, glaze.light);
-    if (spec.second != null && !stone && !tinted) {
-      wash.addColorStop(.49, glaze.color);
-      wash.addColorStop(.51, glazes[spec.second].light);
-      wash.addColorStop(1, glazes[spec.second].color);
-    } else wash.addColorStop(1, glaze.color);
+  paintGlaze(ctx, spec, glaze, stone || tinted);
+  if (stone) {
+    // Scored dice lose their glaze: bare, chipped stone.
+    ctx.strokeStyle = 'rgba(27,20,38,.45)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke(new Path2D('M8 30 22 38 18 52 30 60 M120 84 104 90 108 102 96 118 M88 6 84 16 92 22'));
   }
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, 128, 128);
   if (!stone && spec.numberEcho) {
-    const obs = ctx.createLinearGradient(0, 0, 128, 128);
-    obs.addColorStop(0, '#1f182e');
-    obs.addColorStop(0.5, '#0b0912');
-    obs.addColorStop(1, '#2a1d42');
-    ctx.strokeStyle = obs;
-    ctx.lineWidth = 18;
+    ctx.strokeStyle = '#2a1d42';
+    ctx.lineWidth = 16;
     ctx.strokeRect(5, 5, 118, 118);
-    ctx.strokeStyle = '#9b7be8';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, 100, 100, 10);
-    ctx.stroke();
+    ctx.strokeStyle = '#b79cff';
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(13.5, 13.5, 101, 101);
   }
-  ctx.strokeStyle = spec.numberChanged ? '#efc9ff' : (!stone && spec.numberEcho) ? '#b79cff' : stone ? '#d0d0cba0' : spec.eternal ? '#15171e' : gilded ? '#ffe392' : '#f6e7c7b9';
-  ctx.lineWidth = ((spec.eternal || spec.numberEcho) && !stone) ? 2.6 : 1.8;
-  ctx.beginPath();
-  ctx.roundRect(11, 11, 106, 106, 11);
-  ctx.stroke();
   if (!stone && spec.colorEcho) {
-    const rainbowBands = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'];
-    if (spec.numberEcho) {
-      ctx.strokeStyle = '#15171e';
-      ctx.lineWidth = 8.5;
-      ctx.beginPath();
-      ctx.roundRect(15, 15, 98, 98, 9);
-      ctx.stroke();
-      ctx.lineWidth = 5.5;
-      ctx.setLineDash([38.5, 150]);
-      rainbowBands.forEach((band, idx) => {
-        ctx.strokeStyle = band;
-        ctx.lineDashOffset = -idx * 37.65;
-        ctx.beginPath();
-        ctx.roundRect(15, 15, 98, 98, 9);
-        ctx.stroke();
-      });
-    } else {
-      ctx.lineWidth = 14;
-      ctx.setLineDash([48, 188]);
-      rainbowBands.forEach((band, idx) => {
-        ctx.strokeStyle = band;
-        ctx.lineDashOffset = -idx * 47.2;
-        ctx.strokeRect(5, 5, 118, 118);
-      });
-      ctx.setLineDash([]);
-      ctx.lineDashOffset = 0;
-      ctx.strokeStyle = '#15171e';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.roundRect(12, 12, 104, 104, 10);
-      ctx.stroke();
-    }
+    const inset = spec.numberEcho ? 17 : 6;
+    const side = FACE - inset * 2;
+    ctx.lineWidth = 7;
+    rainbow.slice(0, 5).forEach((band, index) => {
+      ctx.strokeStyle = band;
+      ctx.setLineDash([side * .8, side * 3.2]);
+      ctx.lineDashOffset = -index * side * .8;
+      ctx.strokeRect(inset, inset, side, side);
+    });
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
-    ctx.strokeStyle = '#15171e';
-    ctx.lineWidth = 1.8;
   }
-  for (const x of [23, 105]) for (const y of [23, 105]) {
+  // Corner leaves in the light tone of the glaze.
+  const trim = spec.numberChanged ? '#efc9ff' : (!stone && spec.numberEcho) ? '#d8c8ff' : gilded ? '#ffe392' : (spec.eternal && !stone) ? INK : glaze.light;
+  if (!spec.colorEcho && !spec.numberEcho || stone) {
+    for (const [x, y, angle] of [[11, 11, .25], [117, 11, .75], [117, 117, 1.25], [11, 117, 1.75]]) {
+      ctx.fillStyle = trim;
+      for (const turn of [-.62, 0, .62]) ctx.fill(petalPath(x, y, turn ? 17 : 21, 5, angle * Math.PI + turn));
+    }
+  }
+  if (spec.numberChanged || spec.eternal && !stone) {
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(x, y, 5.8, 0, 2 * Math.PI);
+    ctx.roundRect(6, 6, 116, 116, 14);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x, y, 2, 0, 2 * Math.PI);
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.fill();
   }
   if (gilded) {
-    const disc = ctx.createRadialGradient(54, 50, 6, 64, 64, 45);
-    disc.addColorStop(0, '#fff7c2');
-    disc.addColorStop(0.55, '#f2c75c');
-    disc.addColorStop(1, '#b87b16');
-    ctx.beginPath();
-    ctx.arc(64, 64, 44, 0, Math.PI * 2);
-    ctx.fillStyle = disc;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffe999';
-    ctx.stroke();
+    cell(ctx, discPath(64, 64, 45), '#ffd65c', 3.4);
+    ctx.strokeStyle = '#fff3bf';
+    ctx.lineWidth = 2.4;
+    ctx.stroke(discPath(64, 64, 40));
   }
-  const dark = gilded || glaze.darkPips || spec.rainbow && !tinted;
-  const ink = gilded ? '#2c1e05' : stone || dark ? '#212f3e' : '#fff1d4';
+  const dark = gilded || stone || glaze.darkPips;
+  const pip = dark ? INK : clays.lime;
   if (!stone && hasFace(spec.boost, face)) {
-    const mult = spec.boostMult || 2;
     ctx.save();
-    ctx.font = '900 52px sans-serif';
+    ctx.font = '900 54px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(14, 20, 38, 0.28)';
-    ctx.fillText(`×${mult}`, 64, 68.5);
-    ctx.fillStyle = dark ? 'rgba(21, 23, 30, 0.26)' : 'rgba(255, 241, 212, 0.30)';
-    ctx.fillText(`×${mult}`, 64, 66);
+    ctx.fillStyle = dark ? 'rgba(27, 20, 38, .24)' : 'rgba(255, 246, 220, .38)';
+    ctx.fillText(`×${spec.boostMult || 2}`, 64, 67);
     ctx.restore();
   }
   if (!stone && hasFace(spec.wild, face) && !spec.numberChanged) {
-    ctx.font = '54px Georgia';
+    cell(ctx, starPath(64, 60, 33, 5, .46), pip, 4);
+    ctx.font = 'bold 17px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = ink;
-    ctx.fillText('★', 64, 64);
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(spec.faces[face], 64, 100);
-  } else for (const pip of pips[spec.faces[face]]) {
-    const x = 37 + pip % 3 * 27, y = 37 + Math.floor(pip / 3) * 27;
-    ctx.beginPath();
-    ctx.arc(x, y + 1.3, 7.9, 0, 2 * Math.PI);
-    ctx.fillStyle = '#18273277';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, 7.1, 0, 2 * Math.PI);
-    ctx.fillStyle = ink;
-    ctx.fill();
+    ctx.fillStyle = pip;
+    ctx.fillText(spec.faces[face], 64, 106);
+  } else for (const at of pips[spec.faces[face]]) {
+    const x = 35 + at % 3 * 29, y = 35 + Math.floor(at / 3) * 29;
+    if (dark) { ctx.fillStyle = pip; ctx.fill(discPath(x, y, 9.4)); } else cell(ctx, discPath(x, y, 9.2), pip, 3.2);
   }
   if (!stone && spec.eternal) {
-    ctx.fillStyle = '#10121a';
-    ctx.strokeStyle = '#fff1d4';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(43, 9, 42, 21, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fff1d4';
-    ctx.font = 'bold 22px sans-serif';
+    const badge = new Path2D();
+    badge.roundRect(42, 4, 44, 22, 7);
+    cell(ctx, badge, clays.lime, 3);
+    ctx.fillStyle = INK;
+    ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('∞', 64, 19);
+    ctx.fillText('∞', 64, 15);
   }
   return canvas;
 }
 
 const portraits = new WeakMap();
 
-// Flat picture of one face, with rounded corners and a soft glaze highlight, for menus, previews and guides.
+// Flat picture of one face for menus, previews and guides: rounded corners, ink outline and one kiln highlight.
 export function diePicture(spec, face = 0, stone = false) {
-  const size = 128;
+  const size = 160;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const g = canvas.getContext('2d');
+  const body = new Path2D();
+  body.roundRect(6, 6, size - 12, size - 12, size * .19);
   g.save();
-  g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.clip();
+  g.clip(body);
   g.drawImage(dieFace(spec, face, stone), 0, 0, size, size);
-  const shade = g.createRadialGradient(size * .32, size * .26, size * .05, size * .5, size * .5, size * .78);
-  shade.addColorStop(0, 'rgba(255,255,255,.22)'); shade.addColorStop(.55, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(0,0,0,.18)');
-  g.fillStyle = shade; g.fillRect(0, 0, size, size);
+  g.fillStyle = 'rgba(27, 20, 38, .2)';
+  g.fillRect(0, size * .885, size, size);
+  if (!stone) {
+    g.strokeStyle = 'rgba(255, 252, 240, .62)';
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath(); g.moveTo(size * .24, size * .085); g.lineTo(size * .5, size * .085); g.moveTo(size * .58, size * .085); g.lineTo(size * .62, size * .085); g.stroke();
+  }
   g.restore();
-  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2;
-  g.beginPath(); g.roundRect(4, 4, size - 8, size - 8, size * .17); g.stroke();
+  g.strokeStyle = INK;
+  g.lineWidth = 7;
+  g.stroke(body);
   return canvas.toDataURL();
 }
 
@@ -384,10 +353,9 @@ export function diePortrait(spec) {
 }
 
 export class DiceArt {
-  constructor({ matte = false } = {}) {
-    this.matte = matte;
-    this.geometry = new RoundedBoxGeometry(.86, .86, .86, 3, .106);
-    this.relicGeometry = Object.fromEntries(Object.entries(relics).map(([key, art]) => [key, new RoundedBoxGeometry(.86, .86, .86, 3, art.cut)]));
+  constructor() {
+    this.geometry = new RoundedBoxGeometry(.86, .86, .86, 4, .13);
+    this.relicGeometry = Object.fromEntries(Object.entries(relics).map(([key, art]) => [key, new RoundedBoxGeometry(.86, .86, .86, 4, art.cut)]));
     this.cache = new Map();
   }
 
@@ -395,15 +363,12 @@ export class DiceArt {
     const key = JSON.stringify([stone, spec.faces, spec.unique, spec.numberChanged, stone ? 0 : [spec.glaze, spec.second, spec.boost, spec.gild, spec.wild, spec.eternal, spec.rainbow, spec.numberEcho, spec.colorEcho, spec.tint, spec.echo]]);
     let item = this.cache.get(key);
     if (!item) {
-      const materials = [2, 3, 0, 5, 1, 4].map(face => this.matte
-        ? new THREE.MeshStandardMaterial({ map: texture(dieFace(spec, face, stone)), color: stone ? 0xffffff : 0xd2cec8, roughness: stone ? .88 : .68, envMapIntensity: stone ? .05 : .08 })
-        : new THREE.MeshPhysicalMaterial({ map: texture(dieFace(spec, face, stone)), roughness: stone ? .66 : .32, clearcoat: stone ? 0 : .27, clearcoatRoughness: .36 })
-      );
+      const materials = [2, 3, 0, 5, 1, 4].map(face => glazed({ map: texture(dieFace(spec, face, stone)) }, { shiny: !stone }));
       item = { count: 0, materials };
       this.cache.set(key, item);
     }
     item.count++;
-    const mesh = new THREE.Mesh(spec.unique ? this.relicGeometry[spec.unique] : this.geometry, item.materials);
+    const mesh = outlined(new THREE.Mesh(spec.unique ? this.relicGeometry[spec.unique] : this.geometry, item.materials), .034);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.art = key;
     return mesh;
@@ -477,68 +442,43 @@ export function tileArt(key) {
   const { color } = rarities[rarity];
   const [ink, accent, clay] = tilePalettes[key];
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = FACE * SHARP;
   const ctx = canvas.getContext('2d');
-  const glaze = ctx.createLinearGradient(8, 6, 117, 126);
-  glaze.addColorStop(0, '#fff8e8');
-  glaze.addColorStop(1, clay);
-  ctx.fillStyle = glaze;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(5, 5, 118, 118);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = rarity ? color : accent;
-  ctx.strokeRect(5, 5, 118, 118);
-  const rosette = new Path2D();
-  for (let point = 0; point < 16; point++) {
-    const angle = point * Math.PI / 8;
-    const radius = point % 2 ? 43 : 56;
-    const x = 64 + radius * Math.cos(angle), y = 64 + radius * Math.sin(angle);
-    if (point === 0) rosette.moveTo(x, y); else rosette.lineTo(x, y);
-  }
-  rosette.closePath();
-  ctx.fillStyle = accent;
-  ctx.fill(rosette);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.6;
-  ctx.stroke(rosette);
-  ctx.beginPath();
-  ctx.arc(64, 64, 44, 0, Math.PI * 2);
-  ctx.fillStyle = glaze;
-  ctx.fill();
-  ctx.stroke();
-  if (key === 'stainedGlass') {
-    const quadColors = ['rgba(30,64,175,0.22)', 'rgba(217,119,6,0.24)', 'rgba(4,120,87,0.22)', 'rgba(185,28,28,0.22)'];
-    for (let q = 0; q < 4; q++) {
-      ctx.beginPath();
-      ctx.moveTo(64, 64);
-      ctx.arc(64, 64, 43, q * Math.PI / 2, (q + 1) * Math.PI / 2);
-      ctx.closePath();
-      ctx.fillStyle = quadColors[q];
-      ctx.fill();
-    }
-  }
-  const corner = new Path2D('M16 17Q24 16 32 17Q26 20 24 25Q20 26 17 32Q16 24 16 17Z M20 20Q26 27 30 30');
+  ctx.scale(SHARP, SHARP);
   ctx.fillStyle = ink;
-  ctx.strokeStyle = accent;
-  for (let quadrant = 0; quadrant < 4; quadrant++) {
-    ctx.save();
-    ctx.translate(64, 64);
-    ctx.rotate(quadrant * Math.PI / 2);
-    ctx.translate(-64, -64);
-    ctx.fill(corner);
-    ctx.stroke(corner);
-    ctx.restore();
+  ctx.fillRect(0, 0, 128, 128);
+  brushed(ctx, 128, 128, 17, .12);
+  // Corner petals and a sixteen-point rosette around the device; the frame tells the rarity.
+  for (const [x, y, angle] of [[0, 0, .25], [128, 0, .75], [128, 128, 1.25], [0, 128, 1.75]]) {
+    for (const turn of [-.5, .5]) cell(ctx, petalPath(x, y, 40, 10, angle * Math.PI + turn), clay, 2.4);
+    cell(ctx, petalPath(x, y, 44, 12, angle * Math.PI), accent, 2.4);
   }
+  cell(ctx, starPath(64, 64, 58, 8, .8), accent, 3.4);
+  cell(ctx, discPath(64, 64, 45), clay, 3.4);
+  if (key === 'stainedGlass') [glazes[0], glazes[1], glazes[2], glazes[3]].forEach((shade, quarter) => {
+    const pane = new Path2D();
+    pane.moveTo(64, 64);
+    pane.arc(64, 64, 43, quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2);
+    pane.closePath();
+    ctx.globalAlpha = .55;
+    ctx.fillStyle = shade.light;
+    ctx.fill(pane);
+    ctx.globalAlpha = 1;
+  });
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 11;
+  ctx.strokeRect(0, 0, 128, 128);
+  ctx.strokeStyle = rarity ? color : clay;
+  ctx.lineWidth = 3.4;
+  ctx.strokeRect(6, 6, 116, 116);
   const motif = new Path2D(tileMotifs[key]);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = '#fff7e3';
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = INK;
   ctx.stroke(motif);
-  ctx.lineWidth = 5.5;
-  ctx.strokeStyle = ink;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = accent;
   ctx.stroke(motif);
   const result = { map: texture(canvas), url: canvas.toDataURL(), accent };
   tiles.set(key, result);
@@ -566,13 +506,12 @@ export function cellTileArt(mod) {
   };
   const s = styles[mod.type] || styles.double;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = FACE * SHARP;
   const ctx = canvas.getContext('2d');
-  const base = ctx.createLinearGradient(0, 0, 128, 128);
-  base.addColorStop(0, s.bg0);
-  base.addColorStop(1, s.bg1);
-  ctx.fillStyle = base;
+  ctx.scale(SHARP, SHARP);
+  ctx.fillStyle = s.bg0;
   ctx.fillRect(0, 0, 128, 128);
+  brushed(ctx, 128, 128, 23, .12);
   // Strong perimeter frame + corner notches so it stays visible even under a die.
   ctx.strokeStyle = s.border;
   ctx.lineWidth = 10;
@@ -580,11 +519,15 @@ export function cellTileArt(mod) {
   ctx.strokeStyle = s.accent;
   ctx.lineWidth = 3;
   ctx.strokeRect(14, 14, 100, 100);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.strokeRect(10.5, 10.5, 107, 107);
   for (const [cx, cy] of [[14, 14], [114, 14], [14, 114], [114, 114]]) {
     ctx.fillStyle = s.accent;
     ctx.beginPath();
-    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -672,17 +615,18 @@ export function cellTileArt(mod) {
 const plates = new Map();
 
 const comboPlatesConfig = {
-  pair: { glaze: { color: '#d97706', light: '#fef3c7', ink: '#78350f' } },
-  trio: { glaze: { color: '#7e22ce', light: '#f3e8ff', ink: '#4c1d95' } },
-  quartet: { glaze: { color: '#b91c1c', light: '#fee2e2', ink: '#7f1d1d' } },
-  straight: { glaze: { color: '#1d4ed8', light: '#dbeafe', ink: '#1e3a8a' } },
-  longStraight: { glaze: { color: '#047857', light: '#dcfce7', ink: '#064e3b' } },
-  line: { glaze: { color: '#475569', light: '#f8fafc', ink: '#1e293b' } },
-  mono: { glaze: { color: '#b45309', light: '#fef08a', ink: '#713f12' } },
-  chromatic: { rainbow: true, glaze: { color: '#6366f1', light: '#e0e7ff', ink: '#312e81' } },
-  panel: { glaze: { color: '#1e1b4b', light: '#fbbf24', ink: '#0f172a' } },
+  pair: { field: '#efa823', rim: '#1d4fb8' },
+  trio: { field: '#8d4fc9', rim: '#efa823' },
+  quartet: { field: '#cf4f2c', rim: '#1c8f5e' },
+  straight: { field: '#1d4fb8', rim: '#efa823' },
+  longStraight: { field: '#1c8f5e', rim: '#cf4f2c' },
+  line: { field: '#7fa9d8', rim: '#1d4fb8' },
+  mono: { field: '#2ba8a0', rim: '#cf4f2c' },
+  chromatic: { rainbow: true, field: '#fbf4e2', rim: '#1b1426' },
+  panel: { field: '#152c6b', rim: '#efa823' },
 };
 
+// A Manises plate per combination: scalloped rim, glazed field and the device on a cream medallion.
 export function plateArt(key, level = 1) {
   const cacheKey = `${key}-${level}`;
   if (plates.has(cacheKey)) return plates.get(cacheKey);
@@ -694,105 +638,31 @@ export function plateArt(key, level = 1) {
   const ctx = canvas.getContext('2d');
   const cx = 128, cy = 128;
 
-  // 1. Plato exterior: borde de latón/oro
-  const rimGrad = ctx.createLinearGradient(0, 0, size, size);
-  rimGrad.addColorStop(0, '#5a3d12');
-  rimGrad.addColorStop(0.25, '#d4af37');
-  rimGrad.addColorStop(0.5, '#fff2a8');
-  rimGrad.addColorStop(0.75, '#c59b27');
-  rimGrad.addColorStop(1, '#5a3d12');
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
-  ctx.fillStyle = rimGrad;
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 114, 0, Math.PI * 2);
-  ctx.fillStyle = '#22150a';
-  ctx.fill();
-
-  const marliGrad = ctx.createRadialGradient(cx, cy, 90, cx, cy, 114);
-  marliGrad.addColorStop(0, '#1a1410');
-  marliGrad.addColorStop(1, '#3a2818');
-  ctx.beginPath();
-  ctx.arc(cx, cy, 112, 0, Math.PI * 2);
-  ctx.fillStyle = marliGrad;
-  ctx.fill();
-
-  ctx.fillStyle = '#f1c563';
-  for (let i = 0; i < 32; i++) {
-    const angle = (i * Math.PI * 2) / 32;
-    const px = cx + Math.cos(angle) * 103;
-    const py = cy + Math.sin(angle) * 103;
-    ctx.beginPath();
-    ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+  cell(ctx, discPath(cx, cy, 122), clays.lime, 8);
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8;
+    cell(ctx, petalPath(cx + Math.cos(angle) * 119, cy + Math.sin(angle) * 119, 30, 17, angle + Math.PI), spec.rainbow ? rainbow[i % rainbow.length] : spec.rim, 3.4);
   }
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 94, 0, Math.PI * 2);
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // 2. Fondo del plato (cerámica esmaltada cóncava)
+  if (spec.rainbow) rainbow.forEach((color, i) => {
+    const slice = new Path2D();
+    slice.moveTo(cx, cy);
+    slice.arc(cx, cy, 88, i * Math.PI / 3, (i + 1) * Math.PI / 3);
+    slice.closePath();
+    cell(ctx, slice, color, 5);
+  });
+  else cell(ctx, discPath(cx, cy, 88), spec.field, 6);
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 92, 0, Math.PI * 2);
-  ctx.clip();
-
-  if (spec.rainbow) {
-    const rainbowColors = ['#ef8a76', '#f1c563', '#a0cf9d', '#69a7db', '#9874c1', '#de8aaf'];
-    for (let i = 0; i < 12; i++) {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, 95, (i * Math.PI) / 6, ((i + 1) * Math.PI) / 6);
-      ctx.closePath();
-      ctx.fillStyle = rainbowColors[i % rainbowColors.length];
-      ctx.fill();
-    }
-    const rShade = ctx.createRadialGradient(cx, cy, 20, cx, cy, 95);
-    rShade.addColorStop(0, 'rgba(255,255,255,0.25)');
-    rShade.addColorStop(0.7, 'rgba(0,0,0,0.1)');
-    rShade.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = rShade;
-    ctx.fill();
-  } else {
-    const dishGrad = ctx.createRadialGradient(cx - 20, cy - 25, 15, cx, cy, 95);
-    dishGrad.addColorStop(0, spec.glaze.light);
-    dishGrad.addColorStop(0.65, spec.glaze.color);
-    dishGrad.addColorStop(1, spec.glaze.ink);
-    ctx.fillStyle = dishGrad;
-    ctx.fillRect(0, 0, size, size);
-  }
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.lineWidth = 1.2;
-  for (let r = 35; r <= 80; r += 22) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.clip(discPath(cx, cy, 86));
+  brushed(ctx, size, size, 41, .14);
   ctx.restore();
-
-  // 3. Roseta / Motivo central
-  ctx.beginPath();
-  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
-  const medGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 48);
-  medGrad.addColorStop(0, 'rgba(17, 24, 39, 0.95)');
-  medGrad.addColorStop(1, 'rgba(10, 15, 25, 0.98)');
-  ctx.fillStyle = medGrad;
-  ctx.fill();
-  ctx.strokeStyle = '#f1c563';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
+  cell(ctx, discPath(cx, cy, 62), clays.lime, 6);
 
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.strokeStyle = '#ffd779';
-  ctx.fillStyle = '#fff4ce';
-  ctx.lineWidth = 3;
+  ctx.scale(1.72, 1.72);
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = spec.rim;
+  ctx.lineWidth = 3.4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -860,7 +730,7 @@ export function plateArt(key, level = 1) {
       ctx.beginPath();
       ctx.moveTo(x, -9); ctx.lineTo(x + 7, 0); ctx.lineTo(x, 9); ctx.lineTo(x - 7, 0);
       ctx.closePath();
-      ctx.fillStyle = '#f1c563';
+      ctx.fillStyle = spec.rim;
       ctx.fill();
       ctx.stroke();
     }
@@ -874,7 +744,7 @@ export function plateArt(key, level = 1) {
     }
     ctx.beginPath();
     ctx.arc(0, 0, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#f1c563';
+    ctx.fillStyle = spec.rim;
     ctx.fill();
     ctx.stroke();
   } else if (key === 'chromatic') {
@@ -887,7 +757,7 @@ export function plateArt(key, level = 1) {
     }
     ctx.beginPath();
     ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff4ce';
+    ctx.fillStyle = clays.honey;
     ctx.fill();
   } else if (key === 'panel') {
     ctx.beginPath();
@@ -901,41 +771,27 @@ export function plateArt(key, level = 1) {
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fillStyle = '#f1c563';
+    ctx.fillStyle = spec.rim;
     ctx.fill();
   }
   ctx.restore();
 
-  // 4. Cartela de Nivel
-  const cartW = 74, cartH = 26;
-  const cartX = cx - cartW / 2, cartY = cy + 54;
-  ctx.beginPath();
-  ctx.roundRect(cartX, cartY, cartW, cartH, 8);
-  ctx.fillStyle = '#0f172a';
-  ctx.fill();
-  ctx.strokeStyle = level > 1 ? '#ffd779' : '#a1782e';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.font = 'bold 13px Georgia, serif';
+  // The level hangs from the rim on a star; upgraded plates light it up.
+  cell(ctx, starPath(cx, 214, 36, 8, .78), level > 1 ? clays.honey : clays.lime, 6);
+  ctx.font = '900 38px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = level > 1 ? '#ffd779' : '#e2e8f0';
-  ctx.fillText(`NIV. ${level}`, cx, cartY + cartH / 2 + 1);
+  ctx.fillStyle = INK;
+  ctx.fillText(level, cx, 217);
 
-  // 5. Brillo especular
-  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 252, 240, .75)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(cx, cy, 90, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.beginPath();
-  ctx.ellipse(cx - 10, cy - 50, 70, 32, -0.2, 0, Math.PI * 2);
-  const shineGrad = ctx.createLinearGradient(cx, cy - 80, cx, cy - 20);
-  shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-  shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = shineGrad;
-  ctx.fill();
-  ctx.restore();
+  ctx.arc(cx, cy, 75, -2.5, -1.9);
+  ctx.moveTo(cx + Math.cos(-1.75) * 75, cy + Math.sin(-1.75) * 75);
+  ctx.arc(cx, cy, 75, -1.75, -1.68);
+  ctx.stroke();
 
   const tex = texture(canvas);
   const result = { map: tex, url: canvas.toDataURL(), canvas };
@@ -955,24 +811,20 @@ export function createPlateMesh(comboKey, level = 1, size = 1) {
 
   const radius = 0.44 * size;
   const height = 0.07 * size;
-  const geometry = new THREE.CylinderGeometry(radius, radius * 0.9, height, 32);
+  const geometry = new THREE.CylinderGeometry(radius, radius * 0.9, height, 32).rotateY(Math.PI / 2);
 
-  const sideMat = new THREE.MeshStandardMaterial({ color: 0xc89d3a, roughness: 0.35, metalness: 0.8 });
-  const topMat = new THREE.MeshStandardMaterial({
-    map: art.map,
-    roughness: 0.22,
-    metalness: 0.15,
-  });
-  const backMat = new THREE.MeshStandardMaterial({ color: 0x825433, roughness: 0.65 });
+  const sideMat = glazed({ color: clays.lime });
+  const topMat = glazed({ map: art.map }, { shiny: false });
+  const backMat = glazed({ color: clays.clay }, { shiny: false });
 
-  const plateMesh = new THREE.Mesh(geometry, [sideMat, topMat, backMat]);
+  const plateMesh = outlined(new THREE.Mesh(geometry, [sideMat, topMat, backMat]), .028);
   plateMesh.rotation.x = Math.PI / 2 - 0.32;
   plateMesh.castShadow = true;
   plateMesh.receiveShadow = true;
   group.add(plateMesh);
 
   // Atril de latón
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xa87332, roughness: 0.35, metalness: 0.7 });
+  const brassMat = glazed({ color: clays.brass });
   const foot = new THREE.Mesh(new THREE.BoxGeometry(0.36 * size, 0.03 * size, 0.22 * size), brassMat);
   foot.position.set(0, -0.38 * size, 0.02 * size);
   group.add(foot);

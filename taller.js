@@ -1,8 +1,10 @@
-import { t } from './idioma.js?v=esmaltes-78';
+import { t } from './idioma.js?v=cuerda-1';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { rarities } from './catalogo.js?v=esmaltes-78';
+import { rarities } from './catalogo.js?v=cuerda-1';
+import { clays, glaze, outlined, canvasMap, latticeTile, clayFloor } from './esmalte.js?v=cuerda-1';
+import { dress } from './decorado.js?v=cuerda-1';
 
 // Dice in the workshop are a little smaller than on the table so the whole scene fits on phones.
 const DIE_SCALE = .8;
@@ -119,45 +121,9 @@ function dotTexture() {
 
 let kilnModelPromise = null;
 function loadKilnModel() {
-  if (!kilnModelPromise) {
-    let seed = 11;
-    const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const brickMap = canvasTexture(256, 128, (g, w, h) => {
-      g.fillStyle = '#9A5A3C'; g.fillRect(0, 0, w, h);
-      for (let r = 0; r < 4; r++) for (let c = -1; c < 4; c++) {
-        const x = c * w / 4 + (r % 2) * w / 8, y = r * h / 4, tone = 185 + rng() * 45;
-        g.fillStyle = `rgb(${tone},${Math.round(tone * .55)},${Math.round(tone * .38)})`;
-        g.fillRect(x + 3, y + 3, w / 4 - 6, h / 4 - 6);
-      }
-    });
-    brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping;
-    brickMap.repeat.set(8, 3);
-    const woodMap = canvasTexture(256, 256, (g, w, h) => {
-      g.fillStyle = '#5A3A24'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#2C1B10';
-      for (let i = 0; i < 50; i++) {
-        g.globalAlpha = .15 + rng() * .2; g.lineWidth = .8 + rng() * 1.4;
-        const y = rng() * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (rng() - .5) * 10); g.stroke();
-      }
-      g.globalAlpha = 1;
-    });
-    const mats = {
-      Ladrillo: new THREE.MeshStandardMaterial({ map: brickMap, roughness: .88 }),
-      'Madera oscura': new THREE.MeshStandardMaterial({ map: woodMap, roughness: .6 }),
-      Fuego: new THREE.MeshBasicMaterial({ color: 0xff8a3d, toneMapped: false }),
-    };
-    kilnModelPromise = new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-78').then(gltf => {
-      const horno = gltf.scene.getObjectByName('Horno');
-      if (!horno) return null;
-      const clone = horno.clone(true);
-      clone.traverse(obj => {
-        if (!obj.isMesh) return;
-        const swap = m => mats[m?.name] || m;
-        obj.material = Array.isArray(obj.material) ? obj.material.map(swap) : swap(obj.material);
-      });
-      return clone;
-    }).catch(() => null);
-  }
+  kilnModelPromise ??= new GLTFLoader().loadAsync('modelos/ceramica.glb?v=cuerda-1')
+    .then(gltf => dress(gltf.scene.getObjectByName('Horno')))
+    .catch(() => null);
   return kilnModelPromise;
 }
 
@@ -176,7 +142,6 @@ export class Workshop {
       this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false });
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.lowPower ? 1 : (this.touchDevice ? 1.25 : 1.5)));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene = new THREE.Scene();
     // Skins may tint the workshop backdrop through the --scene-workshop custom property.
     this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene-workshop').trim() || 0x2a1a12);
@@ -189,8 +154,8 @@ export class Workshop {
     this.exhibits = new Map();
     this.sockets = [];
     this.beams = new Map();
-    this.scene.add(this.pieces, this.socketGroup, new THREE.HemisphereLight(0xf2e4cf, 0x2a3c6e, 1.35));
-    this.lamp = new THREE.DirectionalLight(0xffe7c4, 2.2);
+    this.scene.add(this.pieces, this.socketGroup, new THREE.HemisphereLight(0xfff6e4, 0x8c86c4, 1.3));
+    this.lamp = new THREE.DirectionalLight(0xfff0d2, 2.1);
     this.lamp.position.set(-3, 6, 5);
     this.fireLight = new THREE.PointLight(0xff9440, 0, 7.5, 1.4);
     this.fireLight.position.set(0, .7, -1.45);
@@ -198,22 +163,18 @@ export class Workshop {
     this.scene.add(this.lamp, this.fireLight);
 
     // A repeating copy of the azulejo; each surface scales its own UVs to keep the tiles square.
-    this.tiles = tileMap.clone();
-    this.tiles.wrapS = this.tiles.wrapT = THREE.RepeatWrapping;
-    this.tiles.needsUpdate = true;
-    this.textures = [this.tiles];
-    this.lapis = new THREE.MeshStandardMaterial({ color: 0x1d3166, roughness: .62 });
-    this.night = new THREE.MeshStandardMaterial({ color: 0x0d1838, roughness: .9 });
-    this.clay = new THREE.MeshStandardMaterial({ color: 0x7e3b22, roughness: .86 });
-    this.clayDark = new THREE.MeshStandardMaterial({ color: 0x6b2f1b, roughness: .85 });
-    this.cream = new THREE.MeshStandardMaterial({ color: 0xe9dcbd, roughness: .5 });
-    this.plaster = new THREE.MeshStandardMaterial({ color: 0xcfbd97, roughness: .7 });
-    this.brass = new THREE.MeshStandardMaterial({ color: 0xc89a4e, roughness: .35, metalness: .55 });
-    this.porcelain = new THREE.MeshStandardMaterial({ map: tileMap, roughness: .42 });
-    this.dado = new THREE.MeshStandardMaterial({ map: this.tiles, color: 0xb9c4e0, roughness: .5 });
-    this.permanent = new Set([this.lapis, this.night, this.clay, this.clayDark, this.cream, this.plaster, this.brass, this.porcelain, this.dado]);
+    this.tiles = canvasMap(256, 256, latticeTile, [1, 1]);
+    this.textures = [this.tiles, tileMap];
+    this.lapis = glaze({ color: clays.cobalt });
+    this.night = glaze({ color: clays.lime }, { shiny: false });
+    this.hollow = glaze({ color: clays.night }, { shiny: false });
+    this.clay = glaze({ color: clays.clay });
+    this.brass = glaze({ color: clays.honey });
+    this.porcelain = glaze({ map: tileMap });
+    this.dado = glaze({ map: this.tiles });
+    this.permanent = new Set([this.lapis, this.night, this.hollow, this.clay, this.brass, this.porcelain, this.dado]);
 
-    const floor = new THREE.Mesh(tileUV(new THREE.PlaneGeometry(26, 16), 26, 16, 1.25), new THREE.MeshStandardMaterial({ map: this.tiles, color: 0x3c4c80, roughness: .75 }));
+    const floor = new THREE.Mesh(tileUV(new THREE.PlaneGeometry(26, 16), 26, 16, 2.4), glaze({ map: canvasMap(512, 512, clayFloor, [1, 1]) }, { shiny: false }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = FLOOR;
     this.scene.add(floor);
@@ -255,7 +216,8 @@ export class Workshop {
 
   disposeGroup(group) {
     group.traverse(object => {
-      if (object === group) return;
+      if (object === group || object.userData.kept) return;
+      if (object.userData.ink) { object.geometry.dispose(); return; }
       object.geometry?.dispose();
       for (const material of new Set([object.material].flat().filter(Boolean))) {
         if (this.permanent.has(material)) continue;
@@ -280,6 +242,9 @@ export class Workshop {
     group.add(mesh);
     return mesh;
   }
+
+  // Same, with its ink outline.
+  inked(...parts) { return outlined(this.piece(...parts), .026); }
 
   model(spec, id, x, y, z) {
     const mesh = this.art.create(spec);
@@ -314,7 +279,7 @@ export class Workshop {
   wall(z) {
     this.piece(new THREE.PlaneGeometry(26, 9), this.night, 0, FLOOR + 4.5, z);
     this.piece(tileUV(new THREE.PlaneGeometry(26, .62), 26, .62, .62), this.dado, 0, FLOOR + .31, z + .01);
-    this.piece(new THREE.BoxGeometry(26, .05, .05), this.brass, 0, FLOOR + .64, z + .03);
+    this.inked(new THREE.BoxGeometry(26, .08, .06), this.lapis, 0, FLOOR + .66, z + .03);
   }
 
   // Stalls: three horseshoe niches with a lit pedestal in front of each one.
@@ -341,16 +306,16 @@ export class Workshop {
     specs.forEach((spec, index) => {
       const x = (index - 1) * 2.12;
       const color = rarities[spec.rarity].color;
-      this.piece(index ? frame.clone() : frame, this.lapis, x, 0, -1.6);
-      this.piece(index ? niche.clone() : niche, this.dado, x, 0, -1.6);
+      outlined(this.piece(index ? frame.clone() : frame, index === 1 ? this.lapis : this.clay, x, 0, -1.6), .03);
+      this.piece(index ? niche.clone() : niche, this.hollow, x, 0, -1.6);
       this.piece(index ? moulding.clone() : moulding, this.brass, x, 0, -1.43);
       for (const side of [-1, 1]) this.piece(new THREE.BoxGeometry(.07, jamb, .05), this.brass, x + side * (inner + .035) * Math.cos(spring), FLOOR + .12 + jamb / 2, -1.405);
       this.piece(new THREE.BoxGeometry(1.5, .04, .04), this.brass, x, 2.1, -1.42);
-      const column = this.piece(new THREE.CylinderGeometry(.5, .56, .64, 8), [this.lapis, this.brass, this.lapis], x, FLOOR + .32, .15);
+      const column = this.inked(new THREE.CylinderGeometry(.5, .56, .64, 8), [this.lapis, this.brass, this.lapis], x, FLOOR + .32, .15);
       column.rotation.y = Math.PI / 8;
       const glow = new THREE.MeshBasicMaterial({ color, toneMapped: false });
       this.piece(new THREE.CylinderGeometry(.4, .4, .02, 32), glow, x, FLOOR + .65, .15);
-      const beam = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+      const beam = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
       this.piece(new THREE.CylinderGeometry(.7, .4, 1.5, 32, 1, true), beam, x, FLOOR + 1.4, .15);
       this.beams.set(index, { glow, beam });
       if (purchased.includes(index)) this.sold(index);
@@ -388,9 +353,9 @@ export class Workshop {
     loadKilnModel().then(model => {
       if (!model || kilnShell.parent !== this.pieces) return;
       const horno = model.clone(true);
-      horno.rotation.set(0, 0, 0);
-      horno.scale.setScalar(1.38);
-      horno.position.set(0, FLOOR + 1.18, -2.25);
+      horno.traverse(object => { object.userData = { ...object.userData, kept: true }; });
+      horno.scale.setScalar(.56);
+      horno.position.set(0, FLOOR, -2.65);
       kilnShell.add(horno);
       this.dirty = true;
     });
@@ -400,9 +365,9 @@ export class Workshop {
       back: new THREE.MeshBasicMaterial({ map: hearthTexture(), toneMapped: false }),
       flame: new THREE.MeshBasicMaterial({ map: flameTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
       ember: new THREE.PointsMaterial({ map: dotTexture(), size: 7, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-      coal: new THREE.MeshStandardMaterial({ color: 0x3a1a10, emissive: 0xff6a22, emissiveIntensity: 1, roughness: .9 }),
+      coal: glaze({ color: 0x5a2410, emissive: 0xff6a22, emissiveIntensity: 1 }, { shiny: false }),
     };
-    this.piece(new THREE.PlaneGeometry(.95, 1.0), this.fireMaterials.back, 0, .42, -1.85);
+    this.piece(new THREE.PlaneGeometry(1.1, 1.24), this.fireMaterials.back, 0, .42, -2.0);
     const flames = [[0, .85, .95, back + .2], [-.18, .62, .72, back + .42], [.18, .6, .74, back + .5]].map(([x, width, height, z]) => {
       const flame = this.piece(new THREE.PlaneGeometry(width, height), this.fireMaterials.flame, x, height / 2 + .02, z);
       flame.geometry.translate(0, height / 2, 0);
@@ -421,13 +386,13 @@ export class Workshop {
     this.fire = { flames, points, seeds, lit, flare: 0 };
 
     // Octagonal hearth with an azulejo inlay, and a low bench for the dice of the workshop hand.
-    const hearth = this.piece(new THREE.CylinderGeometry(.8, .86, .34, 8), [this.lapis, this.porcelain, this.lapis], 0, FLOOR + .17, HEARTH);
+    const hearth = this.inked(new THREE.CylinderGeometry(.8, .86, .34, 8), [this.lapis, this.brass, this.lapis], 0, FLOOR + .17, HEARTH);
     hearth.rotation.y = Math.PI / 8;
     hearth.scale.set(1.36, 1, 1);
     const rim = this.piece(new THREE.CylinderGeometry(.83, .83, .05, 8), this.brass, 0, FLOOR + .31, HEARTH);
     rim.rotation.y = Math.PI / 8;
     rim.scale.set(1.36, 1, 1);
-    this.piece(new RoundedBoxGeometry(4.7, .2, .95, 2, .07), this.lapis, 0, FLOOR + .1, BENCH);
+    this.inked(new RoundedBoxGeometry(4.7, .2, .95, 3, .08), this.clay, 0, FLOOR + .1, BENCH);
     this.piece(new THREE.BoxGeometry(4.66, .04, .04), this.brass, 0, FLOOR + .19, BENCH + .48);
     this.setSlots(slots);
     ids.forEach((id, index) => {
@@ -445,7 +410,7 @@ export class Workshop {
       // Each ring owns its material so it can glow while a dragged die hovers over it.
       const ring = this.piece(new THREE.TorusGeometry(.36, .045, 10, 40), this.brass.clone(), x, FLOOR + .36, HEARTH, this.socketGroup);
       ring.rotation.x = -Math.PI / 2;
-      const hole = this.piece(new THREE.CylinderGeometry(.34, .34, .02, 40), this.night, x, FLOOR + .35, HEARTH, this.socketGroup);
+      const hole = this.piece(new THREE.CylinderGeometry(.34, .34, .02, 40), this.hollow, x, FLOOR + .35, HEARTH, this.socketGroup);
       hole.userData.slot = index;
       hole.userData.ring = ring;
       this.sockets.push(hole);
@@ -600,11 +565,11 @@ export class Workshop {
     const fire = this.fire;
     fire.flare = Math.max(0, fire.flare - .02);
     if (!fire.lit && !fire.flare) {
-      this.fireLight.intensity = 1;
+      this.fireLight.intensity = .3;
       return false;
     }
     const flicker = Math.sin(t * 9.1) * .5 + Math.sin(t * 15.7 + 1.3) * .3 + Math.sin(t * 4.3) * .2;
-    this.fireLight.intensity = fire.lit ? 7 + flicker * 1.6 + fire.flare * 30 : 1 + fire.flare * 30;
+    this.fireLight.intensity = fire.lit ? .7 + flicker * .22 + fire.flare * 4 : .3 + fire.flare * 5;
     fire.flames.forEach((flame, index) => {
       flame.scale.set(1 + Math.sin(t * 5 + index) * .04 + fire.flare * .5, 1 + Math.sin(t * 7.3 + index * 2.1) * .1 + Math.sin(t * 12.9 + index) * .05 + fire.flare * .9, 1);
       flame.position.x = (index ? (index === 1 ? -.2 : .2) : 0) + Math.sin(t * 3.1 + index * 1.7) * .025;

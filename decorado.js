@@ -1,111 +1,52 @@
-// The potter's workshop around the game table: lime-washed walls with a Manises tile skirting, a window,
-// shelves of finished pieces, the wood-fired kiln and the potter's things on the bench.
-// The props are modelled in Blender (scripts/taller-blender.py → modelos/taller.glb); walls and textures are painted here.
+// The potter's courtyard around the game table: lime-washed walls over a tiled skirting, and the ceramics of the workshop.
+// The pieces are modelled in Blender (scripts/ceramica-blender.py → modelos/ceramica.glb) and glazed here.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { colorDie } from './catalogo.js?v=esmaltes-78';
+import { colorDie } from './catalogo.js?v=cuerda-1';
+import { INK, clays, glaze, outlined, canvasMap, brushed, cell, petalPath, discPath, flowerTile, latticeTile } from './esmalte.js?v=cuerda-1';
 
-const BENCH = -.89;
-let grain = 11;
-const noise = () => (grain = grain * 16807 % 2147483647) / 2147483647;
+const FLOOR = -.89;
 
-function painted(width, height, draw, repeat = null) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext('2d'), width, height);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(...repeat); }
-  return map;
+// A Manises plate seen from above: cobalt petals around a honey heart.
+function platePattern(g, size) {
+  const c = size / 2, line = size * .012;
+  g.fillStyle = clays.lime;
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 16; i++) cell(g, petalPath(c + Math.cos(i * Math.PI / 8) * size * .47, c + Math.sin(i * Math.PI / 8) * size * .47, size * .13, size * .07, i * Math.PI / 8 + Math.PI), i % 2 ? clays.cobalt : clays.green, line);
+  for (let i = 0; i < 8; i++) cell(g, petalPath(c, c, size * .27, size * .09, i * Math.PI / 4), i % 2 ? clays.terracotta : clays.cobalt, line);
+  cell(g, discPath(c, c, size * .07), clays.honey, line);
 }
 
-// Warm lime plaster with soft trowel marks.
-const plaster = repeat => painted(256, 256, (g, w, h) => {
-  g.fillStyle = '#EDE5D6'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 160; i++) {
-    g.fillStyle = `rgba(${noise() < .5 ? '120,100,80' : '255,255,255'},${noise() * .05})`;
-    g.beginPath(); g.ellipse(noise() * w, noise() * h, 10 + noise() * 40, 6 + noise() * 20, noise() * 3, 0, Math.PI * 2); g.fill();
-  }
-}, repeat);
+const recipes = {
+  Barro: () => glaze({ color: clays.clay }), 'Barro oscuro': () => glaze({ color: clays.clayDark }, { shiny: false }),
+  Cobalto: () => glaze({ color: clays.cobalt }), Crema: () => glaze({ color: clays.lime }), Miel: () => glaze({ color: clays.honey }),
+  Verde: () => glaze({ color: clays.green }), Naranja: () => glaze({ color: 0xf2811d }), Rojo: () => glaze({ color: 0xd8342f }),
+  Laton: () => glaze({ color: clays.brass }), Madera: () => glaze({ color: 0x9a5a2e }, { shiny: false }), Tinta: () => new THREE.MeshBasicMaterial({ color: INK }),
+  Hollin: () => new THREE.MeshBasicMaterial({ color: 0x2a0f16 }), Fuego: () => new THREE.MeshBasicMaterial({ color: 0xff8a2b }), Luz: () => new THREE.MeshBasicMaterial({ color: 0xffd873 }),
+  Plato: () => glaze({ map: flipped(canvasMap(512, 512, platePattern)) }), Azulejo: () => glaze({ map: flipped(canvasMap(256, 256, flowerTile)) }),
+};
+// glTF images start at the top left corner.
+function flipped(map) { map.flipY = false; return map; }
+const glazes = new Map();
 
-// One Manises tile: cobalt corners and flower, a saffron centre. Repeated along the skirting.
-const tiles = repeat => painted(128, 128, (g, w) => {
-  g.fillStyle = '#F2ECDF'; g.fillRect(0, 0, w, w);
-  g.fillStyle = '#24418F';
-  for (const [x, y] of [[0, 0], [w, 0], [0, w], [w, w]]) { g.beginPath(); g.arc(x, y, w * .22, 0, Math.PI * 2); g.fill(); }
-  for (const [x, y, rx, ry] of [[.5, .28, .07, .15], [.5, .72, .07, .15], [.28, .5, .15, .07], [.72, .5, .15, .07]]) {
-    g.beginPath(); g.ellipse(x * w, y * w, rx * w, ry * w, 0, 0, Math.PI * 2); g.fill();
+// Gives a Blender piece its glazes, by material name, and its ink outline.
+export function dress(piece) {
+  const meshes = [];
+  piece.traverse(object => { if (object.isMesh) meshes.push(object); });
+  for (const mesh of meshes) {
+    const { name } = mesh.material;
+    if (!glazes.has(name)) glazes.set(name, (recipes[name] ?? recipes.Barro)());
+    mesh.material = glazes.get(name);
+    if (name !== 'Fuego' && name !== 'Hollin') outlined(mesh, .035);
   }
-  g.fillStyle = '#D99A22'; g.beginPath(); g.arc(w / 2, w / 2, w * .07, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(60,50,40,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w);
-}, repeat);
+  return piece;
+}
 
-const bricks = repeat => painted(256, 128, (g, w, h) => {
-  g.fillStyle = '#6E3A26'; g.fillRect(0, 0, w, h);
-  const rows = 4, cols = 4;
-  for (let r = 0; r < rows; r++) for (let c = -1; c < cols; c++) {
-    const x = c * w / cols + (r % 2) * w / cols / 2, y = r * h / rows;
-    const tone = 150 + noise() * 40;
-    g.fillStyle = `rgb(${tone},${tone * .5},${tone * .33})`;
-    g.fillRect(x + 3, y + 3, w / cols - 6, h / rows - 6);
-  }
-}, repeat);
-
-const grainWood = (base, line, repeat) => painted(256, 256, (g, w, h) => {
-  g.fillStyle = base; g.fillRect(0, 0, w, h);
-  g.strokeStyle = line;
-  for (let i = 0; i < 60; i++) {
-    g.globalAlpha = .1 + noise() * .25; g.lineWidth = .6 + noise() * 1.6;
-    const y = noise() * h;
-    g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + (noise() - .5) * 12, w * .7, y + (noise() - .5) * 12, w, y); g.stroke();
-  }
-  g.globalAlpha = 1;
-}, repeat);
-
-// A Manises plate seen from above (plates get top-down UVs in Blender): cobalt rim, petals and a saffron heart.
-const plate = () => painted(512, 512, (g, w) => {
-  const c = w / 2;
-  g.fillStyle = '#F2ECDF'; g.fillRect(0, 0, w, w);
-  const ring = (r, width, color) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke(); };
-  ring(w * .47, w * .05, '#24418F');
-  ring(w * .4, w * .012, '#24418F');
-  for (let i = 0; i < 16; i++) {
-    const a = i * Math.PI / 8;
-    g.fillStyle = i % 2 ? '#24418F' : '#3F7A5C';
-    g.beginPath(); g.ellipse(c + Math.cos(a) * w * .335, c + Math.sin(a) * w * .335, w * .045, w * .02, a, 0, Math.PI * 2); g.fill();
-  }
-  ring(w * .27, w * .01, '#24418F');
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4;
-    g.fillStyle = '#24418F';
-    g.beginPath(); g.ellipse(c + Math.cos(a) * w * .14, c + Math.sin(a) * w * .14, w * .09, w * .035, a, 0, Math.PI * 2); g.fill();
-  }
-  g.fillStyle = '#D99A22'; g.beginPath(); g.arc(c, c, w * .055, 0, Math.PI * 2); g.fill();
-});
-
-// Squared score paper with a few tallies pencilled in.
-const paper = () => painted(256, 256, (g, w) => {
-  g.fillStyle = '#F4EFE4'; g.fillRect(0, 0, w, w);
-  g.strokeStyle = 'rgba(36,65,143,.25)'; g.lineWidth = 1;
-  for (let i = 12; i < w; i += 12) { g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); g.beginPath(); g.moveTo(i, 0); g.lineTo(i, w); g.stroke(); }
-  g.strokeStyle = 'rgba(169,71,42,.6)'; g.beginPath(); g.moveTo(40, 0); g.lineTo(40, w); g.stroke();
-  g.strokeStyle = '#3A3A44'; g.lineWidth = 2;
-  for (let row = 0; row < 6; row++) for (let mark = 0; mark < 2 + row % 4; mark++) {
-    const x = 60 + mark * 10, y = 30 + row * 30;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2, y + 16); g.stroke();
-  }
-});
-
-// Soft round shadow under a prop, so it sits on the bench without casting real shadows (cheap on phones).
-const radial = (inner, outer) => painted(64, 64, (g, w) => {
+const radial = (inner, outer) => canvasMap(64, 64, (g, w) => {
   const gradient = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
   gradient.addColorStop(0, inner); gradient.addColorStop(1, outer);
   g.fillStyle = gradient; g.fillRect(0, 0, w, w);
 });
-const blob = radial('rgba(30,20,10,.55)', 'rgba(30,20,10,0)');
-const glow = radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
 
 function plane(width, height, material, x, y, z, turn = 0) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
@@ -114,120 +55,69 @@ function plane(width, height, material, x, y, z, turn = 0) {
   return mesh;
 }
 
-// The bench sits in a nook: back wall behind the board and a wall on each side. Walls are one-sided, so when the
-// camera swings past a side wall it simply sees through it, like a dollhouse.
-const NOOK = { back: -10, side: 15, front: 22, top: 18 };
-
-function room() {
+// Walls are one-sided, so when the camera swings past one it simply sees through it, like a dollhouse.
+const YARD = { back: -10, side: 15, front: 22, top: 18 };
+function yard() {
   const group = new THREE.Group();
-  group.name = 'Habitacion';
-  const { back, side, front, top } = NOOK;
-  const height = top - BENCH, depth = front - back;
-  const wall = repeat => new THREE.MeshStandardMaterial({ map: plaster(repeat), roughness: .95 });
-  const skirt = repeat => new THREE.MeshStandardMaterial({ map: tiles([repeat, 2]), roughness: .35, polygonOffset: true, polygonOffsetFactor: -1 });
-  const cobalt = new THREE.MeshStandardMaterial({ color: 0x24418f, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2 });
-  const skirtHeight = 2.4;
-  group.add(plane(side * 2, height, wall([5, 3]), 0, BENCH + height / 2, back));
-  group.add(plane(side * 2, skirtHeight, skirt(side * 2 / skirtHeight * 2), 0, BENCH + skirtHeight / 2, back));
-  group.add(plane(side * 2, .14, cobalt, 0, BENCH + skirtHeight + .07, back));
-  for (const sign of [-1, 1]) {
-    const x = sign * side, turn = -sign * Math.PI / 2, z = (back + front) / 2;
-    group.add(plane(depth, height, wall([5, 3]), x, BENCH + height / 2, z, turn));
-    group.add(plane(depth, skirtHeight, skirt(depth / skirtHeight * 2), x, BENCH + skirtHeight / 2, z, turn));
-    group.add(plane(depth, .14, cobalt, x, BENCH + skirtHeight + .07, z, turn));
+  const { back, side, front, top } = YARD;
+  const height = top - FLOOR, depth = front - back, skirting = 2.6;
+  const lime = glaze({ map: canvasMap(256, 256, (g, w) => { g.fillStyle = clays.lime; g.fillRect(0, 0, w, w); brushed(g, w, w, 11, .08); }, [5, 3]) }, { shiny: false });
+  const tiles = width => glaze({ map: canvasMap(256, 256, latticeTile, [Math.round(width / 1.3), 2]), polygonOffset: true, polygonOffsetFactor: -1 });
+  const border = glaze({ color: clays.cobalt, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (const [width, x, z, turn] of [[side * 2, 0, back, 0], [depth, -side, (back + front) / 2, Math.PI / 2], [depth, side, (back + front) / 2, -Math.PI / 2]]) {
+    group.add(plane(width, height, lime, x, FLOOR + height / 2, z, turn),
+      plane(width, skirting, tiles(width), x, FLOOR + skirting / 2, z, turn),
+      plane(width, .2, border, x, FLOOR + skirting + .1, z, turn));
   }
-  // A window of warm daylight in the left wall, painted on one plane so it hides with the wall when the camera passes it.
-  const wx = -side, wz = 2, wy = BENCH + 7.6;
-  const windowMap = painted(256, 256, (g, w) => {
-    const bar = w * .05;
-    g.fillStyle = '#FFF3DA'; g.fillRect(0, 0, w, w);
-    const sky = g.createLinearGradient(0, 0, 0, w);
-    sky.addColorStop(0, 'rgba(190,215,235,.55)'); sky.addColorStop(1, 'rgba(255,243,218,0)');
-    g.fillStyle = sky; g.fillRect(0, 0, w, w);
-    g.fillStyle = '#5A3A24';
-    g.fillRect(0, 0, w, bar); g.fillRect(0, w - bar * 1.4, w, bar * 1.4); g.fillRect(0, 0, bar, w); g.fillRect(w - bar, 0, bar, w);
-    g.fillRect((w - bar * .6) / 2, 0, bar * .6, w); g.fillRect(0, (w - bar * .6) / 2, w, bar * .6);
-  });
-  const pane = new THREE.MeshStandardMaterial({ map: windowMap, emissive: 0xffffff, emissiveMap: windowMap, emissiveIntensity: .75, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 });
-  group.add(plane(6.6, 6.2, pane, wx, wy, wz, Math.PI / 2));
-  // Daylight from the window spills on the bench beside it.
-  const spill = new THREE.Mesh(new THREE.PlaneGeometry(9, 8), new THREE.MeshBasicMaterial({ map: glow, color: 0xfff1d0, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false }));
-  spill.rotation.x = -Math.PI / 2;
-  spill.position.set(wx + 4.5, BENCH + .004, wz);
-  group.add(spill);
   return group;
 }
 
-// Glazes become glossy, and brick, wood and plates get painted textures; names come from the Blender script.
-function upgrade(material) {
-  const name = material.name || '';
-  if (name.startsWith('Esmalte')) return Object.assign(new THREE.MeshPhysicalMaterial({ name, color: material.color, roughness: .2, clearcoat: 1, clearcoatRoughness: .08 }), { userData: { baseClearcoat: 1 } });
-  if (name === 'Ladrillo') return new THREE.MeshStandardMaterial({ name, map: bricks([8, 3]), roughness: .9 });
-  if (name === 'Madera') return new THREE.MeshStandardMaterial({ name, map: grainWood('#8A6440', '#5A3A24', [2, 2]), roughness: .6 });
-  if (name === 'Madera oscura') return new THREE.MeshStandardMaterial({ name, map: grainWood('#5A3A24', '#2C1B10', [3, 1]), roughness: .55 });
-  if (name === 'Plato') return Object.assign(new THREE.MeshPhysicalMaterial({ name, map: plate(), roughness: .2, clearcoat: 1, clearcoatRoughness: .08 }), { userData: { baseClearcoat: 1 } });
-  if (name === 'Azulejo') return Object.assign(new THREE.MeshPhysicalMaterial({ name, map: tiles([1, 1]), roughness: .25, clearcoat: .8 }), { userData: { baseClearcoat: .8 } });
-  if (name === 'Papel') return new THREE.MeshStandardMaterial({ name, map: paper(), roughness: .9 });
-  if (name === 'Oro') return new THREE.MeshStandardMaterial({ name, color: 0xd4ad3a, metalness: 1, roughness: .28 });
-  if (name === 'Fuego') return new THREE.MeshBasicMaterial({ name, color: 0xff8a3d, toneMapped: false });
-  return material;
-}
+// Piece, position on the floor, size and turn.
+const layout = [
+  ['Horno', 11.6, -5.4, 1.25, -.62], ['Farol', 6.9, -4.1, 1.15, .3], ['Naranjas', 7.1, 1.1, 1, .4], ['Pinceles', 6.7, -1.5, 1, 0],
+  ['Geranio', 7.6, 4.2, 1.05, 0], ['Azulejos', 9.7, 1.9, 1, .35], ['Tinaja', -8.7, -5.6, 1.15, 0], ['Botijo', -7.2, 1.7, 1, .5],
+  ['Platos', -7.3, -1.6, 1.05, 0], ['Geranio', -8.0, 4.8, 1, 1.4], ['Tinaja', 3.6, -8.2, .8, 1], ['Farol', -5.2, -7.6, 1.1, 0],
+];
 
 export async function furnish(table) {
-  const scene = table.decor || table.scene;
-  scene.add(room());
+  const scene = table.decor;
+  scene.add(yard());
   table.camera.far = 120;
   table.camera.updateProjectionMatrix();
 
-  const gltf = await new GLTFLoader().loadAsync('modelos/taller.glb?v=esmaltes-78');
-  const upgraded = new Map();
-  gltf.scene.traverse(object => {
-    if (!object.isMesh) return;
-    const swap = material => {
-      if (!upgraded.has(material)) upgraded.set(material, upgrade(material));
-      return upgraded.get(material);
-    };
-    object.material = Array.isArray(object.material) ? object.material.map(swap) : swap(object.material);
-    object.castShadow = false;
-    object.receiveShadow = false;
-  });
-  scene.add(gltf.scene);
-
-  // Contact shadows under the props that stand on the bench.
-  const shadowMaterial = new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false });
-  const box = new THREE.Box3(), size = new THREE.Vector3(), centre = new THREE.Vector3();
-  for (const prop of gltf.scene.children) {
-    if (prop.name.startsWith('Estant')) continue;
-    box.setFromObject(prop).getSize(size);
-    box.getCenter(centre);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.35 + .3, size.z * 1.35 + .3), shadowMaterial);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(centre.x, BENCH + .006, centre.z);
-    scene.add(shadow);
+  const gltf = await new GLTFLoader().loadAsync('modelos/ceramica.glb?v=cuerda-1');
+  const pieces = new Map(gltf.scene.children.map(piece => [piece.name, dress(piece)]));
+  const shade = new THREE.MeshBasicMaterial({ map: radial('rgba(27,20,38,.6)', 'rgba(27,20,38,0)'), transparent: true, depthWrite: false });
+  const glow = radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+  const box = new THREE.Box3(), size = new THREE.Vector3();
+  const pool = (map, color, opacity, x, z, reach) => {
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(reach, reach), new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+    light.rotation.x = -Math.PI / 2;
+    light.position.set(x, FLOOR + .012, z);
+    scene.add(light);
+  };
+  for (const [name, x, z, scale, turn] of layout) {
+    const piece = pieces.get(name)?.clone(true);
+    if (!piece) continue;
+    piece.position.set(x, FLOOR, z);
+    piece.rotation.y = turn;
+    piece.scale.setScalar(scale);
+    scene.add(piece);
+    // Painted contact shadow, cheap on phones.
+    box.setFromObject(piece).getSize(size);
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.3 + .3, size.z * 1.3 + .3), shade);
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.set(x + .12, FLOOR + .008, z + .1);
+    scene.add(contact);
+    if (name === 'Farol') pool(glow, 0xffb347, .5, x, z, 7);
+    if (name === 'Horno') pool(glow, 0xff7a2a, .55, x - 2.4, z + 3.2, 8);
   }
-
-  // A warm light from the kiln mouth, and two dice spilled from the bag.
-  const kiln = gltf.scene.getObjectByName('Horno');
-  if (kiln) {
-    // The kiln's mouth faces its local +z; its embers light the bench in front of it.
-    const fire = new THREE.PointLight(0xff8a3d, 30, 12, 1.6);
-    fire.position.copy(kiln.localToWorld(new THREE.Vector3(0, 1.4, 3.6)));
-    fire.userData.decorLight = true;
-    fire.visible = !table.lowPower;
-    scene.add(fire);
-    const embers = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: glow, color: 0xff7a2a, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }));
-    embers.rotation.x = -Math.PI / 2;
-    embers.position.copy(kiln.localToWorld(new THREE.Vector3(0, 0, 4.2)));
-    embers.position.y = BENCH + .008;
-    scene.add(embers);
-  }
-  for (const [glaze, x, z, turn] of [[1, -7.6, 5.4, .5], [3, -8.4, 6.9, -.3]]) {
-    const die = table.art.create(colorDie(glaze));
-    die.position.set(x, BENCH + .43, z);
+  for (const [color, x, z, turn] of [[1, 8.6, 6.4, .5], [3, -6.6, 6.6, -.3], [0, -7.7, 7.2, .7]]) {
+    const die = table.art.create(colorDie(color));
+    die.position.set(x, FLOOR + .43, z);
     die.rotation.set(0, turn, 0);
-    die.castShadow = false;
     scene.add(die);
   }
-  table.applyMaterialQuality?.();
+  table.applyMaterialQuality();
   table.dirty = true;
 }

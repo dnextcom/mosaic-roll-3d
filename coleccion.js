@@ -1,9 +1,9 @@
-import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=esmaltes-78';
-import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=esmaltes-78';
-import { diePortrait, tileArt, platePortrait } from './arte.js?v=esmaltes-78';
-import { maxTiles, maxUniques, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=esmaltes-78';
-import { uniqueDice } from './unicos.js?v=esmaltes-78';
-import { icon } from './iconos.js?v=esmaltes-78';
+import { t, message, language, displayDie, displayItem, displayComboGain } from './idioma.js?v=cuerda-1';
+import { basicColors, colorDie, dieCount, hasFace, powers, rarities, uniqueDie, glazes, comboCatalog } from './catalogo.js?v=cuerda-1';
+import { diePortrait, tileArt, platePortrait } from './arte.js?v=cuerda-1';
+import { maxTiles, maxUniques, decks, deckSample, bosses, BOSS_EVERY, getComboValue } from './reglas.js?v=cuerda-1';
+import { uniqueDice } from './unicos.js?v=cuerda-1';
+import { icon } from './iconos.js?v=cuerda-1';
 
 const basicDice = basicColors.map(colorDie);
 const specialDice = Object.keys(uniqueDice).map(uniqueDie);
@@ -286,6 +286,19 @@ export function initCollectionTips(dialog) {
 }
 
 export const comboUsesLabel = count => count === 1 ? t('1 uso') : message`${count} usos`;
+// Points and multiplier that each combination adds to a play, in scoring order.
+export function comboTotals({ numberSteps, colorSteps }) {
+  const totals = new Map();
+  for (const step of [...numberSteps, ...colorSteps]) {
+    if (!step?.combo) continue;
+    const total = totals.get(step.combo) ?? { key: step.combo, points: 0, add: 0, count: 0 };
+    total.points += step.points || 0;
+    total.add += step.add || 0;
+    total.count++;
+    totals.set(step.combo, total);
+  }
+  return [...totals.values()];
+}
 export const comboUsesSentence = count => count === 1 ? t('Usado 1 vez en esta partida.') : message`Usado ${count} veces en esta partida.`;
 
 export function openPlateShelf(run, { host = document.body, upgradedKey = null, oldLevel = 0, newLevel = 0, activeCombos = null, onClose = null } = {}) {

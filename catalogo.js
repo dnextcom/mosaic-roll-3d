@@ -1,15 +1,15 @@
-import { uniqueDice } from './unicos.js?v=esmaltes-78';
+import { uniqueDice } from './unicos.js?v=cuerda-1';
 
 export const hasOwn = (object, key) => Boolean(object) && Object.prototype.hasOwnProperty.call(object, key);
 
 export const glazes = [
-  { name: 'Cobalto', color: '#1e40af', light: '#72a9db' },
-  { name: 'Amarillo azafrán', color: '#d97706', light: '#f2c772' },
-  { name: 'Verde esmeralda', color: '#047857', light: '#86c5a2' },
-  { name: 'Terracota', color: '#b91c1c', light: '#e99a7d' },
-  { name: 'Amatista', color: '#7e22ce', light: '#c29ae1' },
-  { name: 'Mármol de Carrara', color: '#bdc7d5', light: '#f5f0e6', darkPips: true },
-  { name: 'Oro Kintsugi', color: '#dba52b', light: '#fff0a1', darkPips: true },
+  { name: 'Cobalto', color: '#2257c9', light: '#8dc0f7' },
+  { name: 'Amarillo azafrán', color: '#f0a31c', light: '#ffe19a' },
+  { name: 'Verde esmeralda', color: '#1a9560', light: '#a4e2b6' },
+  { name: 'Terracota', color: '#d4452a', light: '#ffb89c' },
+  { name: 'Amatista', color: '#8a45cc', light: '#dcbcf6' },
+  { name: 'Mármol de Carrara', color: '#efe8da', light: '#b9c4d6', darkPips: true },
+  { name: 'Oro Kintsugi', color: '#e9b93a', light: '#fff0a1', darkPips: true },
 ];
 
 const colorFaces = [

@@ -1,18 +1,15 @@
-import { t, language, scoreText } from './idioma.js?v=esmaltes-78';
 import * as THREE from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DiceArt, tileArt, plateArt, cellTileArt } from './arte.js?v=esmaltes-78';
-import { projectBoard } from './unicos.js?v=esmaltes-78';
-import { getDieSpec, comboCatalog, powers as powerCatalog } from './catalogo.js?v=esmaltes-78';
-import { stainedTarget } from './reglas.js?v=esmaltes-78';
+import { DiceArt, tileArt, cellTileArt } from './arte.js?v=cuerda-1';
+import { projectBoard } from './unicos.js?v=cuerda-1';
+import { getDieSpec, powers as powerCatalog } from './catalogo.js?v=cuerda-1';
+import { stainedTarget } from './reglas.js?v=cuerda-1';
+import { INK, clays, glaze, outlined, reline, framing, fitCamera, canvasMap, flowerTile, latticeTile, clayFloor, starPath, discPath, brushed } from './esmalte.js?v=cuerda-1';
 
 export const HAND = 32;
 export const POWER = 48;
 export const UNIQUE = 64;
-export const PLATE = 80;
 export const ROLL_TIME = 850;
-export const comboKeys = ['pair', 'trio', 'quartet', 'straight', 'longStraight', 'line', 'mono', 'chromatic', 'panel'];
 const spacing = 1.365;
 const xAxis = new THREE.Vector3(1, 0, 0);
 const yAxis = new THREE.Vector3(0, 1, 0);
@@ -26,59 +23,40 @@ const orientations = [null, new THREE.Quaternion(), new THREE.Quaternion().setFr
   new THREE.Quaternion().setFromAxisAngle(zAxis, Math.PI / 2), new THREE.Quaternion().setFromAxisAngle(zAxis, -Math.PI / 2),
   new THREE.Quaternion().setFromAxisAngle(xAxis, Math.PI / 2), new THREE.Quaternion().setFromAxisAngle(xAxis, Math.PI)];
 
-// Procedural textures for the workshop: wood grain, felt and Manises tiles. A fixed seed keeps them identical on every load.
-let grain = 3;
-const noise = () => (grain = grain * 16807 % 2147483647) / 2147483647;
-function paintedTexture(draw, { repeat = 0, size = 256 } = {}) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext('2d'), size);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  if (repeat) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(repeat, repeat); }
-  return map;
+// The table top: night cobalt glaze framed by a band of interlaced star tiles.
+function tableTop(g, width, height) {
+  g.fillStyle = clays.night;
+  g.fillRect(0, 0, width, height);
+  brushed(g, width, height, 19, .07);
+  const count = 18, band = width / count;
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = band;
+  latticeTile(tile.getContext('2d'), band);
+  const rows = Math.round(height / band);
+  for (let i = 0; i < count; i++) for (const y of [0, height - band]) g.drawImage(tile, i * band, y);
+  for (let i = 0; i < rows; i++) for (const x of [0, width - band]) g.drawImage(tile, x, i * height / rows, band, height / rows);
+  // A veil of shade keeps the border behind the dice.
+  g.fillStyle = 'rgba(21, 44, 107, .34)';
+  for (const box of [[0, 0, width, band], [0, height - band, width, band], [0, band, band, height - band * 2], [width - band, band, band, height - band * 2]]) g.fillRect(...box);
+  g.strokeStyle = INK;
+  g.lineWidth = band * .16;
+  g.strokeRect(band, band, width - band * 2, height - band * 2);
+  g.strokeStyle = clays.honey;
+  g.lineWidth = band * .09;
+  g.strokeRect(band * 1.2, band * 1.2, width - band * 2.4, height - band * 2.4);
 }
-const speckle = (g, size, count, alpha) => {
-  for (let i = 0; i < count; i++) {
-    g.fillStyle = `rgba(0,0,0,${alpha * (.4 + noise())})`;
-    g.beginPath(); g.arc(noise() * size, noise() * size, .4 + noise() * 1.4, 0, Math.PI * 2); g.fill();
+// Where each die waits: a cream tile with a pale star.
+function socketTile(g, size) {
+  g.fillStyle = clays.cream;
+  g.fillRect(0, 0, size, size);
+  brushed(g, size, size, 3, .1);
+  g.lineWidth = size * .016;
+  g.strokeStyle = '#d3bd90';
+  for (const [shape, fill] of [[starPath(size / 2, size / 2, size * .34, 8, .76), '#eddcb4'], [discPath(size / 2, size / 2, size * .1), clays.cream]]) {
+    g.fillStyle = fill;
+    g.fill(shape);
+    g.stroke(shape);
   }
-};
-function woodMaterial(base, line, repeat, roughness) {
-  const map = paintedTexture((g, size) => {
-    g.fillStyle = base; g.fillRect(0, 0, size, size);
-    g.strokeStyle = line;
-    for (let i = 0; i < 70; i++) {
-      g.globalAlpha = .08 + noise() * .2; g.lineWidth = .6 + noise() * 1.6;
-      const y = noise() * size;
-      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(size * .3, y + (noise() - .5) * 14, size * .7, y + (noise() - .5) * 14, size, y); g.stroke();
-    }
-    g.globalAlpha = 1;
-    speckle(g, size, 900, .05);
-  }, { repeat });
-  return new THREE.MeshPhysicalMaterial({ map, roughness, clearcoat: .2, clearcoatRoughness: .5 });
-}
-function feltMaterial(color) {
-  const map = paintedTexture((g, size) => {
-    g.fillStyle = color; g.fillRect(0, 0, size, size);
-    for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${noise() * .035})`; g.fillRect(noise() * size, noise() * size, 1, 1); }
-  }, { repeat: 3 });
-  return new THREE.MeshStandardMaterial({ map, roughness: 1 });
-}
-// Cream Manises tile with a cobalt flower and a saffron centre.
-function manisesMaterial() {
-  const map = paintedTexture((g, size) => {
-    g.fillStyle = '#F2ECDF'; g.fillRect(0, 0, size, size);
-    speckle(g, size, 60, .06);
-    g.fillStyle = '#24418F';
-    for (const [cx, cy] of [[0, 0], [size, 0], [0, size], [size, size]]) { g.beginPath(); g.arc(cx, cy, size * .2, 0, Math.PI * 2); g.fill(); }
-    for (const [cx, cy, rx, ry] of [[.5, .3, .06, .14], [.5, .7, .06, .14], [.3, .5, .14, .06], [.7, .5, .14, .06]]) {
-      g.beginPath(); g.ellipse(cx * size, cy * size, rx * size, ry * size, 0, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = '#D99A22'; g.beginPath(); g.arc(size / 2, size / 2, size * .06, 0, Math.PI * 2); g.fill();
-  });
-  return new THREE.MeshPhysicalMaterial({ map, roughness: .2, clearcoat: 1, clearcoatRoughness: .1 });
 }
 
 function mesh(geometry, material, x, y, z, shadow = true) {
@@ -88,6 +66,7 @@ function mesh(geometry, material, x, y, z, shadow = true) {
   result.receiveShadow = true;
   return result;
 }
+const inked = (...parts) => outlined(mesh(...parts), .03);
 
 function appearance(spec, die) {
   if (!die.numberChanged && die.tint == null && !die.tintRainbow && !die.echo && !die.stained) return spec;
@@ -118,9 +97,8 @@ function rollParams(die) {
 }
 
 export class Table {
-  constructor(canvas, labels, art = new DiceArt(), { lowPower = false } = {}) {
+  constructor(canvas, art = new DiceArt(), { lowPower = false } = {}) {
     this.canvas = canvas;
-    this.labels = labels;
     this.art = art;
     this.lowPower = Boolean(lowPower);
     this.touchDevice = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -131,15 +109,11 @@ export class Table {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
     }
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.lowPower ? 1 : (this.touchDevice ? 1.25 : 1.5)));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = .92;
+    // Flat glazes keep their exact colour, so there is no tone mapping.
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = !this.lowPower;
     this.renderer.shadowMap.type = this.touchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
-    // A soft room reflection lets the glaze, the gold marks and the brass catch the light.
-    this.envTexture = null;
-    this.scene.environment = this.lowPower ? null : this.getEnvTexture();
-    this.scene.environmentIntensity = .24;
     // Skins may tint the room behind the table through the --scene custom property.
     this.scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || 0xe9e1d4);
     this.camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
@@ -159,11 +133,6 @@ export class Table {
     this.selectedPower = -1;
     this.lastMarks = null;
     this.stainedCell = -1;
-    this.plateShelf = new THREE.Group();
-    this.plateMeshes = [];
-    this.plateEntries = [];
-    this.litPlates = new Set();
-    this.scoringPlate = -1;
     this.highlight = new THREE.Group();
     this.lit = new Set();
     this.models = new Map();
@@ -172,7 +141,6 @@ export class Table {
     this.uniqueRackGroup = new THREE.Group();
     this.tray = [];
     this.cells = [];
-    this.tags = [];
     this.rows = 2;
     this.cols = 3;
     this.boardSets = new Map();
@@ -182,9 +150,11 @@ export class Table {
     this.armed = -1;
     this.expandAnim = null;
     this.onLayout = null;
+    // Pixels of the canvas covered by the interface on each side; juego.js measures them.
+    this.measureInsets = null;
     this.dirty = true;
     this.decor = new THREE.Group();
-    this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.plateShelf, this.highlight, this.uniqueRackGroup, this.decor);
+    this.scene.add(this.board, this.effects, this.shatterGroup, this.powerShelf, this.highlight, this.uniqueRackGroup, this.decor);
     this.reset();
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(() => this.resize());
@@ -195,19 +165,21 @@ export class Table {
   }
 
   async load() {
-    this.wood = woodMaterial('#4A2F1E', '#2C1B10', 2, .45);
-    this.cobalt = this.wood;
-    this.slates = feltMaterial('#22304F');
-    this.grout = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: .95 });
-    this.brass = new THREE.MeshStandardMaterial({ color: 0xb8954a, roughness: .32, metalness: 1 });
-    this.clay = new THREE.MeshPhysicalMaterial({ color: 0xf2ecdf, roughness: .25, clearcoat: 1, clearcoatRoughness: .12 });
-    this.gold = new THREE.MeshBasicMaterial({ color: 0xffcb69, toneMapped: false });
-    this.aqua = new THREE.MeshBasicMaterial({ color: 0x6aebdc, toneMapped: false });
-    this.porcelain = manisesMaterial();
+    this.cobalt = glaze({ color: clays.cobalt });
+    this.wood = glaze({ color: clays.clay });
+    this.grout = glaze({ color: clays.night }, { shiny: false });
+    this.brass = glaze({ color: clays.honey });
+    this.clay = glaze({ color: clays.cream });
+    this.gold = new THREE.MeshBasicMaterial({ color: 0xffc62e, toneMapped: false });
+    this.aqua = new THREE.MeshBasicMaterial({ color: 0x4fe0d0, toneMapped: false });
+    this.porcelain = glaze({ map: canvasMap(256, 256, flowerTile) });
     this.tileMaterials = [this.clay, this.clay, this.porcelain, this.clay, this.clay, this.clay];
+    const socket = glaze({ map: canvasMap(256, 256, socketTile) });
+    this.socketMaterials = [this.clay, this.clay, socket, this.clay, this.clay, this.clay];
+    this.shared = new Set([this.cobalt, this.wood, this.grout, this.brass, this.clay, this.gold, this.aqua, this.porcelain, socket]);
 
-    const hemisphere = new THREE.HemisphereLight(0xfff4e6, 0x6a5a48, .5);
-    const lamp = new THREE.DirectionalLight(0xfff0d8, 2.2);
+    const hemisphere = new THREE.HemisphereLight(0xfff6e4, 0x8c86c4, 1.25);
+    const lamp = new THREE.DirectionalLight(0xfff0d2, 2.15);
     lamp.position.set(-5, 9, 4);
     lamp.castShadow = !this.lowPower;
     const shadowSize = this.touchDevice ? 1024 : 2048;
@@ -217,22 +189,20 @@ export class Table {
     lamp.shadow.normalBias = .02;
     this.lamp = lamp;
     this.scene.add(hemisphere, lamp);
-    const floor = mesh(new THREE.PlaneGeometry(40, 40), woodMaterial('#A47E5A', '#7A5A3E', 6, .7), 0, -.89, 0, false);
+    const floor = mesh(new THREE.PlaneGeometry(48, 48), glaze({ map: canvasMap(512, 512, clayFloor, [9, 9]) }, { shiny: false }), 0, -.89, 0, false);
     this.floor = floor;
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
-    this.applyMaterialQuality();
-    // One walnut board holds the whole game: plates, power tiles, mosaic, hand and unique pockets.
-    this.scene.add(mesh(new RoundedBoxGeometry(10.8, .43, 11.2, 3, .07), this.wood, 0, -.67, -.40));
+    // One tiled slab holds the whole game: plates, power tiles, mosaic, hand and unique pockets.
+    const top = glaze({ map: canvasMap(1026, 1064, tableTop) }, { shiny: false });
+    this.scene.add(outlined(mesh(new RoundedBoxGeometry(10.8, .43, 11.2, 3, .07), [this.clay, this.clay, top, this.clay, this.clay, this.clay], 0, -.67, -.40), .05));
 
-    // The hand: a felt strip set into the board with a fine brass edge.
-    this.scene.add(mesh(new RoundedBoxGeometry(4.84, .24, 1.27, 2, .07), this.wood, 0, -.22, 2.83));
-    this.scene.add(mesh(new RoundedBoxGeometry(4.68, .073, 1.13, 1, .02), this.brass, 0, -.083, 2.83));
-    this.scene.add(mesh(new RoundedBoxGeometry(4.6, .086, 1.06, 1, .02), this.slates, 0, -.044, 2.83, false));
-    const socketGeometry = new RoundedBoxGeometry(.99, .102, .91, 2, .045);
+    // The hand: a honey-glazed tray with a cream tile for each die.
+    this.scene.add(outlined(mesh(new RoundedBoxGeometry(4.78, .34, 1.26, 3, .12), this.brass, 0, -.24, 2.83), .045));
+    const socketGeometry = new RoundedBoxGeometry(1.02, .102, 1.02, 2, .045);
     for (let slot = 0; slot < 4; slot++) {
       const location = this.slot(slot);
-      const socket = mesh(socketGeometry, this.slates, location.x, -.002, location.z, false);
+      const socket = inked(socketGeometry, this.socketMaterials, location.x, -.03, location.z, false);
       socket.userData.id = HAND + slot;
       this.tray.push(socket);
       this.scene.add(socket);
@@ -246,28 +216,7 @@ export class Table {
   }
 
   applyMaterialQuality() {
-    const cc = this.lowPower ? 0 : 1;
-    if (this.clay) this.clay.clearcoat = cc;
-    if (this.porcelain) this.porcelain.clearcoat = cc;
-    if (this.wood) this.wood.clearcoat = this.lowPower ? 0 : .2;
-    if (this.floor?.material) this.floor.material.clearcoat = this.lowPower ? 0 : .2;
-    if (this.decor) {
-      this.decor.traverse(obj => {
-        if (obj.userData?.decorLight) obj.visible = !this.lowPower;
-        for (const mat of [obj.material].flat().filter(Boolean)) {
-          if (mat.userData?.baseClearcoat != null) mat.clearcoat = this.lowPower ? 0 : mat.userData.baseClearcoat;
-        }
-      });
-    }
-  }
-
-  getEnvTexture() {
-    if (!this.envTexture) {
-      const environment = new THREE.PMREMGenerator(this.renderer);
-      this.envTexture = environment.fromScene(new RoomEnvironment(), .04).texture;
-      environment.dispose();
-    }
-    return this.envTexture;
+    this.decor?.traverse(object => { if (object.userData?.decorLight) object.visible = !this.lowPower; });
   }
 
   setLowPower(enabled) {
@@ -277,7 +226,6 @@ export class Table {
     this.renderer.shadowMap.enabled = !this.lowPower;
     this.renderer.shadowMap.needsUpdate = true;
     if (this.lamp) this.lamp.castShadow = !this.lowPower;
-    this.scene.environment = this.lowPower ? null : this.getEnvTexture();
     this.applyMaterialQuality();
     this.dirty = true;
   }
@@ -296,10 +244,10 @@ export class Table {
       1.055 + (Math.floor(index / this.cols) + 1 - this.rows) * spacing);
   }
 
+  // Decided by the free part of the canvas: a short phone has room beside the board, not under it.
   isPortrait() {
-    const width = this.canvas?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1);
-    const height = this.canvas?.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 1);
-    return (width / height) < 0.88;
+    const aspect = this.lens?.aspect ?? (this.canvas.clientWidth || innerWidth) / (this.canvas.clientHeight || innerHeight);
+    return aspect < .95;
   }
 
   slot(index) { return new THREE.Vector3((index - 1.5) * 1.105, .052, 2.83); }
@@ -331,36 +279,42 @@ export class Table {
     const portrait = this.isPortrait();
     this.rackIsPortrait = portrait;
 
-    if (portrait) {
-      const uWidth = 3.65;
-      const zRack = 4.08;
-      this.uniqueRackGroup.add(mesh(new RoundedBoxGeometry(uWidth, .22, 1.15, 2, .09), this.cobalt, 0, -.23, zRack));
-      this.uniqueRackGroup.add(mesh(new RoundedBoxGeometry(uWidth - .14, .07, 1.02, 1, .03), this.brass, 0, -.088, zRack));
-      this.uniqueRackGroup.add(mesh(new RoundedBoxGeometry(uWidth - .24, .08, .92, 1, .03), this.slates, 0, -.048, zRack));
-      const socketGeometry = new RoundedBoxGeometry(.95, .102, .88, 2, .045);
-      for (let slot = 0; slot < 3; slot++) {
-        const loc = this.uniqueSlot(slot);
-        const socket = mesh(socketGeometry, this.slates, loc.x, -.002, loc.z, false);
-        socket.userData.id = UNIQUE + slot;
-        this.uniqueTray.push(socket);
-        this.uniqueRackGroup.add(socket);
-      }
-    } else {
-      const leftX = -(this.cols * spacing / 2 + 1.28);
-      const rackCenterZ = 1.055;
-      this.uniqueRackGroup.add(mesh(new RoundedBoxGeometry(1.28, .24, 3 * spacing + .22, 2, .1), this.cobalt, leftX, -.22, rackCenterZ));
-      this.uniqueRackGroup.add(mesh(new RoundedBoxGeometry(1.15, .073, 3 * spacing + .1, 1, .035), this.brass, leftX, -.083, rackCenterZ));
-      this.uniqueRackGroup.add(mesh(new RoundedBoxGeometry(1.05, .086, 3 * spacing, 1, .036), this.slates, leftX, -.044, rackCenterZ));
-      const socketGeometry = new RoundedBoxGeometry(.95, .102, .95, 2, .045);
-      for (let slot = 0; slot < 3; slot++) {
-        const loc = this.uniqueSlot(slot);
-        const socket = mesh(socketGeometry, this.slates, loc.x, -.002, loc.z, false);
-        socket.userData.id = UNIQUE + slot;
-        this.uniqueTray.push(socket);
-        this.uniqueRackGroup.add(socket);
-      }
+    const at = this.uniqueSlot(1);
+    const length = portrait ? 3.44 : 3 * spacing + .06;
+    const tray = portrait ? new RoundedBoxGeometry(length, .34, 1.16, 3, .12) : new RoundedBoxGeometry(1.26, .34, length, 3, .12);
+    this.uniqueRackGroup.add(outlined(mesh(tray, this.wood, at.x, -.24, at.z), .045));
+    const socketGeometry = new RoundedBoxGeometry(1.0, .102, portrait ? .94 : 1.0, 2, .045);
+    for (let slot = 0; slot < 3; slot++) {
+      const loc = this.uniqueSlot(slot);
+      const socket = inked(socketGeometry, this.socketMaterials, loc.x, -.03, loc.z, false);
+      socket.userData.id = UNIQUE + slot;
+      this.uniqueTray.push(socket);
+      this.uniqueRackGroup.add(socket);
     }
     this.dirty = true;
+  }
+
+  // The rack only takes up room once there is a unique die to keep in it.
+  showRack(visible) {
+    if (this.uniqueRackGroup.visible === visible) return;
+    this.uniqueRackGroup.visible = visible;
+    this.resize();
+  }
+
+  // Outer corners of everything that must stay in view.
+  extent() {
+    const points = [];
+    const slab = (x, z, width, depth, height) => {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) points.push(new THREE.Vector3(x + sx * width / 2, height, z + sz * depth / 2));
+    };
+    // A tray reaches further than the dice standing on it.
+    const tray = (x, z, width, depth) => { slab(x, z, width, depth, .1); slab(x, z, width - .5, depth - .3, .9); };
+    const first = this.cell(0).z;
+    tray(0, (first + 1.055) / 2, this.cols * spacing + .6, 1.055 - first + spacing + .6);
+    tray(0, 2.83, 4.86, 1.34);
+    if (this.powerMeshes.length) slab(0, first - 1.36, this.powerMeshes.length * 1.02 + .2, 1.1, .72);
+    if (this.uniqueRackGroup.visible) for (const slot of [0, 2]) { const at = this.uniqueSlot(slot); tray(at.x, at.z, 1.35, 1.35); }
+    return points;
   }
 
   configure(rows, cols) {
@@ -375,14 +329,13 @@ export class Table {
       const width = (cols - 3) * spacing;
       const depth = (rows - 3) * spacing;
       const group = new THREE.Group();
-      group.add(mesh(new RoundedBoxGeometry(4.64 + width, .15, 4.64 + depth, 2, .065), this.wood, 0, -.31, center));
-      group.add(mesh(new RoundedBoxGeometry(4.70 + width, .36, 4.70 + depth, 2, .15), this.cobalt, 0, -.105, center));
-      group.add(mesh(new RoundedBoxGeometry(4.58 + width, .077, 4.58 + depth, 1, .031), this.brass, 0, .058, center));
-      group.add(mesh(new RoundedBoxGeometry(4.44 + width, .12, 4.44 + depth, 2, .05), this.slates, 0, .118, center));
+      group.add(outlined(mesh(new RoundedBoxGeometry(4.62 + width, .46, 4.62 + depth, 4, .16), this.cobalt, 0, -.1, center), .05));
+      group.add(outlined(mesh(new RoundedBoxGeometry(4.34 + width, .12, 4.34 + depth, 2, .05), this.brass, 0, .1, center), .03));
+      group.add(mesh(new RoundedBoxGeometry(4.18 + width, .12, 4.18 + depth, 2, .05), this.grout, 0, .118, center));
       const geometry = new RoundedBoxGeometry(1.28, .175, 1.28, 2, .055);
       const cells = Array.from({ length: rows * cols }, (_, index) => {
         const at = this.cell(index);
-        const tile = mesh(geometry, this.tileMaterials, at.x, .261, at.z);
+        const tile = inked(geometry, this.tileMaterials, at.x, .261, at.z);
         tile.userData.id = index;
         group.add(tile);
         return tile;
@@ -423,41 +376,41 @@ export class Table {
     this.dirty = true;
   }
 
-  mount(powers, comboLevels = {}, asleep = []) {
-    const levelStr = comboKeys.map(k => comboLevels[k] || 1).join('-');
-    const key = `${this.rows}/${powers.join('/')}/${levelStr}/${asleep.join(',')}`;
+  mount(powers, asleep = []) {
+    const key = `${this.rows}/${powers.join('/')}/${asleep.join(',')}`;
     if (key === this.mountKey) return;
     this.mountKey = key;
 
-    for (const piece of this.powerShelf.children) {
-      piece.geometry?.dispose?.();
-      if (Array.isArray(piece.material)) piece.material.forEach(mat => { if (mat !== this.brass && mat !== this.cobalt) mat?.dispose?.(); });
-      else if (piece.material && piece.material !== this.cobalt && piece.material !== this.brass) piece.material.dispose?.();
-    }
+    // The ink outline and the shared glazes outlive any single piece.
+    this.powerShelf.traverse(object => {
+      if (!object.isMesh) return;
+      object.geometry.dispose();
+      if (object.userData.ink) return;
+      for (const material of [object.material].flat()) if (!this.shared.has(material)) material.dispose();
+    });
     this.powerShelf.clear();
     this.powerMeshes = [];
     this.powerEntries = [];
 
-    const zPower = this.cell(0).z - 1.25;
+    const zPower = this.cell(0).z - 1.36;
     if (powers.length) {
       const gap = 1.02;
-      this.powerShelf.add(mesh(new RoundedBoxGeometry(powers.length * gap + .15, .55, 1.11, 2, .075), this.cobalt, 0, -.052, zPower));
+      this.powerShelf.add(outlined(mesh(new RoundedBoxGeometry(powers.length * gap + .15, .55, 1.11, 3, .12), this.wood, 0, -.052, zPower), .045));
       const powerHaloGeom = new THREE.TorusGeometry(0.58, 0.025, 8, 32);
       powers.forEach((id, index) => {
         const art = tileArt(id);
         const isAsleep = asleep.includes(id);
         const accentColor = new THREE.Color(art.accent || '#ffcb69');
-        const surface = new THREE.MeshStandardMaterial({
+        const surface = glaze({
           map: art.map,
           color: isAsleep ? 0x5c6478 : 0xffffff,
-          roughness: isAsleep ? .86 : .38,
           emissive: isAsleep ? 0x1e293b : accentColor,
           emissiveIntensity: isAsleep ? 0.25 : 0,
         });
         const x = (index - (powers.length - 1) / 2) * gap;
         const baseY = isAsleep ? .265 : .303;
-        const piece = mesh(new RoundedBoxGeometry(.93, .16, .93, 2, .055),
-          [this.brass, this.brass, surface, this.brass, this.brass, this.brass], x, baseY, zPower);
+        const piece = inked(new RoundedBoxGeometry(.93, .16, .93, 2, .055),
+          [this.clay, this.clay, surface, this.clay, this.clay, this.clay], x, baseY, zPower);
         if (isAsleep) piece.rotation.x = 0.08;
         piece.userData.id = POWER + index;
         const haloMat = new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0, depthWrite: false });
@@ -470,108 +423,12 @@ export class Table {
       });
     }
 
-    // Plate shelf: two-tier Spanish alacena in cobalt and brass
-    // Lower tier: 5 value combos (pair, trio, quartet, straight, longStraight)
-    // Upper tier: 4 pattern/color combos (line, mono, chromatic, panel) with open center for HUD
-    for (const piece of this.plateShelf.children) {
-      piece.traverse(child => {
-        if (child.geometry) child.geometry.dispose();
-        if (Array.isArray(child.material)) child.material.forEach(mat => { if (mat !== this.brass && mat !== this.clay) mat?.dispose?.(); });
-        else if (child.material && child.material !== this.cobalt && child.material !== this.brass && child.material !== this.clay) child.material.dispose?.();
-      });
-    }
-    this.plateShelf.clear();
-    this.plateMeshes = [];
-    this.plateEntries = [];
-
-    const zLower = zPower - 0.74;
-    const zUpper = zLower - 0.52;
-    const shelfWidth = 5.24;
-    const upperWidth = 4.60;
-
-    // Lower tier shelf: wide sturdy base holding 5 plates (cobalt with brass inlay and retaining lip)
-    this.plateShelf.add(mesh(new RoundedBoxGeometry(shelfWidth, .22, .56, 2, .05), this.cobalt, 0, .05, zLower));
-    this.plateShelf.add(mesh(new RoundedBoxGeometry(shelfWidth - .04, .025, .50, 1, .015), this.brass, 0, .165, zLower));
-    this.plateShelf.add(mesh(new THREE.BoxGeometry(shelfWidth - .06, .026, .02), this.brass, 0, .185, zLower + .23));
-
-    // Upper tier shelf: stepped back holding 4 plates (cobalt with brass inlay and retaining lip)
-    this.plateShelf.add(mesh(new RoundedBoxGeometry(upperWidth, .15, .50, 2, .04), this.cobalt, 0, .36, zUpper));
-    this.plateShelf.add(mesh(new RoundedBoxGeometry(upperWidth - .04, .025, .44, 1, .015), this.brass, 0, .44, zUpper));
-    this.plateShelf.add(mesh(new THREE.BoxGeometry(upperWidth - .06, .026, .02), this.brass, 0, .46, zUpper + .21));
-
-    // Side pillars connecting the tiers
-    const midZ = (zLower + zUpper) / 2;
-    for (const side of [-1, 1]) {
-      const posX = side * (shelfWidth * 0.44 - 0.08);
-      this.plateShelf.add(mesh(new RoundedBoxGeometry(.16, .48, .44, 2, .035), this.cobalt, posX, .26, midZ));
-      this.plateShelf.add(mesh(new RoundedBoxGeometry(.18, .03, .46, 1, .015), this.brass, posX, .505, midZ));
-    }
-
-    // Backboard and gilded crown molding behind the upper tier
-    const backZ = zUpper - 0.24;
-    this.plateShelf.add(mesh(new RoundedBoxGeometry(upperWidth + .10, .54, .05, 2, .02), this.cobalt, 0, .56, backZ));
-    this.plateShelf.add(mesh(new THREE.BoxGeometry(upperWidth + .12, .04, .07), this.brass, 0, .835, backZ));
-
-    // Mount 9 mastery plates:
-    // Lower tier (indices 0..4, 5 plates): pair, trio, quartet, straight, longStraight
-    // Upper tier (indices 5..8, 4 plates): line, mono, chromatic, panel
-    const radius = 0.38;
-    const height = 0.048;
-    const plateGeom = new THREE.CylinderGeometry(radius, radius * 0.90, height, 32);
-    const sideMat = this.brass;
-    const backMat = this.clay;
-
-    // X positions for upper 4 plates: left pair (-1.62, -0.66) and right pair (+0.66, +1.62)
-    // Leaves a clear central corridor for the HUD badge
-    const upperX = [-1.62, -0.66, 0.66, 1.62];
-
-    const haloGeom = new THREE.TorusGeometry(radius + 0.045, 0.026, 10, 36);
-    comboKeys.forEach((comboKey, index) => {
-      const level = comboLevels[comboKey] || 1;
-      const isLower = index < 5;
-      const x = isLower ? (index - 2) * 0.96 : upperX[index - 5];
-      const y = isLower ? 0.48 : 0.74;
-      const z = (isLower ? zLower : zUpper) + 0.04;
-
-      const plateArtObj = plateArt(comboKey, level);
-      const topMat = new THREE.MeshStandardMaterial({
-        map: plateArtObj.map,
-        emissive: new THREE.Color(0xffd779),
-        emissiveMap: plateArtObj.map,
-        emissiveIntensity: 0,
-        roughness: 0.25,
-        metalness: 0.15
-      });
-      const piece = mesh(plateGeom, [sideMat, topMat, backMat], x, y, z);
-      piece.rotation.x = Math.PI / 2 - 0.32;
-      piece.userData.id = PLATE + index;
-      piece.userData.combo = comboKey;
-      piece.userData.level = level;
-
-      const haloMat = new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0, depthWrite: false });
-      const halo = mesh(haloGeom, haloMat, x, y, z - 0.015, false);
-      halo.rotation.x = -0.32;
-
-      // Small brass easel support behind plate
-      const easel = mesh(new THREE.BoxGeometry(0.035, 0.24, 0.14), this.brass, x, y - 0.05, z - 0.07);
-      easel.rotation.x = -0.32;
-      this.plateShelf.add(easel);
-
-      this.plateMeshes.push(piece);
-      this.plateEntries.push({ mesh: piece, halo, topMat, haloMat, baseY: y });
-      this.plateShelf.add(halo, piece);
-    });
-
+    this.resize();
     this.dirty = true;
   }
 
   powerAnchor(index) {
     const piece = this.powerMeshes[index];
-    return piece ? this.anchor(piece.position) : null;
-  }
-
-  plateAnchor(index) {
-    const piece = this.plateMeshes[index];
     return piece ? this.anchor(piece.position) : null;
   }
 
@@ -587,35 +444,40 @@ export class Table {
     const { clientWidth: width, clientHeight: height } = this.canvas;
     if (!width || !height) return;
     const aspect = width / height;
-    const isPort = aspect < 0.88;
-    if (this.rackIsPortrait !== undefined && this.rackIsPortrait !== isPort) {
+    // The table is framed inside the part of the canvas the interface leaves free.
+    const free = framing(width, height, this.measureInsets?.());
+    const vertical = 34;
+    this.lens = { fov: vertical, aspect: free.aspect };
+    const turned = this.rackIsPortrait !== undefined && this.rackIsPortrait !== this.isPortrait();
+    if (turned) {
       this.rebuildUniqueRack();
-      for (const [die, piece] of this.models) {
-        if (piece.id >= UNIQUE) {
-          const to = this.destination(piece.id);
-          piece.to.copy(to);
-          if (!piece.dragged) piece.mesh.position.copy(to);
-        }
+      for (const piece of this.models.values()) {
+        if (piece.id < UNIQUE) continue;
+        piece.to.copy(this.destination(piece.id));
+        if (!piece.dragged) piece.mesh.position.copy(piece.to);
       }
     }
     if (width !== this.width || height !== this.height) this.renderer.setSize(width, height, false);
     this.width = width;
     this.height = height;
     this.camera.aspect = aspect;
-    this.camera.fov = Math.max(33, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(angle(22)) / this.camera.aspect)));
-    this.camera.updateProjectionMatrix();
-    this.updateCamera();
+    this.camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(angle(vertical / 2)) * free.zoomOut));
+    this.camera.setViewOffset(width, height, free.offsetX, free.offsetY, width, height);
+    if (turned) this.reset(); else this.updateCamera();
   }
 
   reset() {
     const portrait = this.isPortrait();
-    this.azimuth = portrait ? 5 : 16;
-    this.elevation = portrait ? 65 : 59;
+    this.azimuth = 0;
+    this.elevation = portrait ? 66 : 61;
     this.zoom = 1;
     this.updateCamera();
   }
 
   top() { this.azimuth = 0; this.elevation = 87; this.zoom = 1; this.updateCamera(); }
+
+  // Whether the player has turned or zoomed the table away from its usual framing.
+  get moved() { return this.azimuth !== 0 || this.zoom !== 1 || this.elevation !== (this.isPortrait() ? 66 : 61); }
 
   orbit(dx, dy) {
     this.azimuth = clamp(this.azimuth - dx * .29, -61, 61);
@@ -626,13 +488,12 @@ export class Table {
   zoomBy(factor) { this.zoom = clamp(this.zoom * factor, .83, 1.42); this.updateCamera(); }
 
   updateCamera() {
-    const portrait = this.isPortrait();
+    if (!this.lens) return;
     const pitch = angle(this.elevation);
     const yaw = angle(this.azimuth);
-    const distance = (10.55 + (this.rows - 2) * 1.47 + (this.cols - 3) * .71) * this.zoom;
-    const target = new THREE.Vector3(0, -.03, (portrait ? -.06 : .06) - (this.rows - 2) * .60);
-    this.camera.position.set(Math.sin(yaw) * Math.cos(pitch) * distance, Math.sin(pitch) * distance,
-      Math.cos(yaw) * Math.cos(pitch) * distance).add(target);
+    // Framed for the straight view, so turning the table does not change its size.
+    const { target, distance } = fitCamera(this.extent(), { yaw: 0, pitch, ...this.lens });
+    this.camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(distance * 1.03 * this.zoom).add(target);
     this.camera.lookAt(target);
     this.camera.updateMatrixWorld();
     this.dirty = true;
@@ -657,7 +518,7 @@ export class Table {
       if (!extra.source || targets.includes(extra.source.mesh)) targets.push(extra.mesh);
     }
     targets.push(...this.cells);
-    if (!boardOnly) targets.push(...this.tray, ...this.uniqueTray, ...this.powerMeshes, ...this.plateMeshes);
+    if (!boardOnly) targets.push(...this.tray, ...(this.uniqueRackGroup.visible ? this.uniqueTray : []), ...this.powerMeshes);
     const hit = this.ray.intersectObjects(targets, false)[0];
     return hit?.object.userData.id ?? -1;
   }
@@ -728,7 +589,7 @@ export class Table {
       const key = mod.type === 'glaze' ? `glaze-${mod.color}` : mod.type;
       let mats = this.cellModMaterials.get(key);
       if (!mats) {
-        const surface = new THREE.MeshStandardMaterial({ map: cellTileArt(mod).map, roughness: .52 });
+        const surface = glaze({ map: cellTileArt(mod).map });
         mats = [this.clay, this.clay, surface, this.clay, this.clay, this.clay];
         this.cellModMaterials.set(key, mats);
       }
@@ -759,7 +620,8 @@ export class Table {
     const { rows, cols } = state;
     if (rows !== this.rows || cols !== this.cols) this.configure(rows, cols);
     this.syncCellMods(state.cellMods, state.bossData, state.board);
-    this.mount(state.powers, state.comboLevels, state.bossData?.asleep || []);
+    this.showRack(Boolean(state.uniques?.length));
+    this.mount(state.powers, state.bossData?.asleep || []);
     const { board } = projectBoard(state);
     this.stainedCell = stainedTarget(state, board);
     const live = new Map();
@@ -797,6 +659,7 @@ export class Table {
           existing.mesh.material = next.material;
           existing.mesh.geometry = next.geometry;
           existing.mesh.userData.art = next.userData.art;
+          reline(existing.mesh);
           existing.spec = spec;
           existing.variant = variant;
         }
@@ -866,12 +729,6 @@ export class Table {
     for (const [id, piece] of this.extras) this.removeExtra(id, piece);
     this.marks([]);
     this.lightCells([]);
-    this.pulsePlate(null);
-    this.dirty = true;
-  }
-
-  pulsePlate(comboKey = null) {
-    this.scoringPlate = comboKey ? comboKeys.indexOf(comboKey) : -1;
     this.dirty = true;
   }
 
@@ -889,8 +746,6 @@ export class Table {
       if (object.material && object.material !== this.gold && object.material !== this.aqua) object.material.dispose?.();
     }
     this.effects.clear();
-    this.labels.textContent = '';
-    this.tags = [];
     this.stainedCell = stainedCell;
 
     this.litPowers = new Set();
@@ -944,93 +799,7 @@ export class Table {
           match.column ? .365 : .374, center.z + (match.column ? 0 : side * .629), false));
       }
     }
-    const plateTotals = new Map();
-    for (const step of activeSteps) {
-      if (!step?.combo) continue;
-      const cur = plateTotals.get(step.combo) || { points: 0, add: 0 };
-      cur.points += step.points || 0;
-      cur.add += step.add || 0;
-      plateTotals.set(step.combo, cur);
-    }
-    this.litPlates = new Set();
-    const locale = language === 'en' ? 'en-US' : 'es-ES';
-    for (const [comboKey, total] of plateTotals) {
-      const idx = comboKeys.indexOf(comboKey);
-      if (idx < 0) continue;
-      this.litPlates.add(idx);
-      const piece = this.plateMeshes[idx];
-      if (!piece) continue;
-      const parts = [];
-      if (total.points) parts.push(`+${total.points}`);
-      if (total.add) parts.push(`+${(total.add / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`);
-      if (!parts.length) continue;
-      const tag = document.createElement('span');
-      tag.className = `match plate-badge${total.add && !total.points ? ' mult' : ''}`;
-      const nameSpan = document.createElement('span');
-      nameSpan.className = 'plate-badge-name';
-      nameSpan.textContent = t(comboCatalog[comboKey].name);
-      const valSpan = document.createElement('span');
-      valSpan.className = 'plate-badge-val';
-      valSpan.textContent = parts.join(' · ');
-      tag.append(nameSpan, valSpan);
-      this.labels.append(tag);
-      const anchor = piece.position.clone().add(new THREE.Vector3(0, -0.26, 0.14));
-      this.tags.push({ tag, anchor, plate: true });
-    }
     this.dirty = true;
-  }
-
-  positionTags() {
-    const reserved = [];
-    const hudObstacles = [];
-    const canvasRect = this.canvas.getBoundingClientRect();
-    for (const sel of ['.medallion-cluster', '#order:not([hidden])', '#boss:not([hidden])', '.cartouche']) {
-      const el = document.querySelector(sel);
-      if (!el) continue;
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      hudObstacles.push({
-        x: r.left - canvasRect.left - 4,
-        y: r.top - canvasRect.top - 4,
-        width: r.width + 8,
-        height: r.height + 8,
-      });
-    }
-    const shelfLimit = this.plateMeshes[0]
-      ? (1 - this.plateMeshes[0].position.clone().add(new THREE.Vector3(0, -0.34, 0.25)).project(this.camera).y) / 2 * this.height
-      : this.height;
-    for (const { tag, anchor, column, plate } of this.tags) {
-      const screen = anchor.clone().project(this.camera);
-      const width = tag.offsetWidth;
-      const height = tag.offsetHeight;
-      const rawX = (screen.x + 1) / 2 * this.width - (plate || column ? width * .5 : width);
-      const rawY = (1 - screen.y) / 2 * this.height - (plate ? height * .5 : column ? height + 3 : height / 2);
-      const x = clamp(rawX, 4, this.width - width - 4);
-      const maxY = plate ? Math.min(this.height - height - 4, Math.max(4, shelfLimit + 12)) : this.height - height - 4;
-      const obstacles = plate ? [...reserved, ...hudObstacles] : reserved;
-      let y = clamp(rawY, 4, maxY);
-      const overlaps = (cy) => obstacles.some(other => x < other.x + other.width && x + width > other.x && cy < other.y + other.height && cy + height > other.y);
-      if (overlaps(y)) {
-        if (plate) {
-          let down = y + 4;
-          while (down <= maxY && overlaps(down)) down += height + 3;
-          if (down <= maxY && !overlaps(down)) y = down;
-          else {
-            let up = y - height - 3;
-            while (up >= 4 && overlaps(up)) up -= height + 3;
-            if (up >= 4 && !overlaps(up)) y = up;
-          }
-        } else {
-          let up = y - height - 3;
-          while (up >= 4 && overlaps(up)) up -= height + 3;
-          if (up >= 4 && !overlaps(up)) y = up;
-          else while (overlaps(y) && y + height + 4 <= maxY) y += height + 4;
-        }
-      }
-      reserved.push({ x, y, width, height });
-      tag.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-    }
-    this.onLayout?.();
   }
 
   projectBoardCell(cell, offsetY = .85) {
@@ -1051,7 +820,7 @@ export class Table {
     const palette = piece.stone
       ? [0xa39f94, 0x868278, 0xc2beb2, 0xf2ca63]
       : [0xe9e1cf, 0xd4a94f, 0x9aa3b2, 0xf6ebd2];
-    const mats = palette.map(hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, metalness: hex === 0xf2ca63 ? 0.35 : 0.08 }));
+    const mats = palette.map(hex => glaze({ color: hex }));
     const shards = [];
     for (let i = 0; i < 12; i++) {
       const mat = mats[i % mats.length];
@@ -1177,18 +946,6 @@ export class Table {
       }
       if (!this.lowPower && (active || scoring)) moving = true;
     };
-    for (let i = 0; i < this.plateEntries.length; i++) {
-      const active = this.litPlates.has(i);
-      const scoring = this.scoringPlate === i;
-      const shimmer = !this.lowPower && (active || scoring) ? 0.5 + 0.5 * Math.sin(now * 0.008 + i * 0.7) : 0;
-      animateEntry(
-        this.plateEntries[i], active, scoring,
-        scoring ? 1.30 : active ? 1.18 : 1.0,
-        this.plateEntries[i].baseY + (scoring ? 0.14 : active ? 0.07 : 0),
-        scoring ? 1.15 : active ? (0.45 + shimmer * 0.25) : 0,
-        scoring ? 0.92 : active ? (0.48 + shimmer * 0.24) : 0
-      );
-    }
     for (let i = 0; i < this.powerEntries.length; i++) {
       const entry = this.powerEntries[i];
       const active = this.litPowers.has(i);
@@ -1274,7 +1031,7 @@ export class Table {
     }
     if (moving || this.dirty) {
       this.renderer.render(this.scene, this.camera);
-      this.positionTags();
+      this.onLayout?.();
       this.lastRender = now;
       this.dirty = false;
     }

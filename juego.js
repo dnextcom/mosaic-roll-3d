@@ -1,18 +1,19 @@
-import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=esmaltes-78';
-import { Table, HAND, POWER, UNIQUE, PLATE, ROLL_TIME, comboKeys } from './mesa.js?v=esmaltes-78';
-import { furnish } from './decorado.js?v=esmaltes-78';
-import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=esmaltes-78';
-import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=esmaltes-78';
-import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog, colorDie, uniqueDie } from './catalogo.js?v=esmaltes-78';
+import { t, message, language, setupLanguage, setLanguage, isLanguageAutoDetected, displayDie, displayBossRule, scoreText } from './idioma.js?v=cuerda-1';
+import { Table, HAND, POWER, UNIQUE, ROLL_TIME } from './mesa.js?v=cuerda-1';
+import { furnish } from './decorado.js?v=cuerda-1';
+import { showGuide, showGuideOnce, guideOpen } from './guia.js?v=cuerda-1';
+import { DiceArt, tileArt, diePortrait, platePortrait, plateArt } from './arte.js?v=cuerda-1';
+import { powers, rarities, glazes, dieCount, hasFace, getDieSpec, comboCatalog } from './catalogo.js?v=cuerda-1';
 import { stageAt, campaignLength, orderAt, comboPoints, getComboValue, maxTiles, newRun, restoreRun, isFresh, canPlace, canMove, place, move, recall, chip, preview, commit, continueEndless, advance, breakUnique,
-  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=esmaltes-78';
-import { uniqueDice } from './unicos.js?v=esmaltes-78';
-import { MarketUI } from './mercado.js?v=esmaltes-78';
-import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel } from './coleccion.js?v=esmaltes-78';
-import { icon, hydrateIcons } from './iconos.js?v=esmaltes-78';
-import { Music } from './musica.js?v=esmaltes-78';
-import { createGamepadController } from './mando.js?v=esmaltes-78';
-import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=esmaltes-78';
+  decks, deckSample, bosses, bossAt, bossText, BOSS_EVERY, BOSS_GOLD, difficulties, cellMods, cellModAt, bossCellAt } from './reglas.js?v=cuerda-1';
+import { uniqueDice } from './unicos.js?v=cuerda-1';
+import { MarketUI } from './mercado.js?v=cuerda-1';
+import { collectionMarkup, syncCollectionTips, hideCollectionTip, openPlateShelf, comboUsesLabel, comboTotals } from './coleccion.js?v=cuerda-1';
+import { coverage } from './esmalte.js?v=cuerda-1';
+import { icon, hydrateIcons } from './iconos.js?v=cuerda-1';
+import { Music } from './musica.js?v=cuerda-1';
+import { createGamepadController } from './mando.js?v=cuerda-1';
+import { createCloudSync, ACHIEVEMENTS, unlockAchievement, incrementAchievement, showAchievementsUI, hasAchievementsUI } from './nube.js?v=cuerda-1';
 
 const $ = id => document.getElementById(id);
 // Runs are shared with every other edition of the web game.
@@ -107,7 +108,7 @@ function applyLowPower(enabled, persist = true) {
 }
 let music = null, musicMood = 'title', musicHalted = false;
 let selected = -1, focused = -1, hovered = -1;
-let tooltip = -1, tooltipPlate = -1, tooltipCell = -1, pinned = false;
+let tooltip = -1, tooltipCell = -1, pinned = false;
 let pointer = null, lockUntil = 0;
 // Stone cell waiting for a confirming second tap on touch screens.
 let armed = -1, armedAt = 0;
@@ -408,36 +409,14 @@ function title() {
   if (table) button.focus({ preventScroll: true });
 }
 
-// The stage is full-bleed with the HUD floating over it, so the camera pulls back a little
-// further than the framed original to keep the dice tray and the board clear of the overlays.
-function cameraZoom() {
-  const aspect = innerWidth / Math.max(1, innerHeight);
-  return aspect >= 1 ? (innerHeight < 700 ? 1.42 : 1.36) : aspect > .62 ? 1.12 : .88;
-}
+function centerCamera() { table.reset(); }
 
-let framedZoom = 0;
-
-function centerCamera() {
-  table.reset();
-  framedZoom = cameraZoom();
-  table.zoomBy(framedZoom);
-}
-
-// Rotating a phone or resizing the window changes the framing the camera needs.
-addEventListener('resize', () => {
-  if (playing && table && framedZoom && cameraZoom() !== framedZoom) centerCamera();
-});
-
-function topCamera() {
-  table.top();
-  table.zoomBy(cameraZoom());
-}
+function topCamera() { table.top(); }
 
 function clearSelection() {
   selected = focused = hovered = armed = -1;
   table.focus(-1, -1);
   showPower(-1);
-  showPlate(-1);
   showCell(-1);
   showUnique();
 }
@@ -907,11 +886,40 @@ function render() {
   $('collection-button').disabled = Boolean(resolution);
   $('recall').hidden = !ready() || selected < 0 || selected >= HAND || !isFresh(run.board[selected]) || Boolean(run.board[selected].locked);
   $('hint').textContent = hint(score.count);
-  table.mount(run.powers, run.comboLevels, asleep);
+  paintCombos(score);
+  table.mount(run.powers, asleep);
   table.marks(score.matches, score.powerMarks, [...score.numberSteps, ...score.colorSteps], score.stainedCell);
   updateFocus();
   showUnique();
   checkCollectionAchievements();
+}
+
+// The plates of the combinations in play, over the score button. Without any, the hint takes their place.
+function paintCombos(score) {
+  const strip = $('combos');
+  const totals = comboTotals(score);
+  strip.hidden = !totals.length;
+  $('hint').hidden = Boolean(totals.length) && !movable(selected) && armed < 0;
+  strip.hidden ||= !$('hint').hidden;
+  const markup = totals.map(({ key, points, add }) => {
+    const value = add ? `+${decimal(add / 100)}×` : `+${points}`;
+    return `<span class="combo${add ? ' combo-mult' : ''}" data-combo="${key}"><img src="${plateArt(key, run.comboLevels?.[key] ?? 1).url}" alt=""><span>${t(comboCatalog[key].name)}</span><strong>${value}</strong></span>`;
+  }).join('');
+  if (strip.innerHTML !== markup) strip.innerHTML = markup;
+}
+
+// Lights up the plate that is scoring and says where it is, so its points can rise from there.
+function pulseCombo(key) {
+  let spot = null;
+  for (const plate of $('combos').children) {
+    const scoring = plate.dataset.combo === key;
+    plate.classList.toggle('scoring', scoring);
+    if (!scoring) continue;
+    plate.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const box = plate.getBoundingClientRect(), stage = canvas.getBoundingClientRect();
+    spot = { x: box.left + box.width / 2 - stage.left, y: box.top - stage.top };
+  }
+  return spot;
 }
 
 function checkCollectionAchievements() {
@@ -952,9 +960,7 @@ function updateBreakButton() {
   if (!show) return;
   const pos = table.projectBoardCell(armed, 1.48);
   if (!pos) { button.hidden = true; return; }
-  const crown = $('crown');
-  const crownBottom = crown ? crown.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top : 0;
-  const minY = Math.max(button.offsetHeight + 12, crownBottom + button.offsetHeight + 8);
+  const minY = Math.max(button.offsetHeight + 12, insets().top + button.offsetHeight + 8);
   const maxX = Math.max(8, table.width - button.offsetWidth / 2 - 8);
   const x = Math.min(maxX, Math.max(button.offsetWidth / 2 + 8, pos.x));
   const y = Math.min(Math.max(minY, table.height - 20), Math.max(minY, pos.y));
@@ -1028,48 +1034,14 @@ function showPower(index, pin = false) {
   pinned = Boolean(key && pin);
   table?.selectPower(pinned ? tooltip : -1);
   if (!key) {
-    if (tooltipPlate < 0 && tooltipCell < 0) element.hidden = true;
+    if (tooltipCell < 0) element.hidden = true;
     return;
   }
-  tooltipPlate = -1;
   element.hidden = false;
   const power = powers[key], rarity = rarities[power.rarity];
   const isAsleep = bossAt(run)?.key === 'slumber' && run.bossData?.asleep?.includes(key);
   element.style.setProperty('--rarity', rarity.color);
   element.innerHTML = `<small class="tooltip-kicker">${t(rarity.name)}${isAsleep ? ` · ${t('Dormido')}` : ''}</small><strong>${t(power.name)}</strong><span>${t(power.text)}</span>`;
-  positionPower();
-}
-
-function showPlate(index, pin = false) {
-  const element = $('power-tooltip');
-  const key = comboKeys[index];
-  if (key == null) {
-    tooltipPlate = -1;
-    if (tooltip < 0 && tooltipCell < 0) element.hidden = true;
-    return;
-  }
-  tooltip = -1;
-  tooltipCell = -1;
-  table?.selectPower(-1);
-  tooltipPlate = index;
-  pinned = Boolean(pin);
-  element.hidden = false;
-  const combo = comboCatalog[key];
-  const level = run?.comboLevels?.[key] || 1;
-  const uses = run?.comboCounts?.[key] || 0;
-  const portraitUrl = plateArt(key, level).url;
-  const val = (key === 'mono' || key === 'chromatic')
-    ? `+${decimal(getComboValue(run, key) / 100)}×`
-    : `+${getComboValue(run, key)}`;
-  element.style.setProperty('--rarity', '#ffd779');
-  element.innerHTML = `<div style="display:flex;align-items:center;gap:12px;">
-    <img src="${portraitUrl}" style="width:46px;height:46px;border-radius:50%;border:1px solid #d4af37;flex-shrink:0;" alt="">
-    <div style="min-width:0;">
-      <small class="tooltip-kicker">${t('Plato de maestría')} · ${message`Niv. ${level}`} · ${comboUsesLabel(uses)}</small>
-      <strong style="display:block;margin:1px 0 3px;">${t(combo.name)}</strong>
-      <span>${val} · ${t(combo.text(level))}</span>
-    </div>
-  </div>`;
   positionPower();
 }
 
@@ -1081,11 +1053,10 @@ function showCell(cell, pin = false) {
   const hasInfo = Boolean(bossCell || locked || mod);
   tooltipCell = hasInfo ? cell : -1;
   if (!hasInfo) {
-    if (tooltip < 0 && tooltipPlate < 0) element.hidden = true;
+    if (tooltip < 0) element.hidden = true;
     return;
   }
   tooltip = -1;
-  tooltipPlate = -1;
   table?.selectPower(-1);
   pinned = Boolean(pin);
   element.hidden = false;
@@ -1116,19 +1087,9 @@ function showCell(cell, pin = false) {
 function openPlatesList() {
   if (!run || modal) return;
   showPower(-1);
-  showPlate(-1);
   showCell(-1);
   modal = 'plates';
-  const score = preview(run);
-  const activeCombos = new Map();
-  for (const step of [...score.numberSteps, ...score.colorSteps]) {
-    if (!step?.combo) continue;
-    const cur = activeCombos.get(step.combo) || { count: 0, points: 0, add: 0 };
-    cur.count++;
-    cur.points += step.points || 0;
-    cur.add += step.add || 0;
-    activeCombos.set(step.combo, cur);
-  }
+  const activeCombos = new Map(comboTotals(preview(run)).map(total => [total.key, total]));
   openPlateShelf(run, {
     host: $('play-layout') || document.body,
     activeCombos,
@@ -1142,7 +1103,6 @@ function positionPower() {
   const tip = $('power-tooltip');
   tip.style.pointerEvents = pinned ? 'auto' : 'none';
   if (tooltip >= 0) positionTooltip(tip, table.powerAnchor(tooltip));
-  else if (tooltipPlate >= 0) positionTooltip(tip, table.plateAnchor(tooltipPlate));
   else if (tooltipCell >= 0) positionTooltip(tip, table.dieAnchor(tooltipCell));
   if (!$('die-tooltip').hidden) positionTooltip($('die-tooltip'), table.dieAnchor(selected));
 }
@@ -1162,10 +1122,11 @@ function showUnique() {
 
 function positionTooltip(element, anchor) {
   if (!anchor) return;
-  const x = Math.max(5, Math.min(table.width - element.offsetWidth - 5, anchor.x - element.offsetWidth / 2));
+  const covered = insets();
+  const x = Math.max(covered.left + 5, Math.min(table.width - element.offsetWidth - 5, anchor.x - element.offsetWidth / 2));
   const above = anchor.y - element.offsetHeight - 17;
-  // The crown floats over the top of the stage, so a tooltip that would reach it opens below its anchor.
-  const ceiling = Math.max(4, $('crown').getBoundingClientRect().bottom + 6);
+  // On phones the crown hangs over the top of the stage, so a tooltip that would reach it opens below its anchor.
+  const ceiling = Math.max(4, covered.top + 6);
   const y = Math.max(4, Math.min(table.height - element.offsetHeight - 4, above >= ceiling ? above : anchor.y + 19));
   element.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
 }
@@ -1227,8 +1188,7 @@ function scoringFrame(now) {
   $('sequence-detail').textContent = step.phase === 'Total' ? `${resolution.score.base} × ${decimal(resolution.score.multiplier)}`
     : step.reward ? t(step.name) : `${scoreText(step.name)}${bonus}`;
   table.lightCells(step.cells);
-  table.pulsePlate(step.combo ?? null);
-  const platePoint = step.combo ? table.plateAnchor(comboKeys.indexOf(step.combo)) : null;
+  const platePoint = pulseCombo(step.combo ?? null);
   if (platePoint && step.points) popup(`+${step.points}`, [], '', { anchor: platePoint });
   else if (platePoint && step.add) popup(`+${decimal(step.add / 100)}×`, [], 'mult', { anchor: platePoint });
   else if (step.reward) popup(message`+${step.reward} oro`, [], 'gold');
@@ -1243,7 +1203,6 @@ function finishScore(now = performance.now()) {
   resolution = null;
   hideSequence();
   table.lightCells([]);
-  table.pulsePlate(null);
   const animate = rolled.length > 0 && !reducedMotion.matches;
   lockUntil = animate ? now + ROLL_TIME : 0;
   table.sync(run, now, { roll: new Set(animate ? rolled : []), dissolve: !reducedMotion.matches });
@@ -1613,7 +1572,7 @@ function bindOptionsEvents() {
       dialog.querySelectorAll('.opt-pill[data-font]').forEach(p => p.classList.toggle('active', p === pill));
       if (playing && table) {
         table.dirty = true;
-        table.positionTags();
+        table.onLayout?.();
       }
       market?.placeTip?.();
       vibrate([15]);
@@ -1784,24 +1743,21 @@ canvas.addEventListener('pointerdown', event => {
   const target = table.pick(event.clientX, event.clientY);
   if (target >= POWER && target < UNIQUE && event.button === 0) {
     const idx = target - POWER;
-    showPlate(-1);
     if (pinned && tooltip === idx) { pinned = false; showPower(-1); }
     else showPower(idx, true);
     return;
   }
   const wasCell = pinned ? tooltipCell : -1;
   showPower(-1);
-  showPlate(-1);
   showCell(-1);
-  const plateHit = target >= PLATE && target < PLATE + 9 && event.button === 0 ? target - PLATE : null;
   const touch = event.pointerType !== 'mouse';
   const orbit = event.button === 2 || touch && target < 0;
   if (armed >= 0 && target !== armed) { armed = -1; render(); }
-  if (!orbit && plateHit == null && (!ready() || target < 0)) return;
+  if (!orbit && (!ready() || target < 0)) return;
   canvas.focus({ preventScroll: true });
   focused = -1;
   hovered = target;
-  pointer = { id: event.pointerId, orbit, touch, target, plate: plateHit, wasCell, movable: !orbit && plateHit == null && movable(target), x: event.clientX, y: event.clientY, drag: false, moved: false };
+  pointer = { id: event.pointerId, orbit, touch, target, wasCell, movable: !orbit && movable(target), x: event.clientX, y: event.clientY, drag: false, moved: false };
   canvas.setPointerCapture(event.pointerId);
   if (orbit) canvas.style.cursor = 'grabbing';
   updateFocus();
@@ -1838,10 +1794,9 @@ canvas.addEventListener('pointermove', event => {
   const previous = hovered;
   hovered = table.pick(event.clientX, event.clientY, Boolean(pointer?.drag && (selected >= HAND || selected >= UNIQUE)));
   if (!pointer && !pinned && event.pointerType === 'mouse' && previous !== hovered) {
-    if (hovered >= POWER && hovered < UNIQUE) { showPlate(-1); showCell(-1); showPower(hovered - POWER); }
-    else if (hovered >= PLATE && hovered < PLATE + 9) { showPower(-1); showCell(-1); showPlate(hovered - PLATE); }
-    else if (hasCellTip(run, hovered)) { showPower(-1); showPlate(-1); showCell(hovered); }
-    else { showPower(-1); showPlate(-1); showCell(-1); }
+    if (hovered >= POWER && hovered < UNIQUE) { showCell(-1); showPower(hovered - POWER); }
+    else if (hasCellTip(run, hovered)) { showPower(-1); showCell(hovered); }
+    else { showPower(-1); showCell(-1); }
   }
   canvas.style.cursor = pointer?.drag ? 'grabbing' : hovered >= 0 ? 'pointer' : 'default';
   if (ready() && previous !== hovered) $('hint').textContent = hint(run.board.filter(isFresh).length);
@@ -1853,9 +1808,7 @@ canvas.addEventListener('pointerup', event => {
   const gesture = pointer;
   pointer = null;
   if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-  if (!gesture.orbit && !gesture.moved && gesture.plate != null) {
-    openPlatesList();
-  } else if (!gesture.orbit && !gesture.moved && ready()) {
+  if (!gesture.orbit && !gesture.moved && ready()) {
     const now = performance.now();
     const stone = gesture.target >= 0 && gesture.target < HAND && Boolean(run.board[gesture.target]?.stone);
     const wasArmed = armed;
@@ -1969,7 +1922,7 @@ $('top').addEventListener('click', topCamera);
 $('reset-camera').addEventListener('click', centerCamera);
 $('catalog').addEventListener('click', () => showCollection(true));
 $('collection-button').addEventListener('click', () => showCollection());
-$('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showPlate(-1); showCell(-1); });
+$('power-tooltip').addEventListener('click', () => { pinned = false; showPower(-1); showCell(-1); });
 $('die-tooltip').addEventListener('click', () => { $('die-tooltip').hidden = true; });
 $('recall').addEventListener('click', returnDie);
 $('break-stone').addEventListener('click', event => {
@@ -1982,6 +1935,7 @@ $('skip-score').addEventListener('click', () => finishScore());
 $('confirm').addEventListener('click', scoreTurn);
 $('codex-toggle').addEventListener('click', () => setCodex(!codexOpen));
 $('codex-close').addEventListener('click', () => { setCodex(false); $('codex-toggle').focus({ preventScroll: true }); });
+$('combos').addEventListener('click', openPlatesList);
 $('codex-plates')?.addEventListener('click', () => { setCodex(false); openPlatesList(); });
 $('sound').addEventListener('click', () => {
   muted = !muted;
@@ -2089,7 +2043,7 @@ function handleBoardPadAction(code) {
     return;
   }
   if (code === 'B') {
-    if (tooltip >= 0 || tooltipPlate >= 0 || (pinned && tooltipCell >= 0) || armed >= 0) { pinned = false; clearSelection(); render(); return; }
+    if (tooltip >= 0 || (pinned && tooltipCell >= 0) || armed >= 0) { pinned = false; clearSelection(); render(); return; }
     if (selected >= 0) {
       if (selected < HAND) returnDie();
       else { selected = -1; render(); }
@@ -2218,50 +2172,13 @@ function frame(now) {
 
 setCodex(false);
 paintMusic();
-function populatePatio() {
-  const drift = $('patio-drift');
-  if (!drift || drift.childElementCount) return;
-  const items = [
-    { kind: 'tile', key: 'nasridStar', x: '7%', y: '18%', xm: '6%', ym: '28%', s: '72px', o: .58, dx: '12px', dy: '-18px', r0: '-8deg', r1: '6deg', dur: '11s', delay: '-2s', glow: 'rgba(240, 200, 110, .48)' },
-    { kind: 'die', spec: uniqueDie('glass'), x: '16%', y: '44%', s: '66px', o: .62, dx: '-10px', dy: '-22px', r0: '-12deg', r1: '10deg', dur: '13s', delay: '-5s', cls: 'floater-mid', glow: 'rgba(138, 230, 214, .42)' },
-    { kind: 'tile', key: 'lattice', x: '6%', y: '68%', xm: '7%', ym: '72%', s: '58px', o: .46, dx: '14px', dy: '-14px', r0: '6deg', r1: '-9deg', dur: '10s', delay: '-1s', glow: 'rgba(72, 134, 232, .45)' },
-    { kind: 'die', spec: { ...colorDie(1), gild: 63 }, x: '22%', y: '24%', s: '46px', o: .34, blur: '.8px', dx: '8px', dy: '-14px', r0: '10deg', r1: '-14deg', dur: '15s', delay: '-7s', cls: 'floater-mid', glow: 'rgba(240, 200, 110, .35)' },
-    { kind: 'tile', key: 'stainedGlass', x: '86%', y: '22%', xm: '79%', ym: '27%', s: '74px', o: .56, dx: '-14px', dy: '-16px', r0: '8deg', r1: '-7deg', dur: '12s', delay: '-4s', glow: 'rgba(220, 130, 240, .42)' },
-    { kind: 'die', spec: uniqueDie('bud'), x: '79%', y: '46%', s: '64px', o: .60, dx: '10px', dy: '-20px', r0: '12deg', r1: '-10deg', dur: '14s', delay: '-6s', cls: 'floater-mid', glow: 'rgba(116, 212, 146, .42)' },
-    { kind: 'tile', key: 'alhambra', x: '87%', y: '67%', xm: '80%', ym: '71%', s: '60px', o: .48, dx: '-12px', dy: '-14px', r0: '-7deg', r1: '9deg', dur: '11.5s', delay: '-3s', glow: 'rgba(240, 180, 110, .44)' },
-    { kind: 'die', spec: colorDie(0), x: '74%', y: '16%', s: '48px', o: .36, blur: '.8px', dx: '-9px', dy: '-12px', r0: '-14deg', r1: '12deg', dur: '16s', delay: '-8s', cls: 'floater-mid', glow: 'rgba(92, 156, 255, .36)' },
-    { kind: 'tile', key: 'saffron', x: '11%', y: '8%', xm: '5%', ym: '6%', s: '44px', o: .32, blur: '.6px', dx: '8px', dy: '12px', r0: '-5deg', r1: '7deg', dur: '14.5s', delay: '-9s', glow: 'rgba(240, 190, 80, .38)' },
-    { kind: 'die', spec: colorDie(3), x: '84%', y: '83%', xm: '82%', ym: '81%', s: '46px', o: .36, blur: '.5px', dx: '-8px', dy: '-16px', r0: '15deg', r1: '-8deg', dur: '13.5s', delay: '-4.5s', glow: 'rgba(232, 112, 92, .38)' },
-    { kind: 'tile', key: 'livingGlaze', x: '13%', y: '84%', xm: '10%', ym: '81%', s: '48px', o: .38, blur: '.5px', dx: '10px', dy: '-12px', r0: '7deg', r1: '-10deg', dur: '12.5s', delay: '-2.5s', glow: 'rgba(52, 181, 165, .42)' },
-    { kind: 'die', spec: uniqueDie('twin'), x: '72%', y: '74%', s: '50px', o: .42, dx: '8px', dy: '-15px', r0: '-10deg', r1: '11deg', dur: '15s', delay: '-1.5s', cls: 'floater-mid', glow: 'rgba(182, 148, 255, .42)' },
-  ];
-  const nodes = items.map(item => {
-    const el = document.createElement('span');
-    el.className = `floater floater-${item.kind}${item.cls ? ` ${item.cls}` : ''}`;
-    el.style.cssText = `--x:${item.x};--y:${item.y};${item.xm ? `--xm:${item.xm};` : ''}${item.ym ? `--ym:${item.ym};` : ''}--s:${item.s};--o:${item.o};--dx:${item.dx};--dy:${item.dy};--r0:${item.r0};--r1:${item.r1};--dur:${item.dur};--delay:${item.delay};--glow:${item.glow};${item.blur ? `--blur:${item.blur};` : ''}`;
-    const img = document.createElement('img');
-    img.alt = '';
-    img.src = item.kind === 'tile' ? tileArt(item.key).url : diePortrait(item.spec);
-    el.append(img);
-    return el;
-  });
-  const motes = [
-    ['18%', '76%', '4px', '8s', '-1s', '12px'],
-    ['32%', '82%', '5px', '10s', '-4s', '-10px'],
-    ['44%', '88%', '4px', '9s', '-7s', '14px'],
-    ['58%', '86%', '5px', '11s', '-2s', '-12px'],
-    ['68%', '78%', '4px', '8.5s', '-5s', '10px'],
-    ['82%', '74%', '5px', '10.5s', '-3s', '-14px'],
-    ['24%', '58%', '3.5px', '9.5s', '-6s', '8px'],
-    ['76%', '56%', '3.5px', '9.5s', '-8s', '-8px'],
-  ].map(([x, y, s, dur, delay, dx]) => {
-    const m = document.createElement('span');
-    m.className = 'mote';
-    m.style.cssText = `--x:${x};--y:${y};--s:${s};--dur:${dur};--delay:${delay};--dx:${dx};`;
-    return m;
-  });
-  drift.append(...nodes, ...motes);
-}
+// Pixels of the canvas under the panels, so the table is framed in what stays visible.
+const insets = () => {
+  const crown = $('crown').getBoundingClientRect(), rail = $('rail').getBoundingClientRect(), stage = canvas.getBoundingClientRect();
+  const covered = coverage(stage, { heads: [crown], foot: document.querySelector('.dock').getBoundingClientRect() });
+  if (covered.left) covered.top = rail.bottom - stage.top;
+  return covered;
+};
 
 (async function boot() {
   gamepad = createGamepadController({
@@ -2273,26 +2190,20 @@ function populatePatio() {
   });
   requestAnimationFrame(frame);
   try {
-    const art = new DiceArt({ matte: true });
-    table = new Table(canvas, $('world-labels'), art, { lowPower });
+    const art = new DiceArt();
+    table = new Table(canvas, art, { lowPower });
     if (read(lowPowerStorage) == null && detectLowPower(table.renderer)) applyLowPower(true, false);
-    table.onLayout = updateBreakButton;
+    table.onLayout = () => { updateBreakButton(); $('reset-camera').hidden = !table.moved; };
+    table.measureInsets = insets;
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => table.resize()).observe($('crown'));
     await table.load();
     // The workshop around the table loads after the game is playable; a failure leaves the bare bench.
     syncDecor();
-    market = new MarketUI(new DiceArt({ matte: lowPower }), workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map, { lowPower });
-    populatePatio();
+    market = new MarketUI(new DiceArt(), workshop, { open: showWorkshop, changed: () => { save(); render(); }, note, bump, advance: nextMosaic, exit: title, collection: () => showCollection() }, table.porcelain.map, { lowPower });
     title();
     cloudSync.syncOnStart().then(changed => {
       if (changed && !playing && !modal) title();
     });
-    $('start').addEventListener('pointermove', event => {
-      if (event.pointerType !== 'mouse') return;
-      const nx = (event.clientX / Math.max(1, innerWidth) - 0.5) * 2;
-      const ny = (event.clientY / Math.max(1, innerHeight) - 0.5) * 2;
-      $('patio-drift')?.style.setProperty('--mx', nx.toFixed(3));
-      $('patio-drift')?.style.setProperty('--my', ny.toFixed(3));
-    }, { passive: true });
   } catch (error) {
     console.error('No se pudo iniciar la mesa 3D', error);
     $('play-label').textContent = t('Mesa 3D no disponible');
