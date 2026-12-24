@@ -5,3 +5,4 @@ graphify-out/
 *.log
 .shots/
 *.blend1
+__pycache__/
