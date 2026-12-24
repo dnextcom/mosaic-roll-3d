@@ -6,10 +6,12 @@ import { box } from './props.js';
 import { ease, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const AT = V(5.2, 0, -10.4);
-const PER_ROW = 7;
-const STEP = 0.74;
-const SIZE = 0.58;
+const AT = V(3.2, 0, -10.6);
+const PER_ROW = 6;
+const STEP = 0.88;
+const ROW = 1.04;
+const SIZE = 0.66;
+const BAG_Z = -6.35;
 
 export class Kiln {
   constructor(stage) {
@@ -32,11 +34,12 @@ export class Kiln {
       if (o.isMesh) { o.material = o.material.clone(); this.embers.push(o.material); }
     });
     this.heat = 1;
+    this.bag = new THREE.Group();
+    this.root.add(this.bag);
     this.dice = new Map();
     this.inside = [];
     this.actions = {};
     this.sound = {};
-    this.root.visible = false;
     stage.onFrame.push((dt, time) => this.flicker(time));
   }
 
@@ -66,19 +69,20 @@ export class Kiln {
   }
 
   bagPoint(index) {
-    return V(AT.x + ((index % PER_ROW) - (PER_ROW - 1) / 2) * STEP, SIZE / 2, -6.6 + Math.floor(index / PER_ROW) * STEP);
+    return V(AT.x + ((index % PER_ROW) - (PER_ROW - 1) / 2) * STEP, SIZE / 2, BAG_Z + Math.floor(index / PER_ROW) * ROW);
   }
 
   frameView(run) {
     const rows = Math.ceil(run.bag.length / PER_ROW);
-    const z = -6.6 + (rows - 1) * STEP + 0.45;
+    const z = BAG_Z + (rows - 1) * ROW + 0.5;
     this.view = {
-      corners: [V(AT.x - 2.7, 0, z), V(AT.x + 2.7, 0, z), V(AT.x - 2.1, 3, AT.z), V(AT.x + 2.1, 3, AT.z)],
+      corners: [V(AT.x - 2.7, 0, z), V(AT.x + 2.7, 0, z), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
       pitch: 0.6, top: 84, bottom: 158, side: 8,
     };
   }
 
   enter(run) {
+    this.bag.visible = true;
     this.inside = [];
     this.frameView(run);
     this.settle(run, 0);
@@ -93,7 +97,7 @@ export class Kiln {
       if (!die) {
         die = new Die(source);
         this.dice.set(source.uid, die);
-        this.root.add(die);
+        this.bag.add(die);
       } else if (`${die.faces}${die.colors}` !== `${source.faces}${source.colors}`) die.setLook([...source.faces], [...source.colors]);
       const slot = this.inside.indexOf(source.uid);
       const position = slot >= 0 ? this.slotPoint(slot) : this.bagPoint(i);
@@ -135,7 +139,6 @@ export class Kiln {
   }
 
   flicker(time) {
-    if (!this.root.visible) return;
     const wave = 0.85 + 0.1 * Math.sin(time * 9) + 0.08 * Math.sin(time * 23.7);
     this.fireLight.intensity = 5 * wave * this.heat;
     for (const m of this.embers) m.emissiveIntensity = 1.1 * wave * this.heat;

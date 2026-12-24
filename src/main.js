@@ -17,6 +17,9 @@ import { Hud, comboText } from './ui/hud.js';
 import { Labels } from './ui/labels.js';
 
 const SAVE = 'biscuit.run';
+const corner = (x, y, z) => new THREE.Vector3(x, y, z);
+// The patio, with the kiln burning
+const TITLE_VIEW = { corners: [corner(0.5, 0, -6.6), corner(5.9, 0, -6.6), corner(1.2, 4.4, -11), corner(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
 const params = new URLSearchParams(location.search);
 
 const stage = new Stage(document.getElementById('scene'));
@@ -84,6 +87,7 @@ async function rerollHand() {
 }
 
 async function startTable({ animate = true } = {}) {
+  kiln.bag.visible = false;
   await table.enter(run);
   labels.tags([]);
   showTable();
@@ -230,7 +234,7 @@ const price = (n) => h('span.price', {}, num(n));
 
 function shopHud() {
   hud.station(run, 'Tienda', [
-    h('button.round-button', { onclick: openKiln, 'aria-label': 'Horno' }, icon('fire')),
+    h('button.quiet', { onclick: openKiln, 'aria-label': 'Horno' }, 'Horno'),
     h('button.quiet', { onclick: refresh, disabled: run.gold < run.shop.refreshPrice }, 'Cambiar ', price(run.shop.refreshPrice)),
     h('button.main', { onclick: leaveShop }, 'Siguiente'),
   ], menu, nextNotice());
@@ -246,11 +250,11 @@ function nextNotice() {
 async function openShop() {
   place = 'shop';
   table.select(null);
-  kiln.root.visible = true;
   shop.stock(run);
   labels.tags([]);
   hud.clear();
   await busy(() => stage.show(shop.view, 1.1));
+  table.clear(true);
   shopHud();
 }
 
@@ -369,12 +373,15 @@ function kilnHud() {
   if (!inside.length) extra = h('p', {}, 'Mete uno o dos dados');
   else if (!result) extra = h('p', {}, inside.length === 2 ? 'No puedes tener menos dados' : 'Este dado no da más');
   else extra = h('div.faces', {}, facesRow(result));
-  const choose = options.length > 1 && inside.length
-    ? options.map((id) => h(`button.${id === recipe ? 'main' : 'quiet'}`, { onclick: () => { recipe = id; kilnHud(); } }, RECIPES[id].name)) : [];
+  if (options.length > 1 && inside.length) {
+    extra = h('div', {},
+      h('div.tabs', {}, options.map((id) => h(`button${id === recipe ? '.on' : ''}`, { onclick: () => { recipe = id; kilnHud(); } }, RECIPES[id].name))),
+      extra);
+  }
   hud.station(run, 'Horno', [
-    h('button.round-button', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, icon('left')),
-    ...choose,
-    inside.length ? h('button.main', { disabled: !result || run.gold < cost, onclick: bake }, choose.length ? '' : `${RECIPES[recipe].name} `, price(cost)) : null,
+    inside.length ? h('button.round-button', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, icon('left'))
+      : h('button.quiet', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, 'Volver a la tienda'),
+    inside.length ? h('button.main', { disabled: !result || run.gold < cost, onclick: bake }, `${RECIPES[recipe].name} `, price(cost)) : null,
   ].filter(Boolean), menu, extra);
 }
 
@@ -459,7 +466,9 @@ async function boot() {
   if (!run) run = game.createRun(5);
   await table.enter(run);
   await table.settle(run, 0);
-  stage.show(table.view, 0);
+  kiln.bag.visible = false;
+  table.clear(true);
+  stage.show(TITLE_VIEW, 0);
   if (params.has('debug')) window.biscuit = { get run() { return run; }, set run(r) { run = r; }, game, stage, table, shop, kiln, pointer, clock, hud, resume, get place() { return place; } };
   hud.screen({
     title: 'Biscuit', big: true,

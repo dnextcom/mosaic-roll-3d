@@ -13,10 +13,10 @@ function buildEnvironment(renderer) {
     scene.add(mesh);
   };
   scene.background = new THREE.Color('#7f8a94');
-  box('#8a6a4c', 0.5, [0, -4, 0], [30, 0.2, 30]);
+  box('#8c7c6c', 0.5, [0, -4, 0], [30, 0.2, 30]);
   box('#efe0c6', 0.9, [0, 0, -9], [22, 9, 0.2]);
   box('#c9b08c', 0.5, [10, 0, 0], [0.2, 9, 20]);
-  box('#ffdca8', 14, [-7, 6, 3], [2.4, 2.4, 0.2]);
+  box('#ffe8cc', 13, [-7, 6, 3], [2.4, 2.4, 0.2]);
   box('#cfe0f0', 2.2, [0, 9, 2], [12, 0.2, 8]);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const { texture } = pmrem.fromScene(scene, 0.03);
@@ -29,7 +29,7 @@ export class Stage {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 0.85;
+    this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -39,7 +39,7 @@ export class Stage {
     this.scene.environmentIntensity = 0.75;
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 120);
 
-    this.sun = new THREE.DirectionalLight('#ffd9a6', 2.6);
+    this.sun = new THREE.DirectionalLight('#ffe6c8', 2.9);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.radius = 4;

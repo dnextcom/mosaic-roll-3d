@@ -7,9 +7,9 @@ import { plaqueTarget } from './table.js';
 import { moveTo } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const AT = V(-5.2, 0, -9.6);
+const AT = V(-3.1, 0, -9.4);
 // What you already own rests on the near edge, in front of the stall
-const OWNED_Z = -6.35;
+const OWNED_Z = -6.2;
 const STEP = 1.05;
 
 const FALLBACK = {
@@ -40,7 +40,7 @@ export class Shop {
     this.actions = {};
     this.stall.updateWorldMatrix(true, true);
     this.view = {
-      corners: [V(AT.x - 2.75, 0, OWNED_Z + 0.6), V(AT.x + 2.75, 0, OWNED_Z + 0.6), V(AT.x - 2.5, 2.7, AT.z - 0.4), V(AT.x + 2.5, 2.7, AT.z - 0.4)],
+      corners: [V(AT.x - 2.75, 0, OWNED_Z + 1.9), V(AT.x + 2.75, 0, OWNED_Z + 1.9), V(AT.x - 2.5, 3.6, AT.z - 0.4), V(AT.x + 2.5, 3.6, AT.z - 0.4)],
       pitch: 0.62, top: 96, bottom: 96, side: 8,
     };
   }
@@ -88,7 +88,7 @@ export class Shop {
   }
 
   plaquePoint(index, total) { return V(AT.x + (index - (total - 1) / 2) * STEP, 0.05, OWNED_Z); }
-  specialPoint(index) { return V(AT.x - 1.1 + index * 1.1, 0.35, OWNED_Z + 1.05); }
+  specialPoint(index) { return V(AT.x - 1.1 + index * 1.1, 0.35, OWNED_Z + 1.35); }
 
   syncOwned(run, seconds = 0.3) {
     const sync = (map, list, make, point, size) => {
@@ -136,7 +136,7 @@ export class Shop {
 
   tags(run) {
     return [...this.items.values()].map(({ object, offer }) => ({
-      point: object.position.clone().add(V(0, offer.kind === 'tile' ? -0.55 : -0.3, offer.kind === 'tile' ? 0.35 : 0.5)),
+      point: object.position.clone().add({ tile: V(0, -0.55, 0.35), combo: V(0, -0.3, 0.5), special: V(0, -0.3, 0.5), chisel: V(0.1, 0, 0.1) }[offer.kind]),
       price: offer.price, poor: run.gold < offer.price,
     }));
   }

@@ -7,9 +7,8 @@ import { ease, moveTo, tween, wait } from './tween.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const FLAT = new THREE.Quaternion();
 const ON_BOARD = 0.74;
-const IN_HAND = 0.76;
 const BOARD_Y = 0.2;
-const CELL_FLOOR = BOARD_Y - 0.12;
+const WIDTH = 4.8;
 const PLAQUE_STEP = 0.95;
 const PLAQUE_SIZE = 0.88;
 
@@ -35,32 +34,40 @@ export class Table {
 
   // ---- Layout ----
 
+  // Everything is sized from the width of the screen: small boards get big dice
   measure(run) {
     const { cols, rows } = run.board;
+    const scale = Math.min(1.25, WIDTH / (cols + 0.8));
     const handRows = run.handSize > 5 ? 2 : 1;
-    const plaqueZ = 0;
-    const boardZ = plaqueZ + 1.05 + rows / 2;
-    const handZ = boardZ + rows / 2 + 1.15;
-    const toolZ = handZ + (handRows - 1) * 0.95 + 1.15;
+    const handStep = Math.min(1.16, WIDTH / Math.ceil(run.handSize / handRows));
+    const depth = (rows / 2 + 0.35) * scale;
+    const boardZ = 0.8 + depth;
+    const handZ = boardZ + depth + 0.3 + handStep / 2;
+    const toolZ = handZ + (handRows - 1) * handStep + handStep / 2 + 0.75;
     const middle = toolZ / 2;
-    this.layout = { cols, rows, handRows, plaqueZ: plaqueZ - middle, boardZ: boardZ - middle, handZ: handZ - middle, toolZ: toolZ - middle };
-    const w = Math.max(cols / 2 + 0.4, (TILE_SLOTS * PLAQUE_STEP) / 2);
-    const z0 = this.layout.plaqueZ - 0.6;
-    const z1 = this.layout.toolZ + 0.55;
-    this.view = { corners: [V(-w, 0, z0), V(w, 0, z0), V(-w, 0, z1), V(w, 0, z1)], pitch: 1.08, top: 128, bottom: 112, side: 10 };
+    this.layout = {
+      cols, rows, scale, handRows, handStep,
+      die: ON_BOARD * scale, handDie: handStep * 0.8,
+      dieY: BOARD_Y + (ON_BOARD / 2 - 0.12) * scale,
+      plaqueZ: -middle, boardZ: boardZ - middle, handZ: handZ - middle, toolZ: toolZ - middle,
+    };
+    const w = WIDTH / 2;
+    const z0 = this.layout.plaqueZ - 0.5;
+    const z1 = this.layout.toolZ + 0.5;
+    this.view = { corners: [V(-w, 0, z0), V(w, 0, z0), V(-w, 0, z1), V(w, 0, z1)], pitch: 1.1, top: 112, bottom: 122, side: 8 };
   }
 
   cellPoint(cell) {
-    const { cols, rows, boardZ } = this.layout;
-    return V((cell % cols) - (cols - 1) / 2, CELL_FLOOR + ON_BOARD / 2, boardZ + Math.floor(cell / cols) - (rows - 1) / 2);
+    const { cols, rows, boardZ, scale, dieY } = this.layout;
+    return V(((cell % cols) - (cols - 1) / 2) * scale, dieY, boardZ + (Math.floor(cell / cols) - (rows - 1) / 2) * scale);
   }
 
   handPoint(index, total) {
-    const { handRows, handZ } = this.layout;
+    const { handRows, handZ, handStep, handDie } = this.layout;
     const perRow = Math.ceil(total / handRows);
     const row = Math.floor(index / perRow);
     const inRow = Math.min(perRow, total - row * perRow);
-    return V((index % perRow - (inRow - 1) / 2) * 0.96, IN_HAND / 2, handZ + row * 0.95);
+    return V((index % perRow - (inRow - 1) / 2) * handStep, handDie / 2, handZ + row * handStep);
   }
 
   specialPoint(index) { return V(-1.95 + index * 0.9, 0.36, this.layout.toolZ); }
@@ -73,22 +80,28 @@ export class Table {
     this.board.clear();
     this.marks = [];
     this.board.position.set(0, BOARD_Y, this.layout.boardZ);
+    this.board.scale.setScalar(this.layout.scale);
     this.board.add(buildFrame(cols, rows));
     const ring = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
     for (let i = 0; i < cols * rows; i++) {
       const at = this.cellPoint(i);
       const cell = buildCell(run.board.broken.includes(i));
-      cell.position.set(at.x, 0, at.z - this.layout.boardZ);
+      const { scale, boardZ } = this.layout;
+      cell.position.set(at.x / scale, 0, (at.z - boardZ) / scale);
       const mark = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffd48a', transparent: true, opacity: 0, depthWrite: false }));
-      mark.position.set(at.x, -0.105, at.z - this.layout.boardZ);
+      mark.position.set(at.x / scale, -0.105, (at.z - boardZ) / scale);
       this.board.add(cell, mark);
       this.marks.push(mark);
     }
   }
 
+  // Only the bare tabletop stays while the camera is at the shop or the kiln
+  clear(hidden) { this.root.children.slice(1).forEach((o) => { o.visible = !hidden; }); }
+
   // ---- Keeping the scene equal to the run ----
 
   async enter(run) {
+    this.clear(false);
     for (const die of this.dice.values()) die.removeFromParent();
     this.dice.clear();
     this.select(null);
@@ -100,7 +113,7 @@ export class Table {
       const die = this.ensureDie(c);
       if (c.special) die.setValue(c.value);
       die.setUsed(c.used);
-      die.scale.setScalar(ON_BOARD);
+      die.scale.setScalar(this.layout.die);
       die.quaternion.copy(die.poseFor(c.face));
       die.position.copy(this.cellPoint(i));
     });
@@ -120,9 +133,9 @@ export class Table {
   homes(run) {
     const onBoard = new Map(run.board.cells.flatMap((c, i) => (c ? [[c.uid, { cell: i, die: c }]] : [])));
     const homes = new Map();
-    for (const [uid, { cell, die }] of onBoard) homes.set(uid, { point: this.cellPoint(cell), size: ON_BOARD, face: die.face, source: die });
+    for (const [uid, { cell, die }] of onBoard) homes.set(uid, { point: this.cellPoint(cell), size: this.layout.die, face: die.face, source: die });
     run.hand.forEach((d, i) => {
-      if (!onBoard.has(d.uid)) homes.set(d.uid, { point: this.handPoint(i, run.hand.length), size: IN_HAND, face: d.face, source: d });
+      if (!onBoard.has(d.uid)) homes.set(d.uid, { point: this.handPoint(i, run.hand.length), size: this.layout.handDie, face: d.face, source: d });
     });
     run.specials.forEach((s, i) => {
       if (!onBoard.has(s.uid) && !s.used) homes.set(s.uid, { point: this.specialPoint(i), size: 0.7, source: { uid: s.uid, special: s.id, value: s.value } });
@@ -183,8 +196,8 @@ export class Table {
       die.setUsed(false);
       return die;
     });
-    const area = { x0: -2.6, x1: 2.6, z0: handZ - 0.55, z1: toolZ + 0.2 };
-    await throwDice(fresh, area, IN_HAND, (speed) => this.sound.clack?.(speed));
+    const area = { x0: -2.4, x1: 2.4, z0: handZ - 0.6, z1: toolZ + 0.2 };
+    await throwDice(fresh, area, this.layout.handDie, (speed) => this.sound.clack?.(speed));
     await wait(0.12);
     await this.settle(run, 0.3, 0.15);
   }
@@ -216,7 +229,7 @@ export class Table {
     }
   }
 
-  nearestCell(point, reach = 0.8) {
+  nearestCell(point, reach = 0.75 * this.layout.scale) {
     let best = -1;
     let least = reach;
     this.marks.forEach((_, i) => {
@@ -243,7 +256,7 @@ export class Table {
       const die = this.dice.get(uid);
       const cell = run.board.cells.findIndex((c) => c?.uid === uid);
       list.push({
-        point, reach: 0.5,
+        point, reach: 0.5 * this.layout.scale,
         tap: () => {
           if (this.selected === 'chisel') return this.select(null);
           if (cell >= 0 && this.selected !== null && this.selected !== uid) return place(this.selected, cell);
@@ -279,7 +292,7 @@ export class Table {
     run.board.cells.forEach((c, i) => {
       if (c && !c.used) return;
       list.push({
-        point: this.cellPoint(i), reach: 0.5,
+        point: this.cellPoint(i), reach: 0.5 * this.layout.scale,
         tap: () => {
           if (this.selected === 'chisel') return c ? chisel(i) : this.select(null);
           if (this.selected !== null) return place(this.selected, i);
@@ -334,7 +347,7 @@ export class Table {
 
   liftDice(cells, seconds = 0.34) {
     const dice = cells.map((c) => this.dieAt(c)).filter(Boolean);
-    const y = CELL_FLOOR + ON_BOARD / 2;
+    const y = this.layout.dieY;
     return tween(seconds, (k) => {
       const s = Math.sin(k * Math.PI);
       for (const die of dice) {
