@@ -481,6 +481,8 @@ async function boot() {
 
   run = load();
   const saved = run && run.phase !== 'lost';
+  // A game saved before a change of balance keeps up with it
+  if (run?.phase === 'play') game.setTarget(run);
   if (!run) run = game.createRun(5);
   await table.enter(run);
   await table.settle(run, 0);

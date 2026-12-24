@@ -82,7 +82,7 @@ export function buildChisel() {
 }
 
 const comboArt = new Map();
-// Combo upgrades show the combo itself with small dice pips instead of a word
+// Combo upgrades show the combo itself, dice side by side as they have to be played, instead of a word
 function comboTexture(id) {
   if (comboArt.has(id)) return comboArt.get(id);
   const canvas = document.createElement('canvas');
@@ -91,24 +91,22 @@ function comboTexture(id) {
   ctx.fillStyle = '#ece2cc';
   ctx.fillRect(0, 0, 256, 256);
   ctx.strokeStyle = '#1f3f7a';
-  ctx.lineWidth = 7;
-  ctx.strokeRect(14, 14, 228, 228);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(25, 25, 206, 206);
+  ctx.lineWidth = 6;
+  ctx.strokeRect(7, 7, 242, 242);
   const C = { b: '#1d4591', c: '#a8432a', o: '#66743a', s: '#d29a2c', n: '#5b4a3c' };
   const dice = {
     line: '0n 0n 0n', pair: '5b 5b', trio: '4b 4b 4b', straight: '1b 2b 3b', mono: '0c 0c 0c', rainbow: '0b 0c 0o',
     panel: '0n 0n 0n 0n 0n 0n', twoPair: '2b 2b 5c 5c', longStraight: '1b 2b 3b 4b', poker: '6b 6b 6b 6b',
     full: '3b 3b 3b 6c 6c', five: '5b 5b 5b 5b 5b',
   }[id].split(' ');
-  const perRow = dice.length === 2 ? 2 : dice.length === 4 ? 2 : 3;
-  const size = perRow === 2 ? 72 : 56;
+  const perRow = id === 'panel' ? 3 : dice.length;
+  const size = { 2: 86, 3: 66, 4: 52, 5: 42 }[perRow];
+  const gap = size / 12;
   const rows = Math.ceil(dice.length / perRow);
   dice.forEach((d, i) => {
     const row = Math.floor(i / perRow);
-    const inRow = Math.min(perRow, dice.length - row * perRow);
-    const x = 128 + ((i % perRow) - (inRow - 1) / 2) * (size + 8) - size / 2;
-    const y = 128 + (row - (rows - 1) / 2) * (size + 8) - size / 2;
+    const x = 128 + ((i % perRow) - (perRow - 1) / 2) * (size + gap) - size / 2;
+    const y = 128 + (row - (rows - 1) / 2) * (size + gap) - size / 2;
     ctx.fillStyle = C[d[1]];
     ctx.beginPath();
     ctx.roundRect(x, y, size, size, 7);

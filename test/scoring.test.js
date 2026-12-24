@@ -29,10 +29,19 @@ describe('combos de números', () => {
     assert.deepEqual(ids(r), ['r0:line', 'r0:trio']);
     assert.equal(r.total, 12 + 3 + 6);
   });
-  test('la escalera vale en cualquier orden', () => {
-    const r = scoreBoard(board('3b 1c 2b', '. . .'));
-    assert.deepEqual(ids(r), ['r0:line', 'r0:straight']);
-    assert.equal(r.total, 10 + 3 + 6);
+  test('los dados iguales tienen que estar pegados', () => {
+    assert.deepEqual(ids(scoreBoard(board('4b . 4c', '. . .'))), []);
+    assert.deepEqual(ids(scoreBoard(board('4b 1c 4b', '. . .'))), ['r0:line']);
+    assert.deepEqual(ids(scoreBoard(board('4b . .', '1c . .', '4b . .'))), ['c0:line']);
+    assert.deepEqual(ids(scoreBoard(board('4b 4c 1b 4c'))), ['r0:line', 'r0:pair']);
+  });
+  test('la escalera va en orden, hacia un lado o hacia el otro', () => {
+    const up = scoreBoard(board('1b 2c 3b', '. . .'));
+    assert.deepEqual(ids(up), ['r0:line', 'r0:straight']);
+    assert.equal(up.total, 10 + 3 + 6);
+    assert.equal(scoreBoard(board('3b 2c 1b', '. . .')).total, up.total);
+    assert.deepEqual(ids(scoreBoard(board('3b 1c 2b', '. . .'))), ['r0:line']);
+    assert.deepEqual(ids(scoreBoard(board('1b 2c . 3b'))), []);
   });
   test('las columnas también puntúan', () => {
     assert.deepEqual(ids(scoreBoard(board('5b . .', '5c . .'))), ['c0:line', 'c0:pair']);
@@ -44,6 +53,13 @@ describe('combos de números', () => {
     assert.ok(kinds('6b 6c 6b 6c').includes('poker'));
     assert.ok(kinds('6b 6c 6b 6c 6b').includes('five'));
     assert.ok(kinds('3b 4c 5b 6c').includes('longStraight'));
+    assert.ok(kinds('6b 5c 4b 3c').includes('longStraight'));
+  });
+  test('doble pareja y full también piden sus dados pegados', () => {
+    const kinds = (row) => ids(scoreBoard(board(row))).filter((i) => i.startsWith('r0')).map((i) => i.slice(3));
+    assert.deepEqual(kinds('2b 5c 2b 5c'), ['line']);
+    assert.deepEqual(kinds('2b 5c 2b 5c 2b'), ['line']);
+    assert.ok(kinds('5b 5c 1b 2c 2b').includes('twoPair'));
   });
 });
 
@@ -53,6 +69,8 @@ describe('dados grises', () => {
   });
   test('un gris ayuda a formar un combo nuevo', () => {
     assert.deepEqual(ids(scoreBoard(board('4b* 4c .', '. . .'))), ['r0:pair']);
+    assert.deepEqual(ids(scoreBoard(board('1b* 2c 3b*', '. . .'))), ['r0:line', 'r0:straight']);
+    assert.deepEqual(ids(scoreBoard(board('4b* . 4c', '. . .'))), []);
   });
 });
 
@@ -79,6 +97,11 @@ describe('colores y panel', () => {
     const r = scoreBoard(b);
     assert.equal(r.panel, true);
     assert.ok(ids(r).includes('r0:line'));
+  });
+  test('un hueco roto separa los dados de sus lados', () => {
+    const b = board('4b . 4c', '. . .');
+    b.broken = [1];
+    assert.deepEqual(ids(scoreBoard(b)), ['r0:line']);
   });
 });
 
@@ -140,11 +163,17 @@ describe('azulejos', () => {
   test('Salto permite escaleras con un hueco', () => {
     const b = board('1b 2c 4b', '. . .');
     assert.ok(!ids(scoreBoard(b)).includes('r0:straight'));
-    assert.ok(ids(scoreBoard(b, { tiles: [{ uid: 1, id: 'leap', n: 0 }] })).includes('r0:straight'));
+    const leap = { tiles: [{ uid: 1, id: 'leap', n: 0 }] };
+    assert.ok(ids(scoreBoard(b, leap)).includes('r0:straight'));
+    assert.ok(ids(scoreBoard(board('6b 4c 3b', '. . .'), leap)).includes('r0:straight'));
+    assert.ok(!ids(scoreBoard(board('4b 1c 2b', '. . .'), leap)).includes('r0:straight'));
+    assert.ok(!ids(scoreBoard(board('1b 3c 5b', '. . .'), leap)).includes('r0:straight'));
   });
   test('Noria une el 6 y el 1', () => {
     const wheel = { tiles: [{ uid: 1, id: 'wheel', n: 0 }] };
     assert.ok(ids(scoreBoard(board('5b 6c 1b 3c'), wheel)).includes('r0:straight'));
+    assert.ok(ids(scoreBoard(board('2b 1c 6b', '. . .'), wheel)).includes('r0:straight'));
+    assert.ok(!ids(scoreBoard(board('6b 5c 1b', '. . .'), wheel)).includes('r0:straight'));
   });
   test('el orden de los azulejos importa', () => {
     const b = board('4b 4c .', '. . .');

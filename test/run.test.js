@@ -196,6 +196,13 @@ describe('progresión', () => {
     assert.equal(run.boss, 'short');
     assert.equal(run.target, announced);
   });
+  test('una partida guardada con objetivos antiguos toma los actuales', () => {
+    const run = start();
+    const { target } = run;
+    run.target = 9999;
+    game.setTarget(run);
+    assert.equal(run.target, target);
+  });
   test('superar la ronda 16 gana la partida y permite seguir', () => {
     const run = start();
     run.round = 16;

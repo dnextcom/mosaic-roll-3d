@@ -19,10 +19,10 @@ export const TILE_SLOTS = 5;
 export const SPECIAL_SLOTS = 3;
 
 export const TARGETS = [
-  60, 85, 115, 150,
-  350, 420, 470, 490,
-  820, 940, 1020, 1040,
-  1450, 1650, 1850, 2050,
+  60, 85, 115, 140,
+  280, 330, 380, 400,
+  620, 730, 850, 980,
+  1500, 1800, 2100, 2400,
 ];
 export const ENDLESS_GROWTH = 1.4;
 
@@ -59,9 +59,9 @@ export const SPECIALS = {
 export const BOSSES = {
   broken: { name: 'Hueco roto', text: 'Un hueco no se puede usar' },
   dull: { name: 'Sin color', text: 'El color no puntúa', ease: 0.7 },
-  stuck: { name: 'Sin cincel', text: 'No puedes usar el cincel' },
-  short: { name: 'Dos turnos', text: 'Hay un turno menos', ease: 0.75 },
-  noPairs: { name: 'Sin parejas', text: 'La pareja no puntúa' },
+  stuck: { name: 'Sin cincel', text: 'No puedes usar el cincel', ease: 0.85 },
+  short: { name: 'Dos turnos', text: 'Hay un turno menos', ease: 0.65 },
+  noPairs: { name: 'Sin parejas', text: 'La pareja no puntúa', ease: 0.95 },
 };
 
 export const RARITY = {

@@ -1,4 +1,4 @@
-import { COLORS, COMBOS, TILES, comboValue, tileRules } from './catalog.js';
+import { COLORS, COMBOS, MAX_FACE, TILES, comboValue, tileRules } from './catalog.js';
 
 export function neighbors({ cols, rows }, i) {
   const x = i % cols;
@@ -33,43 +33,46 @@ function canCover(dice, wanted) {
   return wanted.filter((color) => assign(color, new Set())).length;
 }
 
-function straights(dice, rules) {
-  const byValue = new Map();
-  for (const d of dice) {
-    const known = byValue.get(d.value);
-    if (!known || (!known.fresh && d.fresh)) byValue.set(d.value, d);
+// Equal dice side by side, the longest group first. A hole keeps dice apart
+function equals(line) {
+  const groups = [];
+  let from = 0;
+  for (let i = 1; i <= line.length; i++) {
+    if (line[from] && line[i]?.value === line[from].value) continue;
+    if (i - from > 1) groups.push(line.slice(from, i));
+    from = i;
   }
-  const values = [...byValue.keys()].sort((a, b) => a - b);
-  const sequences = [values];
-  if (rules.wrap && byValue.has(6) && byValue.has(1)) sequences.push([...values, ...values.map((v) => v + 6)]);
+  return groups.sort((a, b) => b.length - a.length);
+}
+
+// Dice side by side that climb one by one, read from either end of the line
+function straights(line, { gap, wrap }) {
   const runs = [];
-  for (const starts of sequences) {
-    for (let i = 0; i < starts.length; i++) {
-      const run = [starts[i]];
-      let gap = rules.gap ? 1 : 0;
-      for (let j = i + 1; j < starts.length; j++) {
-        const step = starts[j] - run[run.length - 1];
-        if (step === 2 && gap) gap--;
+  for (const way of [line, [...line].reverse()]) {
+    for (let from = 0; from < way.length; from++) {
+      let jumps = gap ? 1 : 0;
+      let to = from;
+      while (way[to] && way[to + 1]) {
+        let step = way[to + 1].value - way[to].value;
+        if (wrap && step < 0) step += MAX_FACE;
+        if (step === 2 && jumps) jumps--;
         else if (step !== 1) break;
-        run.push(starts[j]);
+        to++;
       }
-      const members = [...new Set(run.map((v) => byValue.get(starts === values ? v : ((v - 1) % 6) + 1)))];
-      if (members.length >= 3) runs.push(members);
+      if (to - from >= 2) runs.push(way.slice(from, to + 1));
     }
   }
   return runs;
 }
 
-export function numberCombos(dice, { rules, boss }) {
-  const groups = [...new Set(dice.map((d) => d.value))]
-    .map((v) => dice.filter((d) => d.value === v))
-    .filter((g) => g.length > 1)
-    .sort((a, b) => b.length - a.length);
+// line: the dice of a row or column in their places, null where there is none
+export function numberCombos(line, { rules, boss }) {
+  const groups = equals(line);
   const found = groups.map((g) => ({ id: ['pair', 'trio', 'poker', 'five'][Math.min(g.length, 5) - 2], dice: g }));
   if (groups.length > 1) {
     found.push({ id: groups[0].length > 2 ? 'full' : 'twoPair', dice: [...groups[0], ...groups[1]] });
   }
-  for (const members of straights(dice, rules)) {
+  for (const members of straights(line, rules)) {
     found.push({ id: members.length > 3 ? 'longStraight' : 'straight', dice: members });
   }
   return found.filter((c) => c.dice.some((d) => d.fresh) && !(boss === 'noPairs' && c.id === 'pair'));
@@ -120,7 +123,7 @@ function evaluate(board, options, wildValues) {
       members.forEach((d) => scoring.add(d));
     };
 
-    const best = numberCombos(present, { rules, boss })
+    const best = numberCombos(cells.map((c) => dice[c]), { rules, boss })
       .map((c) => ({ ...c, worth: value(c.id) + sum(c.dice, (d) => d.value) }))
       .sort((a, b) => b.worth - a.worth)[0];
     if (best) push(best.id, best.dice);

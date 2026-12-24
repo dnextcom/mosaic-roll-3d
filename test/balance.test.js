@@ -1,9 +1,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { FINAL_ROUND, TILE_SLOTS, SPECIAL_SLOTS } from '../src/core/catalog.js';
+import { BOSSES, COLORS, COMBOS, FINAL_ROUND, STAGES, TILES, TILE_SLOTS, SPECIAL_SLOTS } from '../src/core/catalog.js';
 import { BOTS, playRun, playTurn } from '../src/sim/play.js';
 import { QUICK, newMemory } from '../src/sim/placement.js';
 import { createRun } from '../src/core/run.js';
+import { pick, random, shuffle } from '../src/core/rng.js';
+import { scoreBoard } from '../src/core/scoring.js';
+import { Scorer, pieceOf } from '../src/sim/fast.js';
 
 function checkInvariants(run) {
   assert.ok(Number.isInteger(run.gold) && run.gold >= 0, `oro ${run.gold}`);
@@ -49,5 +52,36 @@ describe('guardar y recuperar', () => {
     playTurn(run, BOTS.balanced, newMemory(), { rng: 2 });
     playTurn(copy, BOTS.balanced, newMemory(), { rng: 2 });
     assert.deepEqual(copy, run);
+  });
+});
+
+describe('marcador de los bots', () => {
+  test('puntúa lo mismo que el juego en tableros al azar', () => {
+    const rng = { rng: 11 };
+    const chance = (p) => random(rng) < p;
+    const upTo = (n) => 1 + Math.floor(random(rng) * n);
+    for (let i = 0; i < 6000; i++) {
+      const { cols, rows } = pick(rng, STAGES);
+      const size = cols * rows;
+      // Few different numbers make many combos
+      const top = pick(rng, [3, 6]);
+      const cells = Array.from({ length: size }, (_, uid) => (chance(0.25) ? null
+        : { uid, value: upTo(top), colors: [pick(rng, COLORS)], used: chance(0.4), special: null }));
+      const broken = chance(0.3) ? [upTo(size) - 1] : [];
+      for (const c of broken) cells[c] = null;
+      for (const id of ['sun', 'tide', 'volcano', 'glass', 'wild']) {
+        const die = chance(0.1) && pick(rng, cells);
+        if (die && !die.used) die.special = id;
+      }
+      const options = {
+        levels: Object.fromEntries(Object.keys(COMBOS).map((id) => [id, upTo(3)])),
+        tiles: shuffle(rng, Object.keys(TILES)).slice(0, upTo(6) - 1).map((id, uid) => ({ uid, id, n: 0.5 })),
+        boss: chance(0.3) ? pick(rng, Object.keys(BOSSES)) : null,
+        turn: upTo(3), maxTurns: 3, gold: upTo(20),
+      };
+      const board = { cols, rows, cells, broken };
+      const fast = new Scorer({ board, ...options }).score(cells.map((c) => c && pieceOf(c, !c.used)));
+      assert.equal(fast, scoreBoard(board, options).total, JSON.stringify({ board, options }));
+    }
   });
 });

@@ -16,6 +16,8 @@ export function nextTarget(run) {
   return bossTarget(round, round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null);
 }
 
+export function setTarget(run) { run.target = bossTarget(run.round, run.boss); }
+
 export function createRun(seed) {
   const run = {
     seed, rng: seed | 0, nextUid: 1, phase: 'play', round: 0, best: 0,
@@ -46,7 +48,7 @@ function startRound(run) {
   run.phase = 'play';
   run.score = 0;
   run.turn = 1;
-  run.target = bossTarget(run.round, run.boss);
+  setTarget(run);
   run.maxTurns = TURNS - (run.boss === 'short' ? 1 : 0);
   run.chiselLeft = run.chisel;
   run.handSize = hand;

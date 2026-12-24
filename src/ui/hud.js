@@ -110,7 +110,7 @@ export class Hud {
         h('td.level', {}, run.levels[id] > 1 ? `nivel ${run.levels[id]}` : ''),
         h('td.uses', {}, `${run.uses[id]} ${run.uses[id] === 1 ? 'uso' : 'usos'}`),
         h('td.value', {}, comboText(id, comboValue(id, run.levels[id])))));
-    this.sheet({ title: 'Combos', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
+    this.sheet({ title: 'Combos', text: 'Dados pegados. Escaleras en orden.', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
   }
 
   // A small card next to the thing that was touched. Any other touch closes it
