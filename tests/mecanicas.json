@@ -1,0 +1,722 @@
+{
+ "classic/0/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 35,
+  "digest": "6bcc6a50ae115f1fd110dd29"
+ },
+ "classic/0/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 35,
+  "digest": "3364efb8687e7bb84463a76b"
+ },
+ "classic/0/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 34,
+  "digest": "fb2ee710aeddbc6885b06492"
+ },
+ "classic/0/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 27,
+  "digest": "c487ea03525055dd7c69d394"
+ },
+ "classic/0/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 31,
+  "digest": "2717998626a081938bf64280"
+ },
+ "classic/1/7": {
+  "stage": 1,
+  "phase": "lost",
+  "turns": 5,
+  "digest": "980ce40c5b849880627445a6"
+ },
+ "classic/1/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 43,
+  "digest": "c2ee6b73238636ad905bdda5"
+ },
+ "classic/1/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 44,
+  "digest": "c4abcc02b13266e790e638c0"
+ },
+ "classic/1/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 32,
+  "digest": "ae290d2c5c239fd962748a5d"
+ },
+ "classic/1/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 49,
+  "digest": "443b6b9edc136b1b75f26d23"
+ },
+ "classic/2/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 43,
+  "digest": "9280328ac306dd4f3efd21dc"
+ },
+ "classic/2/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 41,
+  "digest": "b50c2c285af3e1b9ef0ab936"
+ },
+ "classic/2/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "e269052b572b263cc7bb4bec"
+ },
+ "classic/2/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "ed43bdee4f87d28577961829"
+ },
+ "classic/2/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 47,
+  "digest": "21bf9a80c42713236e566d5a"
+ },
+ "classic/3/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "d73c3c0c60f20c91d9e387cd"
+ },
+ "classic/3/4211": {
+  "stage": 2,
+  "phase": "lost",
+  "turns": 8,
+  "digest": "5345346aecc8e23838925f1f"
+ },
+ "classic/3/90001": {
+  "stage": 6,
+  "phase": "lost",
+  "turns": 26,
+  "digest": "05ec41270083b46f7b5c5c0c"
+ },
+ "classic/3/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "f14f4e41d7278def83f1119b"
+ },
+ "classic/3/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 50,
+  "digest": "52c520803b48f45a73925e55"
+ },
+ "classic/4/7": {
+  "stage": 4,
+  "phase": "lost",
+  "turns": 16,
+  "digest": "61c96bd2b47773fe24158813"
+ },
+ "classic/4/4211": {
+  "stage": 4,
+  "phase": "lost",
+  "turns": 18,
+  "digest": "02503a1cfe212b5c67b063af"
+ },
+ "classic/4/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 53,
+  "digest": "020b6be1d6238cc3efa3da8c"
+ },
+ "classic/4/5150": {
+  "stage": 4,
+  "phase": "lost",
+  "turns": 18,
+  "digest": "d94640ba25176e102fb7fc74"
+ },
+ "classic/4/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 46,
+  "digest": "f3e2e2f56ffb23df2ef53f94"
+ },
+ "classic/5/7": {
+  "stage": 7,
+  "phase": "lost",
+  "turns": 29,
+  "digest": "aec6ea189868c04cf79486b3"
+ },
+ "classic/5/4211": {
+  "stage": 4,
+  "phase": "lost",
+  "turns": 16,
+  "digest": "42fcfb2ae2fe19bd757cedd0"
+ },
+ "classic/5/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 44,
+  "digest": "fe93d5f30c6a55fc70f57048"
+ },
+ "classic/5/5150": {
+  "stage": 2,
+  "phase": "lost",
+  "turns": 8,
+  "digest": "7e606940f9ea7347a430b72d"
+ },
+ "classic/5/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "e18b6587c00889406df96f13"
+ },
+ "saffron/0/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 27,
+  "digest": "13953a1571479590c7a1f429"
+ },
+ "saffron/0/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 32,
+  "digest": "521992581a5b2aeacaad4717"
+ },
+ "saffron/0/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 36,
+  "digest": "c098a310deb9d4a075fe4705"
+ },
+ "saffron/0/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 30,
+  "digest": "5edcf183d5b0081d9befa4af"
+ },
+ "saffron/0/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 26,
+  "digest": "687611bef5c7ba51af93edcd"
+ },
+ "saffron/1/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 42,
+  "digest": "d48dd17a675c576ef51f2cbf"
+ },
+ "saffron/1/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 30,
+  "digest": "b6b14267f92374645585670b"
+ },
+ "saffron/1/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 30,
+  "digest": "b87514bbb3bfe4d6cfe3cbff"
+ },
+ "saffron/1/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 37,
+  "digest": "4089f0d36cb18af82d63c61f"
+ },
+ "saffron/1/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 36,
+  "digest": "fe935b8165e111cbee5c4913"
+ },
+ "saffron/2/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 46,
+  "digest": "78ec8a3511e5c786141469d4"
+ },
+ "saffron/2/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 37,
+  "digest": "a36a88d417ab8cc878bcb5ae"
+ },
+ "saffron/2/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 40,
+  "digest": "840404e6f655217169f03ab3"
+ },
+ "saffron/2/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 31,
+  "digest": "e61e22beaccc27f513ca8132"
+ },
+ "saffron/2/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 43,
+  "digest": "6ab903ea4f55779050f0d8fb"
+ },
+ "saffron/3/7": {
+  "stage": 5,
+  "phase": "lost",
+  "turns": 20,
+  "digest": "0aeb3a57b21688b225338f57"
+ },
+ "saffron/3/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 41,
+  "digest": "82b06e68920aa9f92ec85138"
+ },
+ "saffron/3/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 44,
+  "digest": "1c06c54e8ed3b73c71cdae1d"
+ },
+ "saffron/3/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 33,
+  "digest": "da46302ab901685dac02b670"
+ },
+ "saffron/3/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 47,
+  "digest": "b01dfe38a9e4fccdb913906f"
+ },
+ "saffron/4/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 46,
+  "digest": "d42832ac3cff6be7623a2efd"
+ },
+ "saffron/4/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 40,
+  "digest": "c5a687488763ef1cb0c9904f"
+ },
+ "saffron/4/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 42,
+  "digest": "aaad20e8e85b408b7ba62040"
+ },
+ "saffron/4/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 45,
+  "digest": "e2fe4b400f97cced408bef0f"
+ },
+ "saffron/4/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 45,
+  "digest": "24dc54dcfa5e35ff5fa3a01b"
+ },
+ "saffron/5/7": {
+  "stage": 10,
+  "phase": "lost",
+  "turns": 44,
+  "digest": "4a304cecedc1e3b5a9f62146"
+ },
+ "saffron/5/4211": {
+  "stage": 5,
+  "phase": "lost",
+  "turns": 20,
+  "digest": "c524fe431ec9585071e26540"
+ },
+ "saffron/5/90001": {
+  "stage": 11,
+  "phase": "lost",
+  "turns": 51,
+  "digest": "2fcc4d973758bc1477d7dc90"
+ },
+ "saffron/5/5150": {
+  "stage": 4,
+  "phase": "lost",
+  "turns": 16,
+  "digest": "ef95abb4659de990327fd3c3"
+ },
+ "saffron/5/77": {
+  "stage": 11,
+  "phase": "lost",
+  "turns": 46,
+  "digest": "4158709c5990f638a02b0c48"
+ },
+ "even/0/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 32,
+  "digest": "72d4a858e9eccff8635b3edb"
+ },
+ "even/0/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 33,
+  "digest": "c59e0f1d410d75481eabb5d5"
+ },
+ "even/0/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 26,
+  "digest": "634f4e98e4975600485f548d"
+ },
+ "even/0/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 28,
+  "digest": "15d17d48d620f3ba28387f71"
+ },
+ "even/0/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 33,
+  "digest": "7a654335582a1dd0b2b9a222"
+ },
+ "even/1/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 43,
+  "digest": "93a1604c97dcf6ff78f10f22"
+ },
+ "even/1/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 30,
+  "digest": "757219083069c847d6f61bc0"
+ },
+ "even/1/90001": {
+  "stage": 7,
+  "phase": "lost",
+  "turns": 26,
+  "digest": "59e8d5ba71c03709dbee583d"
+ },
+ "even/1/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 36,
+  "digest": "4264cf86d6077d29de180f2a"
+ },
+ "even/1/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 37,
+  "digest": "af0409e35549b9adc71e5f80"
+ },
+ "even/2/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 45,
+  "digest": "e10ec3ebd92c633e1206db3c"
+ },
+ "even/2/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 50,
+  "digest": "945c1722300c325dcda0b820"
+ },
+ "even/2/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 45,
+  "digest": "a65f10c9ffa6728d2254d709"
+ },
+ "even/2/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 44,
+  "digest": "b9515087dd8db3dd129c2fd1"
+ },
+ "even/2/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 47,
+  "digest": "ee7d0c19723d8dedd5e50bb0"
+ },
+ "even/3/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "580af3cb61f33739e9d44757"
+ },
+ "even/3/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 47,
+  "digest": "12efc363dd3b0f1c28886862"
+ },
+ "even/3/90001": {
+  "stage": 10,
+  "phase": "lost",
+  "turns": 46,
+  "digest": "b3f85c503e6232a3768a56c8"
+ },
+ "even/3/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 47,
+  "digest": "83b8b6bc926afb64db836906"
+ },
+ "even/3/77": {
+  "stage": 11,
+  "phase": "lost",
+  "turns": 49,
+  "digest": "8cf694257cb3932a5269089f"
+ },
+ "even/4/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 38,
+  "digest": "57c6637df885628bad5b8e4c"
+ },
+ "even/4/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 42,
+  "digest": "4ad08fe18a8e5138c82ef9ca"
+ },
+ "even/4/90001": {
+  "stage": 11,
+  "phase": "lost",
+  "turns": 49,
+  "digest": "280f47223f4b429ffe4f6da1"
+ },
+ "even/4/5150": {
+  "stage": 4,
+  "phase": "lost",
+  "turns": 18,
+  "digest": "e6825316f786cfbd3a3cf56f"
+ },
+ "even/4/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 48,
+  "digest": "79f4d624ff878ea712c9fad2"
+ },
+ "even/5/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 43,
+  "digest": "7eab704f3c90fd8a58139988"
+ },
+ "even/5/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 45,
+  "digest": "7512939cae0faf07c325c403"
+ },
+ "even/5/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 43,
+  "digest": "4d5175bedf89aa2c5e9f4793"
+ },
+ "even/5/5150": {
+  "stage": 6,
+  "phase": "lost",
+  "turns": 27,
+  "digest": "6e55650887399d9c6213d66b"
+ },
+ "even/5/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 47,
+  "digest": "a2b8c551bb4ff8eba619cf1a"
+ },
+ "relics/0/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 26,
+  "digest": "c0db09aa6c08a4f2d5b6876b"
+ },
+ "relics/0/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 30,
+  "digest": "c71356e814bc89a923dfe127"
+ },
+ "relics/0/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "e6f4be2fd40e273cb554b5c9"
+ },
+ "relics/0/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "9c0d2700befdf99b91f29c46"
+ },
+ "relics/0/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "e103b75f4ff3c125e33c446e"
+ },
+ "relics/1/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 28,
+  "digest": "284e9e4a78684b341dd90e3a"
+ },
+ "relics/1/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "54383200bee605d79c59a8dd"
+ },
+ "relics/1/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 26,
+  "digest": "f06a9ae7381375214c081cba"
+ },
+ "relics/1/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "a8f462871a2571d08f3ba9b0"
+ },
+ "relics/1/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 26,
+  "digest": "49fd8f3bce13fb7cc2584f67"
+ },
+ "relics/2/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 25,
+  "digest": "2ef52a68d4c2845cdd5f0c50"
+ },
+ "relics/2/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 30,
+  "digest": "6e4a1c5ef4edf4a7c339359a"
+ },
+ "relics/2/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 31,
+  "digest": "6d71d446185e81a29b1fa123"
+ },
+ "relics/2/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "e03b6167543ba1749bd7f8e3"
+ },
+ "relics/2/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 24,
+  "digest": "c63d53374fa74feb35c82903"
+ },
+ "relics/3/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 23,
+  "digest": "e98ba4f32221909d2ad960af"
+ },
+ "relics/3/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 29,
+  "digest": "1e6708fae7e21e7d0e627781"
+ },
+ "relics/3/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 32,
+  "digest": "a9ccd841b50b426dcbdf6861"
+ },
+ "relics/3/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 23,
+  "digest": "49ca5850fed43ad9136d997d"
+ },
+ "relics/3/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 23,
+  "digest": "6295c3b18b8ed8b70b89f7db"
+ },
+ "relics/4/7": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 32,
+  "digest": "31a14bbc6751628e884e4995"
+ },
+ "relics/4/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 31,
+  "digest": "7cb70d82bbaf3ddfa3bbe4de"
+ },
+ "relics/4/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 29,
+  "digest": "133f03318ff0d1a8c2d46a41"
+ },
+ "relics/4/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 25,
+  "digest": "185eacc2564efea26939ccac"
+ },
+ "relics/4/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 26,
+  "digest": "3a20c20c83d1f24c4a5a685d"
+ },
+ "relics/5/7": {
+  "stage": 11,
+  "phase": "lost",
+  "turns": 40,
+  "digest": "2683f762fb5b2a4335266f6f"
+ },
+ "relics/5/4211": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 33,
+  "digest": "3b501331c9571c969afb2f1d"
+ },
+ "relics/5/90001": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 39,
+  "digest": "a1b25557219bb7cb533c9b37"
+ },
+ "relics/5/5150": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 27,
+  "digest": "85ea49193d7b113b7c88c389"
+ },
+ "relics/5/77": {
+  "stage": 11,
+  "phase": "won",
+  "turns": 38,
+  "digest": "b1e8cf9685cf7b029ac2792c"
+ }
+}
