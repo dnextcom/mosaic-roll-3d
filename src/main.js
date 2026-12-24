@@ -1,8 +1,8 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import * as game from './core/run.js';
-import { BOSSES, COMBOS, FINAL_ROUND, ROUNDS_PER_STAGE, SPECIALS, TILES, comboValue } from './core/catalog.js';
-import { isMuted, setMuted, sound, unlock } from './audio.js';
+import { BOSSES, COMBOS, ROUNDS_PER_STAGE, SPECIALS, STOKE, TILES, comboValue } from './core/catalog.js';
+import { audioState, isMuted, setMuted, sound, unlock } from './audio.js';
 import { loadModels } from './scene/assets.js';
 import { paintFace } from './scene/glaze.js';
 import { Kiln } from './scene/kiln.js';
@@ -256,6 +256,7 @@ async function openShop() {
   await busy(() => stage.show(shop.view, 1.1));
   table.clear(true);
   shopHud();
+  if (run.round === 1) hud.hint('Toca algo para ver qué hace');
 }
 
 function refresh() {
@@ -294,7 +295,7 @@ function showOffer(offer) {
   hud.sheet({
     title: info.title, text: info.text,
     note: info.full ? 'No te queda sitio. Vende algo antes.' : info.note,
-    actions: [{ label: h('span', {}, 'Comprar ', price(offer.price)), disabled: info.full || run.gold < offer.price, run: () => buy(offer) }],
+    actions: [{ label: !info.full && run.gold < offer.price ? missingGold(offer.price) : h('span', {}, 'Comprar ', price(offer.price)), disabled: info.full || run.gold < offer.price, run: () => buy(offer) }],
   });
 }
 
@@ -341,54 +342,66 @@ async function leaveShop() {
 
 // ---- Kiln ----
 
-function facesRow(die) {
-  return die.faces.map((value) => {
-    const canvas = h('canvas', { width: 72, height: 72 });
+function facesRow(die, { size, mark = -1 }) {
+  return h('div.faces', {}, die.faces.map((value, i) => {
+    const canvas = h(`canvas${i === mark ? '.marked' : ''}`, { width: 72, height: 72, style: `width:${size}px;height:${size}px` });
     paintFace(canvas.getContext('2d'), 0, 0, 72, value, die.colors);
     return canvas;
-  });
+  }));
 }
 
 const RECIPES = {
-  stoke: { name: 'Avivar', act: (r, [a]) => game.stoke(r, a) },
-  stamp: { name: 'Sellar', act: (r, [a]) => game.stamp(r, a) },
-  fuse: { name: 'Fusionar', act: (r, [a, b]) => game.fuse(r, a, b) },
+  fuse: { name: 'Fusionar', dice: 2, text: 'Dos dados en uno, con sus mejores caras', act: (r, [a, b]) => game.fuse(r, a, b) },
+  stoke: { name: 'Subir', dice: 1, text: `Todas las caras suben +${STOKE}`, act: (r, [a]) => game.stoke(r, a) },
+  stamp: { name: 'Repetir', dice: 1, text: 'La cara más baja copia a la más alta', act: (r, [a]) => game.stamp(r, a) },
 };
 
 // Recipes are tried on a copy, so what you see is exactly what you get
-function attempt(recipe) {
+function attempt(id) {
   const copy = structuredClone(run);
   copy.gold = 9999;
-  return RECIPES[recipe].act(copy, kiln.inside);
+  return RECIPES[id].act(copy, kiln.inside);
 }
+
+const missingGold = (cost) => `Te ${cost - run.gold === 1 ? 'falta' : 'faltan'} ${num(cost - run.gold)} de oro`;
 
 let recipe = 'stoke';
 function kilnHud() {
-  const { inside } = kiln;
-  const options = inside.length === 2 ? ['fuse'] : ['stoke', 'stamp'];
-  if (!options.includes(recipe)) [recipe] = options;
-  const result = inside.length ? attempt(recipe) : null;
+  const { dice, text } = RECIPES[recipe];
+  const inside = kiln.inside.map((uid) => run.bag.find((d) => d.uid === uid));
+  const full = inside.length === dice;
+  const result = full ? attempt(recipe) : null;
   const cost = game.kilnPrice(run, recipe);
-  let extra;
-  if (!inside.length) extra = h('p', {}, 'Mete uno o dos dados');
-  else if (!result) extra = h('p', {}, inside.length === 2 ? 'No puedes tener menos dados' : 'Este dado no da más');
-  else extra = h('div.faces', {}, facesRow(result));
-  if (options.length > 1 && inside.length) {
-    extra = h('div', {},
-      h('div.tabs', {}, options.map((id) => h(`button${id === recipe ? '.on' : ''}`, { onclick: () => { recipe = id; kilnHud(); } }, RECIPES[id].name))),
-      extra);
+  const stamping = recipe === 'stamp';
+
+  let change;
+  if (!full) change = h('p.ask', {}, dice === 1 ? 'Toca un dado' : inside.length ? 'Toca otro dado' : 'Toca dos dados');
+  else if (!result) change = h('p.ask', {}, dice === 2 ? 'No puedes quedarte con menos dados' : 'Este dado ya no puede mejorar más');
+  else {
+    change = h('div.change', {},
+      h('span', {}, 'Antes'), h('div', {}, inside.map((die) => facesRow({ ...die, faces: [...die.faces].sort((a, b) => a - b) }, { size: 26, mark: stamping ? 0 : -1 }))),
+      h('span', {}, 'Después'), facesRow(result, { size: 36, mark: stamping ? 5 : -1 }));
   }
+
+  const panel = h('div.kiln', {},
+    h('div.tabs', {}, Object.keys(RECIPES).map((id) => h(`button${id === recipe ? '.on' : ''}`, {
+      'aria-pressed': String(id === recipe),
+      onclick: () => { recipe = id; kiln.setRoom(RECIPES[id].dice); kilnHud(); },
+    }, RECIPES[id].name, ' ', price(game.kilnPrice(run, id))))),
+    h('p', {}, text),
+    h('div.stagebox', {}, change));
+  const poor = run.gold < cost;
   hud.station(run, 'Horno', [
-    inside.length ? h('button.round-button', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, icon('left'))
-      : h('button.quiet', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, 'Volver a la tienda'),
-    inside.length ? h('button.main', { disabled: !result || run.gold < cost, onclick: bake }, `${RECIPES[recipe].name} `, price(cost)) : null,
-  ].filter(Boolean), menu, extra);
+    h('button.round-button', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, icon('left')),
+    h('button.main', { disabled: !result || poor, onclick: bake }, ...(poor ? [missingGold(cost)] : ['Hornear ', price(cost)])),
+  ], menu, panel);
 }
 
 async function openKiln() {
   if (locked()) return;
   place = 'kiln';
   labels.tags([]);
+  kiln.setRoom(RECIPES[recipe].dice);
   kiln.enter(run);
   hud.clear();
   await busy(() => stage.show(kiln.view, 1));
@@ -459,7 +472,8 @@ async function boot() {
   kiln.actions = { run: () => run, changed: kilnHud };
   pointer.targets = () => ({ table, shop, kiln }[place]?.targets() ?? []);
   pointer.onIdleTap = () => { if (locked()) clock.speed = 3.5; else if (place === 'table') { table.select(null); hud.hint(null); } };
-  addEventListener('pointerdown', unlock, { once: true });
+  // Phones only allow sound from the end of a touch, and may cut it when the app goes to the background
+  for (const type of ['pointerup', 'click']) addEventListener(type, unlock);
 
   run = load();
   const saved = run && run.phase !== 'lost';
@@ -469,7 +483,7 @@ async function boot() {
   kiln.bag.visible = false;
   table.clear(true);
   stage.show(TITLE_VIEW, 0);
-  if (params.has('debug')) window.biscuit = { get run() { return run; }, set run(r) { run = r; }, game, stage, table, shop, kiln, pointer, clock, hud, resume, get place() { return place; } };
+  if (params.has('debug')) window.biscuit = { get run() { return run; }, set run(r) { run = r; }, game, stage, table, shop, kiln, pointer, clock, hud, resume, audioState, get place() { return place; } };
   hud.screen({
     title: 'Biscuit', big: true,
     actions: [

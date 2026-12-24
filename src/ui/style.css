@@ -55,11 +55,18 @@ button:disabled { opacity: .45; cursor: default; }
 .sum { min-height: 36px; display: flex; align-items: baseline; justify-content: center; gap: 9px; font: 400 21px/36px var(--display); color: #d5c6ab; }
 .sum b { font-weight: 400; font-size: 26px; color: var(--cream); }
 .sum .mult { color: #f0b48e; }
-.tabs { display: flex; justify-content: center; gap: 26px; margin-bottom: 8px; }
-.tabs button { min-height: 44px; padding: 0 6px; color: #cbbda3; border-bottom: 2px solid transparent; }
+.kiln { max-width: 460px; margin: 0 auto; }
+.kiln p { margin: 0; }
+.tabs { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.tabs button { min-height: 46px; padding: 0 4px; color: #cbbda3; border-bottom: 2px solid transparent; }
 .tabs .on { color: var(--cream); border-color: var(--gold); }
-.faces { display: flex; justify-content: center; align-items: center; gap: 5px; min-height: 44px; margin-bottom: 10px; }
-.faces canvas { position: static; width: 36px; height: 36px; border-radius: 4px; touch-action: auto; }
+.stagebox { min-height: 118px; display: grid; place-items: center; }
+.kiln .ask { font-size: 20px; color: var(--cream); }
+.change { display: grid; grid-template-columns: auto auto; align-items: center; gap: 8px 14px; font-size: 15px; color: #d5c6ab; }
+.faces { display: flex; gap: 5px; }
+.faces + .faces { margin-top: 4px; }
+.faces canvas { position: static; border-radius: 4px; }
+.faces .marked { outline: 2px solid var(--gold); outline-offset: 1px; }
 .bottom p { text-align: center; margin-bottom: 14px; color: #e3d5bb; }
 
 .over { position: absolute; inset: 0; }

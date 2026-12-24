@@ -4,6 +4,7 @@ let out;
 let muted = localStorage.getItem('biscuit.muted') === '1';
 
 export const isMuted = () => muted;
+export const audioState = () => ctx?.state;
 export function setMuted(value) {
   muted = value;
   localStorage.setItem('biscuit.muted', value ? '1' : '0');
@@ -12,7 +13,7 @@ export function setMuted(value) {
 
 let noise;
 export function unlock() {
-  if (ctx) return ctx.resume();
+  if (ctx) return ctx.state === 'running' ? undefined : ctx.resume();
   ctx = new AudioContext();
   out = ctx.createGain();
   out.gain.value = muted ? 0 : 0.7;

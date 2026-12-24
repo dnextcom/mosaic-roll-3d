@@ -15,6 +15,8 @@ export class Pointer {
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
     canvas.addEventListener('pointercancel', (e) => this.up(e, true));
+    // Without this, phones follow each touch with a click that lands on whatever the touch has just opened
+    canvas.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
   }
 
   hit(x, y) {

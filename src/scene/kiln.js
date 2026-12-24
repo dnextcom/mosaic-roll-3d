@@ -38,6 +38,7 @@ export class Kiln {
     this.root.add(this.bag);
     this.dice = new Map();
     this.inside = [];
+    this.room = 1;
     this.actions = {};
     this.sound = {};
     stage.onFrame.push((dt, time) => this.flicker(time));
@@ -77,7 +78,7 @@ export class Kiln {
     const z = BAG_Z + (rows - 1) * ROW + 0.5;
     this.view = {
       corners: [V(AT.x - 2.7, 0, z), V(AT.x + 2.7, 0, z), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
-      pitch: 0.6, top: 84, bottom: 158, side: 8,
+      pitch: 0.6, top: 70, bottom: 296, side: 8,
     };
   }
 
@@ -106,9 +107,16 @@ export class Kiln {
     }));
   }
 
+  // How many dice the chosen recipe takes
+  setRoom(room) {
+    this.room = room;
+    this.inside = this.inside.slice(-room);
+    this.settle(this.actions.run());
+  }
+
   toggle(uid) {
     if (this.inside.includes(uid)) this.inside = this.inside.filter((u) => u !== uid);
-    else this.inside = [...this.inside, uid].slice(-2);
+    else this.inside = [...this.inside, uid].slice(-this.room);
     this.sound.clack?.(4);
     this.settle(this.actions.run());
     this.actions.changed();

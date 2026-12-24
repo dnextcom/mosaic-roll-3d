@@ -121,9 +121,15 @@ export class Shop {
     this.items.delete(spot);
   }
 
+  tagPoint({ object, offer }) {
+    return object.position.clone().add({ tile: V(0, -0.55, 0.35), combo: V(0, -0.3, 0.5), special: V(0, -0.3, 0.5), chisel: V(0.1, 0, 0.1) }[offer.kind]);
+  }
+
   targets() {
     const run = this.actions.run();
-    const list = [...this.items.values()].map(({ object, offer }) => ({ point: object.position, reach: 0.5, tap: () => this.actions.showOffer(offer) }));
+    // The price can be touched as well as the thing itself
+    const list = [...this.items.values()].flatMap((item) => [item.object.position, this.tagPoint(item)]
+      .map((point) => ({ point, reach: 0.5, tap: () => this.actions.showOffer(item.offer) })));
     run.tiles.forEach((t, i) => list.push(plaqueTarget(this, run, t, i, this.actions.showTile, this.actions.moveTile)));
     run.specials.forEach((s, i) => list.push({ point: this.specialPoint(i), reach: 0.45, tap: () => this.actions.showSpecial(s.uid) }));
     return list;
@@ -135,9 +141,6 @@ export class Shop {
   }
 
   tags(run) {
-    return [...this.items.values()].map(({ object, offer }) => ({
-      point: object.position.clone().add({ tile: V(0, -0.55, 0.35), combo: V(0, -0.3, 0.5), special: V(0, -0.3, 0.5), chisel: V(0.1, 0, 0.1) }[offer.kind]),
-      price: offer.price, poor: run.gold < offer.price,
-    }));
+    return [...this.items.values()].map((item) => ({ point: this.tagPoint(item), price: item.offer.price, poor: run.gold < item.offer.price }));
   }
 }
