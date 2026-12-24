@@ -1,7 +1,7 @@
 // Plays the built game in a phone-sized browser with real touches and saves screenshots to .shots/
 import { chromium } from 'playwright-core';
 
-const url = process.env.URL ?? 'http://localhost:5199/';
+const url = process.env.URL ?? 'http://localhost:8090/';
 const browser = await chromium.launch({
   executablePath: process.env.CHROME ?? '/usr/bin/chromium',
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'],

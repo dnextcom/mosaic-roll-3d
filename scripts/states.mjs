@@ -13,7 +13,7 @@ for (const [name, round, size] of [['s2', 6, 'phone'], ['s3', 11, 'phone'], ['s4
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.stack));
   page.setDefaultTimeout(120000);
-  await page.goto(`${process.env.URL ?? 'http://localhost:5199/'}?debug&seed=4`);
+  await page.goto(`${process.env.URL ?? 'http://localhost:8090/'}?debug&seed=4`);
   await page.waitForSelector('.screen button');
   await page.evaluate(([r, ids]) => {
     const b = window.biscuit;

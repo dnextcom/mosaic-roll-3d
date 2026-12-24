@@ -20,7 +20,7 @@ const ready = async () => {
   await page.waitForTimeout(1200);
 };
 
-await page.goto(`${process.env.URL ?? 'http://localhost:5199/'}?debug&seed=4`);
+await page.goto(`${process.env.URL ?? 'http://localhost:8090/'}?debug&seed=4`);
 await page.waitForSelector('.screen button');
 await page.evaluate(() => {
   const b = window.biscuit;

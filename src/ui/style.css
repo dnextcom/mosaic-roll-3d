@@ -71,7 +71,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 .over { position: absolute; inset: 0; }
 .veil { position: absolute; inset: 0; pointer-events: auto; background: rgba(20, 13, 9, .42); animation: show .18s; }
-.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; pointer-events: auto; padding: 24px 22px calc(env(safe-area-inset-bottom) + 22px); background: var(--paper); color: var(--ink); border-radius: 4px 4px 0 0; animation: rise .22s ease-out; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; pointer-events: auto; padding: 24px 22px calc(env(safe-area-inset-bottom) + 22px); background: var(--paper); color: var(--ink); border-radius: 4px 4px 0 0; animation: show .15s; }
 .sheet h2 { font: 400 26px/1.1 var(--display); }
 .sheet p { margin-top: 7px; font-size: 18px; }
 .sheet .note { color: var(--soft); font-size: 16px; }
@@ -100,5 +100,4 @@ tr:last-child td { border: 0; }
 .tag.dim { color: #a59884; }
 @keyframes float { 0% { opacity: 0; transform: translateY(12px); } 15% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
 @keyframes show { from { opacity: 0; } }
-@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil, .screen { animation: none; } }

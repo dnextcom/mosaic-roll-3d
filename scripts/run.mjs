@@ -6,7 +6,7 @@ const page = await browser.newPage({ viewport: { width: 240, height: 520 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack));
 page.setDefaultTimeout(120000);
-const url = `${process.env.URL ?? 'http://localhost:5199/'}?debug&seed=${process.env.SEED ?? 21}`;
+const url = `${process.env.URL ?? 'http://localhost:8090/'}?debug&seed=${process.env.SEED ?? 21}`;
 const goal = Number(process.env.ROUNDS ?? 6);
 
 const ready = async () => {
