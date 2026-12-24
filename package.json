@@ -1,0 +1,21 @@
+{
+  "name": "biscuit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test test/*.test.js",
+    "sim": "node src/sim/run.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "three": "^0.188.0"
+  }
+}
