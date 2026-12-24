@@ -1,5 +1,5 @@
 import {
-  BOSSES, COLORS, COMBOS, ENDLESS_GROWTH, FINAL_ROUND, GOLD, MAX_FACE, MIN_BAG, RARITY, ROUNDS_PER_STAGE,
+  BOSSES, COLORS, COMBOS, ENDLESS_GROWTH, FINAL_ROUND, GOLD, MAX_FACE, RARITY, ROUNDS_PER_STAGE,
   SPECIALS, SPECIAL_SLOTS, STAGES, STOKE, TARGETS, TILES, TILE_SLOTS, TURNS, comboPrice, tileRules,
 } from './catalog.js';
 import { pick, pickWeighted, random, shuffle } from './rng.js';
@@ -295,7 +295,7 @@ export function buyChisel(run) {
 
 // ---- Kiln ----
 
-const KILN = { fuse: 3, stoke: 2, stamp: 2, step: 1 };
+const KILN = { stoke: 3, stamp: 2, step: 1 };
 
 export function kilnPrice(run, recipe) {
   return Math.max(1, KILN[recipe] + KILN.step * (run.shop?.baked ?? 0) - (tileRules(run.tiles).kilnDiscount ?? 0));
@@ -303,26 +303,10 @@ export function kilnPrice(run, recipe) {
 
 const ascending = (faces) => [...faces].sort((a, b) => a - b);
 
-export function fusedDie(a, b) {
-  return {
-    faces: ascending([...ascending(a.faces).slice(3), ...ascending(b.faces).slice(3)]),
-    colors: [...new Set([...a.colors, ...b.colors])].slice(0, 2),
-  };
-}
-
 function bake(run, recipe) {
   if (!pay(run, kilnPrice(run, recipe))) return false;
   run.shop.baked++;
   return true;
-}
-
-export function fuse(run, uidA, uidB) {
-  const a = run.bag.find((d) => d.uid === uidA);
-  const b = run.bag.find((d) => d.uid === uidB);
-  if (!a || !b || a === b || run.bag.length <= MIN_BAG || !bake(run, 'fuse')) return null;
-  Object.assign(a, fusedDie(a, b));
-  run.bag.splice(run.bag.indexOf(b), 1);
-  return a;
 }
 
 export function stoke(run, uid) {
@@ -332,12 +316,13 @@ export function stoke(run, uid) {
   return die;
 }
 
-export function stamp(run, uid) {
+// The lowest face becomes a copy of the chosen one
+export function stamp(run, uid, value) {
   const die = run.bag.find((d) => d.uid === uid);
-  if (!die) return null;
-  const [, ...rest] = ascending(die.faces);
-  const top = rest[rest.length - 1];
-  if (die.faces.every((f) => f === top) || !bake(run, 'stamp')) return null;
-  die.faces = [...rest, top];
+  const lowest = die && ascending(die.faces).find((f) => f !== value);
+  if (!lowest || !die.faces.includes(value) || !bake(run, 'stamp')) return null;
+  const faces = [...die.faces];
+  faces[faces.indexOf(lowest)] = value;
+  die.faces = ascending(faces);
   return die;
 }

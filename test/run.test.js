@@ -279,38 +279,27 @@ describe('oro', () => {
 
 describe('horno', () => {
   const ready = () => { const run = start(); toShop(run); run.gold = 100; return run; };
-  test('fusionar convierte dos dados en uno con sus mejores caras y sus dos colores', () => {
-    const run = ready();
-    const a = run.bag.find((d) => d.colors[0] === 'cobalt');
-    const b = run.bag.find((d) => d.colors[0] === 'clay');
-    const size = run.bag.length;
-    const die = game.fuse(run, a.uid, b.uid);
-    assert.deepEqual(die.faces, [4, 4, 5, 5, 6, 6]);
-    assert.deepEqual([...die.colors].sort(), ['clay', 'cobalt']);
-    assert.equal(run.bag.length, size - 1);
-  });
-  test('avivar sube todas las caras hasta un máximo de 9', () => {
+  test('subir aumenta todas las caras sin pasar de 6', () => {
     const run = ready();
     const { uid } = run.bag[0];
-    run.gold = 9999;
-    assert.deepEqual(game.stoke(run, uid).faces, [3, 4, 5, 6, 7, 8]);
-    for (let i = 0; i < 12; i++) game.stoke(run, uid);
-    assert.deepEqual(run.bag[0].faces, [9, 9, 9, 9, 9, 9]);
+    assert.deepEqual(game.stoke(run, uid).faces, [3, 4, 5, 6, 6, 6]);
+    game.stoke(run, uid); game.stoke(run, uid);
+    assert.deepEqual(run.bag[0].faces, [6, 6, 6, 6, 6, 6]);
+    const { gold } = run;
     assert.equal(game.stoke(run, uid), null);
+    assert.equal(run.gold, gold);
   });
-  test('sellar repite la cara más alta', () => {
+  test('repetir cambia la cara más baja por la que elijas', () => {
     const run = ready();
-    assert.deepEqual(game.stamp(run, run.bag[0].uid).faces, [2, 3, 4, 5, 6, 6]);
+    const { uid } = run.bag[0];
+    assert.deepEqual(game.stamp(run, uid, 4).faces, [2, 3, 4, 4, 5, 6]);
+    assert.deepEqual(game.stamp(run, uid, 2).faces, [2, 2, 4, 4, 5, 6]);
+    assert.equal(game.stamp(run, uid, 1), null);
   });
   test('cada horneado de la misma visita cuesta más', () => {
     const run = ready();
     const first = game.kilnPrice(run, 'stoke');
     game.stoke(run, run.bag[0].uid);
     assert.ok(game.kilnPrice(run, 'stoke') > first);
-  });
-  test('la bolsa no baja de su mínimo', () => {
-    const run = ready();
-    run.bag.length = 8;
-    assert.equal(game.fuse(run, run.bag[0].uid, run.bag[1].uid), null);
   });
 });

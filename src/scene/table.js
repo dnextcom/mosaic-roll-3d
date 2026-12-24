@@ -5,7 +5,9 @@ import { Plaque, buildCell, buildChisel, buildFrame, buildTable, shatter, vanish
 import { ease, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const FLAT = new THREE.Quaternion();
+const turn = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+const REST_POSE = turn(0, 0.25, Math.PI / 2);
+const STRIKE_POSE = turn(-0.35, 0, -0.35);
 const ON_BOARD = 0.74;
 const BOARD_Y = 0.2;
 const WIDTH = 4.8;
@@ -27,6 +29,8 @@ export class Table {
     this.root.add(this.chisel);
     this.marks = [];
     this.selected = null;
+    this.armed = null;
+    this.revived = new Set();
     this.actions = {};
     this.sound = {};
     stage.onFrame.push((dt, time) => this.idle(time));
@@ -111,10 +115,9 @@ export class Table {
     run.board.cells.forEach((c, i) => {
       if (!c) return;
       const die = this.ensureDie(c);
-      if (c.special) die.setValue(c.value);
       die.setUsed(c.used);
       die.scale.setScalar(this.layout.die);
-      die.quaternion.copy(die.poseFor(c.face));
+      die.quaternion.copy(die.poseFor(c.special ? c.value - 1 : c.face));
       die.position.copy(this.cellPoint(i));
     });
   }
@@ -133,7 +136,7 @@ export class Table {
   homes(run) {
     const onBoard = new Map(run.board.cells.flatMap((c, i) => (c ? [[c.uid, { cell: i, die: c }]] : [])));
     const homes = new Map();
-    for (const [uid, { cell, die }] of onBoard) homes.set(uid, { point: this.cellPoint(cell), size: this.layout.die, face: die.face, source: die });
+    for (const [uid, { cell, die }] of onBoard) homes.set(uid, { point: this.cellPoint(cell), size: this.layout.die, cell, face: die.face, source: die });
     run.hand.forEach((d, i) => {
       if (!onBoard.has(d.uid)) homes.set(d.uid, { point: this.handPoint(i, run.hand.length), size: this.layout.handDie, face: d.face, source: d });
     });
@@ -147,15 +150,14 @@ export class Table {
     const homes = this.homes(run);
     const values = this.previewValues ?? [];
     const moves = [];
-    for (const [uid, { point, size, face, source }] of homes) {
+    for (const { point, size, cell, face, source } of homes.values()) {
       const die = this.ensureDie(source);
-      if (die.special) {
-        const cell = run.board.cells.findIndex((c) => c?.uid === uid);
-        const known = !['wild', 'mirror'].includes(die.special);
-        die.setValue(cell >= 0 ? values[cell] ?? source.value : known ? source.value : 0);
-      }
+      // Mirror and wild turn to the number they are taking
+      const top = die.special ? (values[cell] ?? source.value) - 1 : face;
+      // The tide wakes up its grey dice before scoring, so the player sees what will count
+      if (cell !== undefined) die.setUsed(source.used && !this.revived.has(cell));
       const far = die.position.distanceTo(point) > 0.02;
-      moves.push(moveTo(die, { position: point, quaternion: die.poseFor(face), scale: size }, seconds, { arc: far ? arc : 0 }));
+      moves.push(moveTo(die, { position: point, quaternion: die.poseFor(top), scale: size }, seconds, { arc: far ? arc : 0 }));
     }
     for (const [uid, die] of this.dice) {
       if (homes.has(uid)) continue;
@@ -186,8 +188,10 @@ export class Table {
   syncChisel(run) {
     this.chisel.visible = run.boss !== 'stuck' && run.chiselLeft > 0;
     this.chisel.position.copy(this.chiselPoint());
-    this.chisel.rotation.set(0, 0.25, Math.PI / 2);
+    this.chisel.quaternion.copy(REST_POSE);
   }
+
+  restChisel() { return moveTo(this.chisel, { position: this.chiselPoint(), quaternion: REST_POSE }, 0.25); }
 
   async deal(run) {
     const { handZ, toolZ } = this.layout;
@@ -206,6 +210,7 @@ export class Table {
 
   select(uid) {
     this.selected = uid;
+    this.disarm();
     this.markCells();
   }
 
@@ -213,15 +218,29 @@ export class Table {
     const run = this.actions.run?.();
     const lit = run && this.selected !== null;
     this.marks.forEach((mark, i) => {
-      const cell = run?.board.cells[i];
-      const open = this.selected === 'chisel' ? cell?.used : !cell?.used && !run?.board.broken.includes(i);
+      const open = !run?.board.cells[i]?.used && !run?.board.broken.includes(i);
       mark.material.opacity = !lit || !open ? 0 : i === hover ? 0.75 : 0.22;
-      mark.position.y = this.selected === 'chisel' ? 0.02 : -0.105;
-      mark.scale.setScalar(this.selected === 'chisel' ? 1.12 : 1);
     });
   }
 
+  // First touch on a grey die: the chisel waits over it. The second one strikes
+  arm(cell) {
+    this.select(null);
+    this.armed = cell;
+    const at = this.cellPoint(cell);
+    this.sound.lift?.();
+    moveTo(this.chisel, { position: V(at.x + 0.1, 1.15, at.z), quaternion: STRIKE_POSE }, 0.25);
+  }
+
+  disarm() {
+    if (this.armed === null) return;
+    this.dieAt(this.armed)?.setGlow(0);
+    this.armed = null;
+    this.restChisel();
+  }
+
   idle(time) {
+    if (this.armed !== null) this.dieAt(this.armed)?.setGlow(0.14 + 0.08 * Math.sin(time * 6), '#ff8a5a');
     for (const [uid, die] of this.dice) {
       if (this.selected === uid && !this.carried) die.setGlow(0.12 + 0.08 * Math.sin(time * 6));
       else if (die.userData.hinted && this.selected !== uid) die.setGlow(0);
@@ -258,12 +277,13 @@ export class Table {
       list.push({
         point, reach: 0.5 * this.layout.scale,
         tap: () => {
-          if (this.selected === 'chisel') return this.select(null);
           if (cell >= 0 && this.selected !== null && this.selected !== uid) return place(this.selected, cell);
           if (cell >= 0 && die.special === 'mirror' && mirror(cell)) return undefined;
           if (cell >= 0) return pickUp(uid);
-          if (die.special) showSpecial(uid);
-          return this.select(this.selected === uid ? null : uid);
+          const again = this.selected === uid;
+          this.select(again ? null : uid);
+          if (die.special && !again) showSpecial(uid, point);
+          return undefined;
         },
         drag: {
           start: () => {
@@ -294,31 +314,14 @@ export class Table {
       list.push({
         point: this.cellPoint(i), reach: 0.5 * this.layout.scale,
         tap: () => {
-          if (this.selected === 'chisel') return c ? chisel(i) : this.select(null);
+          if (c) return chisel(i);
           if (this.selected !== null) return place(this.selected, i);
-          return undefined;
+          return this.disarm();
         },
       });
     });
-    if (this.chisel.visible) {
-      list.push({
-        point: this.chiselPoint().add(V(-0.7, 0, 0)), reach: 0.75,
-        tap: () => this.select(this.selected === 'chisel' ? null : 'chisel'),
-        drag: {
-          start: () => { this.select('chisel'); this.chisel.rotation.set(-0.35, 0, -0.35); this.sound.lift?.(); },
-          move: (x, y) => {
-            const at = this.carry(this.chisel, x, y, 0.8);
-            if (at) this.markCells(this.nearestCell(at));
-          },
-          end: (x, y, cancelled) => {
-            const at = this.stage.toPlane(x, y - 34, 0.8);
-            const to = cancelled || !at ? -1 : this.nearestCell(at);
-            this.select(null);
-            if (to >= 0 && run.board.cells[to]?.used) chisel(to);
-            else this.syncChisel(run);
-          },
-        },
-      });
+    if (this.chisel.visible && this.armed === null) {
+      list.push({ point: this.chiselPoint().add(V(-0.7, 0, 0)), reach: 0.75, tap: () => this.actions.explainChisel(this.chiselPoint().add(V(-0.7, 0, 0))) });
     }
     run.tiles.forEach((t, i) => list.push(plaqueTarget(this, run, t, i, showTile, moveTile)));
     return list;
@@ -328,15 +331,16 @@ export class Table {
 
   async strike(run, cell) {
     const at = this.cellPoint(cell);
+    this.armed = null;
     this.chisel.visible = true;
-    const pose = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.35, 0, -0.35));
-    await moveTo(this.chisel, { position: V(at.x + 0.1, 1.5, at.z), quaternion: pose }, 0.22);
+    await moveTo(this.chisel, { position: V(at.x + 0.1, 1.5, at.z), quaternion: STRIKE_POSE }, 0.14);
     await moveTo(this.chisel, { position: V(at.x, 0.62, at.z) }, 0.09, { curve: ease.in });
     this.sound.crack?.();
     const [uid, die] = [...this.dice].find(([, d]) => d.position.distanceTo(at) < 0.2) ?? [];
     if (die) { die.removeFromParent(); this.dice.delete(uid); }
     shatter(this.root, at);
     await moveTo(this.chisel, { position: V(at.x + 0.2, 1.3, at.z) }, 0.18);
+    await this.restChisel();
     this.syncChisel(run);
   }
 
@@ -369,10 +373,10 @@ export class Table {
   }
 
   fire(run) {
+    this.revived = new Set();
     run.board.cells.forEach((c) => {
       const die = c && this.dice.get(c.uid);
       if (!die || !c.used) return;
-      if (die.special) die.setValue(c.value);
       die.setUsed(true);
     });
   }
@@ -383,7 +387,7 @@ export function plaqueTarget(view, run, tile, index, show, move) {
   const home = view.plaquePoint(index, run.tiles.length);
   return {
     point: home, reach: 0.52,
-    tap: () => show(tile.uid),
+    tap: () => show(tile.uid, home),
     drag: {
       start: () => { plaque.userData.move = null; },
       move: (x, y) => view.carry(plaque, x, y, home.y + 0.5),

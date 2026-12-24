@@ -75,12 +75,14 @@ export class Hud {
   }
 
   station(run, title, buttons, onMenu, extra = null) {
+    this.closeTip();
     this.sum = this.button = null;
     this.top.replaceChildren(h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')), h('h1', {}, title), this.gold(run));
     this.bottom.replaceChildren(...[extra, h('div.row', {}, buttons)].filter(Boolean));
   }
 
   clear() {
+    this.closeTip();
     this.top.replaceChildren();
     this.bottom.replaceChildren();
   }
@@ -110,6 +112,21 @@ export class Hud {
         h('td.value', {}, comboText(id, comboValue(id, run.levels[id])))));
     this.sheet({ title: 'Combos', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
   }
+
+  // A small card next to the thing that was touched. Any other touch closes it
+  tip({ x, y, gap = 40 }, { title, text, note, action }) {
+    const card = h('section.tip', { role: 'dialog', 'aria-label': title },
+      h('h2', {}, title), text && h('p', {}, text), note && h('p.note', {}, note),
+      action && h('button.main', { disabled: Boolean(action.disabled), onclick: () => { this.close(); action.run(); } }, action.label));
+    this.over.replaceChildren(card);
+    const { offsetWidth: w, offsetHeight: height } = card;
+    const above = y - gap - height;
+    const left = Math.min(innerWidth - w - 10, Math.max(10, x - w / 2));
+    card.style.left = `${left}px`;
+    card.style.top = `${above > 62 ? above : Math.min(innerHeight - height - 10, y + gap)}px`;
+  }
+
+  closeTip() { this.over.querySelector('.tip')?.remove(); }
 
   screen({ title, lines = [], actions, big = false }) {
     this.over.replaceChildren(

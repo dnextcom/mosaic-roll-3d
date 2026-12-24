@@ -40,10 +40,8 @@ function straights(dice, rules) {
     if (!known || (!known.fresh && d.fresh)) byValue.set(d.value, d);
   }
   const values = [...byValue.keys()].sort((a, b) => a - b);
-  // Faces above 6 come from the kiln and never take part in the wrap
-  const low = values.filter((v) => v <= 6);
   const sequences = [values];
-  if (rules.wrap && byValue.has(6) && byValue.has(1)) sequences.push([...low, ...low.map((v) => v + 6)]);
+  if (rules.wrap && byValue.has(6) && byValue.has(1)) sequences.push([...values, ...values.map((v) => v + 6)]);
   const runs = [];
   for (const starts of sequences) {
     for (let i = 0; i < starts.length; i++) {
@@ -181,6 +179,7 @@ function evaluate(board, options, wildValues) {
 
   return {
     lines, combos, context, panel, panelValue: panel ? value('panel') : 0, eruption, destroyed: [...destroyed],
+    revived: freshDice.filter((d) => board.cells[d.cell].used).map((d) => d.cell),
     tileEvents, points, mult, total: Math.round(points * mult + 1e-9),
     values: dice.map((d) => d && d.value),
   };

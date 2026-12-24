@@ -10,6 +10,7 @@ export class Pointer {
     this.targets = () => [];
     this.enabled = true;
     this.onIdleTap = () => {};
+    this.onDown = () => {};
     const { canvas } = stage;
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.move(e));
@@ -36,6 +37,7 @@ export class Pointer {
   down(e) {
     if (this.held) return;
     if (!this.enabled) return this.onIdleTap();
+    this.onDown();
     const target = this.hit(e.clientX, e.clientY);
     this.held = { id: e.pointerId, target, x: e.clientX, y: e.clientY, dragging: false };
     this.stage.canvas.setPointerCapture(e.pointerId);

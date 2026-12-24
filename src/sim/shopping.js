@@ -1,4 +1,4 @@
-import { FINAL_ROUND, MAX_FACE, STOKE, MIN_BAG, SPECIAL_SLOTS, STAGES, ROUNDS_PER_STAGE, TILES, TILE_SLOTS } from '../core/catalog.js';
+import { FINAL_ROUND, MAX_FACE, STOKE, SPECIAL_SLOTS, STAGES, ROUNDS_PER_STAGE, TILES, TILE_SLOTS } from '../core/catalog.js';
 import * as game from '../core/run.js';
 import { pick, pickWeighted, random } from '../core/rng.js';
 import { Scorer, pieceOf } from './fast.js';
@@ -10,11 +10,11 @@ const only = (liked, others) => (kind, id) => liked[id] ?? liked[kind] ?? others
 export const ARCHETYPES = {
   balanced: () => 1,
   pairs: only({ pair: 3, twoPair: 3, full: 2, twins: 3, mirror: 1.5, wild: 1.5 }, 0.7),
-  trios: only({ trio: 3, poker: 3, full: 2.5, five: 3, graces: 3, mirror: 1.5, wild: 1.5, fuse: 1.5, stamp: 1.5 }, 0.7),
+  trios: only({ trio: 3, poker: 3, full: 2.5, five: 3, graces: 3, mirror: 1.5, wild: 1.5, stamp: 2 }, 0.7),
   straights: only({ straight: 3, longStraight: 3, stairs: 3, leap: 2.5, wheel: 2.5, wild: 1.5 }, 0.7),
-  colour: only({ mono: 3, rainbow: 3, cobalt: 1.8, clay: 1.8, olive: 1.8, saffron: 1.8, enamel: 3, harlequin: 3, glass: 2.5, fuse: 1.3 }, 0.7),
-  kiln: only({ fuse: 2.5, stoke: 2.5, stamp: 2.5, ember: 2, sixes: 3 }, 0.7),
-  tiles: only({ tile: 2.5, combo: 0.5, special: 0.5, fuse: 0.3, stoke: 0.3, stamp: 0.3 }, 0.5),
+  colour: only({ mono: 3, rainbow: 3, cobalt: 1.8, clay: 1.8, olive: 1.8, saffron: 1.8, enamel: 3, harlequin: 3, glass: 2.5 }, 0.7),
+  kiln: only({ stoke: 2.5, stamp: 2.5, ember: 2, sixes: 3 }, 0.7),
+  tiles: only({ tile: 2.5, combo: 0.5, special: 0.5, stoke: 0.3, stamp: 0.3 }, 0.5),
   none: () => 0,
 };
 
@@ -53,49 +53,39 @@ function replay(snap, { levels, tiles, extra = null, charges = 0 }) {
   return turn.best.value;
 }
 
-// How much better the bag plays: higher faces, fewer different faces, two colours, enough dice
-export const KILN_WORTH = { mean: 0.1, focus: 1.2, dual: 0.26, short: 0.12, high: 0.5 };
+// How much better the bag plays: higher faces, fewer different faces, enough dice
+export const KILN_WORTH = { mean: 0.1, focus: 1.2, short: 0.12, high: 0.5 };
 export function bagQuality(bag, cells, highPays = false) {
   const counts = Array(MAX_FACE + 1).fill(0);
   let sum = 0;
   for (const d of bag) for (const f of d.faces) { counts[f]++; sum += f; }
   const faces = bag.length * 6;
   const focus = counts.reduce((n, c) => n + (c / faces) ** 2, 0);
-  const dual = bag.filter((d) => d.colors.length > 1).length / bag.length;
   const high = highPays ? counts.slice(6).reduce((a, b) => a + b, 0) / faces : 0;
-  return KILN_WORTH.high * high + KILN_WORTH.mean * (sum / faces) + KILN_WORTH.focus * focus + KILN_WORTH.dual * dual
+  return KILN_WORTH.high * high + KILN_WORTH.mean * (sum / faces) + KILN_WORTH.focus * focus
     - KILN_WORTH.short * Math.max(0, cells + 1 - bag.length);
 }
 
 const without = (bag, ...dice) => bag.filter((d) => !dice.includes(d));
-const mean = (d) => d.faces.reduce((a, b) => a + b, 0) / 6;
 
 function kilnOffers(run, cells) {
   const highPays = run.tiles.some((t) => t.id === 'sixes');
   const quality = (bag) => bagQuality(bag, cells, highPays);
   const base = quality(run.bag);
-  const byMean = [...run.bag].sort((a, b) => mean(a) - mean(b));
   const offers = [];
-  if (run.bag.length > MIN_BAG) {
-    let best = null;
-    const some = [...byMean.slice(0, 5), ...byMean.slice(-3)];
-    for (const a of some) for (const b of some) {
-      if (a.uid >= b.uid) continue;
-      const gain = quality([...without(run.bag, a, b), game.fusedDie(a, b)]) - base;
-      if (!best || gain > best.gain) best = { gain, a, b };
-    }
-    if (best) offers.push({ kind: 'fuse', id: 'fuse', worth: best.gain, price: game.kilnPrice(run, 'fuse'), buy: () => game.fuse(run, best.a.uid, best.b.uid) });
-  }
-  for (const recipe of ['stoke', 'stamp']) {
-    let best = null;
-    for (const d of run.bag) {
-      const asc = [...d.faces].sort((a, b) => a - b);
-      const faces = recipe === 'stoke' ? asc.map((f) => Math.min(MAX_FACE, f + STOKE)) : [...asc.slice(1), asc[5]];
-      const gain = quality([...without(run.bag, d), { ...d, faces }]) - base;
-      if (!best || gain > best.gain) best = { gain, d };
-    }
-    offers.push({ kind: recipe, id: recipe, worth: best.gain, price: game.kilnPrice(run, recipe), buy: () => game[recipe](run, best.d.uid) });
-  }
+  const consider = (kind, options) => {
+    const best = options.reduce((a, b) => (b.gain > a.gain ? b : a), { gain: 0 });
+    if (best.d) offers.push({ kind, id: kind, worth: best.gain, price: game.kilnPrice(run, kind), buy: () => game[kind](run, best.d.uid, best.value) });
+  };
+  const gain = (d, faces) => quality([...without(run.bag, d), { ...d, faces }]) - base;
+  consider('stoke', run.bag.map((d) => ({ d, gain: gain(d, d.faces.map((f) => Math.min(MAX_FACE, f + STOKE))) })));
+  consider('stamp', run.bag.flatMap((d) => [...new Set(d.faces)].map((value) => {
+    const faces = [...d.faces].sort((a, b) => a - b);
+    const lowest = faces.findIndex((f) => f !== value);
+    if (lowest < 0) return { gain: 0 };
+    faces[lowest] = value;
+    return { d, value, gain: gain(d, faces) };
+  })));
   return offers;
 }
 
@@ -135,7 +125,7 @@ function tileWorth(run, info, id, n, others, like) {
     const example = { ...run, turn: 2, maxTurns: 3, gold: Math.max(run.gold - 5, 4) };
     return def.gold(example) * GOLD_WORTH * roundsLeft(run);
   }
-  if (id === 'ember') return (like('fuse', 'fuse') > 2 ? 3 : 1) * GOLD_WORTH * roundsLeft(run);
+  if (id === 'ember') return (like('stoke', 'stoke') > 2 ? 3 : 1) * GOLD_WORTH * roundsLeft(run);
   if (RULE_WORTH[id]) return RULE_WORTH[id];
   const grown = def.grows ? grownTile(id, n, run, info) : { uid: -1, id, n };
   const put = (tiles) => ordered(tiles, (option) => info.passive({ tiles: option }));
@@ -212,7 +202,7 @@ export function goodShop(run, memory, archetype, log) {
 export function weakShop(run, memory, rng, log) {
   for (let step = 0; step < 12; step++) {
     const info = appraise(run, memory);
-    const die = () => pick(rng, run.bag).uid;
+    const die = () => pick(rng, run.bag);
     // With every slot taken it only trades its worst tile for one that looks better
     const value = (id, owned) => tileWorth(run, info, id, owned?.n ?? 0, owned ? run.tiles.filter((t) => t !== owned) : run.tiles, () => 1);
     const worst = run.tiles.length < TILE_SLOTS ? null : run.tiles.map((t) => [value(t.id, t), t]).sort((a, b) => a[0] - b[0])[0][1];
@@ -223,7 +213,7 @@ export function weakShop(run, memory, rng, log) {
       ...run.shop.combos.map((o, i) => ({ kind: 'combo', id: o.id, price: o.price, weight: 3, ok: !o.sold, worth: () => info.passive({ levels: { ...run.levels, [o.id]: run.levels[o.id] + 1 } }), buy: () => game.buyCombo(run, i) })),
       { kind: 'special', id: special.id, price: special.price, weight: 4, ok: !special.sold && run.specials.length < SPECIAL_SLOTS, worth: () => info.active({ extra: extra() }), buy: () => game.buySpecial(run) },
       { kind: 'chisel', id: 'chisel', price: game.chiselPrice(run), weight: 1, ok: run.chisel < game.CHISEL_MAX, worth: () => info.active({ charges: 1 }), buy: () => game.buyChisel(run) },
-      ...['stoke', 'stamp', 'fuse'].map((r) => ({ kind: r, id: r, price: game.kilnPrice(run, r), weight: 1, ok: true, worth: () => 0.01, buy: () => (r === 'fuse' ? game.fuse(run, die(), die()) : game[r](run, die())) })),
+      ...['stoke', 'stamp'].map((r) => ({ kind: r, id: r, price: game.kilnPrice(run, r), weight: 1, ok: true, worth: () => 0.01, buy: () => { const { uid, faces } = die(); return game[r](run, uid, faces[5]); } })),
     ].filter((o) => o.ok);
     if (step === 0) log.offers(offers);
     const payable = offers.filter((o) => o.price <= run.gold);

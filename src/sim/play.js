@@ -52,9 +52,7 @@ function give(run, { tile, special, level, chisel, bake, times = 1 }) {
   if (chisel) { run.chisel += chisel; run.chiselLeft += chisel; }
   if (level) run.levels[level] += 2;
   for (let i = 0; bake && i < times; i++) {
-    const [a, ...rest] = [...run.bag].sort((x, y) => sum(x.faces) - sum(y.faces));
-    const b = rest.find((d) => d.colors.every((c) => !a.colors.includes(c))) ?? rest[0];
-    if (bake === 'fuse') { Object.assign(a, game.fusedDie(a, b)); run.bag.splice(run.bag.indexOf(b), 1); }
+    const [a] = [...run.bag].sort((x, y) => sum(x.faces) - sum(y.faces));
     if (bake === 'stoke') a.faces = a.faces.map((f) => Math.min(MAX_FACE, f + STOKE));
     if (bake === 'stamp') a.faces = [...a.faces.slice(1), a.faces[5]];
   }

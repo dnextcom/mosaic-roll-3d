@@ -69,11 +69,6 @@ describe('colores y panel', () => {
   test('una línea de dos no tiene combo de color', () => {
     near(scoreBoard(board('1b . .', '3b . .')).mult, 1);
   });
-  test('un dado fusionado vale por sus dos colores', () => {
-    const b = board('1b 3b 6c', '. . .');
-    b.cells[2].colors = ['clay', 'cobalt'];
-    assert.ok(ids(scoreBoard(b)).includes('r0:mono'));
-  });
   test('llenar el tablero da el panel completo', () => {
     assert.equal(scoreBoard(board('1b* 3b* 6c*', '2c 4c 6b')).panel, true);
     assert.equal(scoreBoard(board('1b* 3b* 6c*', '2c 4c .')).panel, false);
@@ -117,7 +112,9 @@ describe('dados especiales', () => {
   test('marea reactiva los grises de su fila', () => {
     const b = board('4b* 4c* .', '. . .');
     b.cells[2] = special('tide', { value: 1 });
-    assert.ok(ids(scoreBoard(b)).includes('r0:pair'));
+    const r = scoreBoard(b);
+    assert.ok(ids(r).includes('r0:pair'));
+    assert.deepEqual(r.revived, [0, 1]);
   });
   test('sol duplica los combos de su fila y columna', () => {
     const b = board('4b 4c .', '. . .');
@@ -145,10 +142,9 @@ describe('azulejos', () => {
     assert.ok(!ids(scoreBoard(b)).includes('r0:straight'));
     assert.ok(ids(scoreBoard(b, { tiles: [{ uid: 1, id: 'leap', n: 0 }] })).includes('r0:straight'));
   });
-  test('Noria une el 6 y el 1 aunque haya caras de más de 6', () => {
+  test('Noria une el 6 y el 1', () => {
     const wheel = { tiles: [{ uid: 1, id: 'wheel', n: 0 }] };
-    assert.ok(ids(scoreBoard(board('5b 6c 1b 8c'), wheel)).includes('r0:straight'));
-    assert.ok(ids(scoreBoard(board('6b 7c 8b 1c'), wheel)).includes('r0:straight'));
+    assert.ok(ids(scoreBoard(board('5b 6c 1b 3c'), wheel)).includes('r0:straight'));
   });
   test('el orden de los azulejos importa', () => {
     const b = board('4b 4c .', '. . .');

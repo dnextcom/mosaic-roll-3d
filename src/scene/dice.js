@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { hasModel, model } from './assets.js';
-import { dressDie, pipDecal } from './glaze.js';
+import { dressDie, figure } from './glaze.js';
 import { tween } from './tween.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -10,6 +10,13 @@ const UP = new THREE.Vector3(0, 1, 0);
 const NORMALS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((n) => new THREE.Vector3(...n));
 // Lowest and highest faces sit on opposite sides, as on a real die
 const SIDE_OF_FACE = [0, 2, 4, 5, 3, 1];
+// Turns a figure lying face up, read from +Z, onto each side of the die
+const FIGURE_TURN = NORMALS.map((normal) => {
+  // Chosen so that the figure on the front is upright too, except next to the two X sides
+  const up = normal.y ? new THREE.Vector3(0, 0, -normal.y) : new THREE.Vector3(0, normal.z < 0 ? -1 : 1, 0);
+  const back = up.clone().negate();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(normal.clone().cross(back), normal, back));
+});
 const DARK_BODIES = new Set(['volcano', 'tide', 'wild', 'glass']);
 
 let dieGeometry;
@@ -59,13 +66,15 @@ export class Die extends THREE.Group {
       o.material.userData.glow = { color: o.material.emissive.clone(), intensity: o.material.emissiveIntensity };
       this.materials.push(o.material);
     });
-    this.decal = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }),
-    );
-    this.decal.position.y = 0.515;
-    this.decal.visible = false;
-    this.add(body, this.decal);
+    this.add(body);
+    this.face = 5;
+    SIDE_OF_FACE.forEach((side, face) => {
+      const material = new THREE.MeshStandardMaterial({ map: figure(face + 1, DARK_BODIES.has(this.special)), transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2), material);
+      plate.position.copy(NORMALS[side]).multiplyScalar(0.512);
+      plate.quaternion.copy(FIGURE_TURN[side]);
+      this.add(plate);
+    });
   }
 
   dress() {
@@ -78,14 +87,6 @@ export class Die extends THREE.Group {
     this.faces = faces;
     this.colors = colors;
     this.dress();
-  }
-
-  setValue(value) {
-    if (!this.decal || this.value === value) return;
-    this.value = value;
-    this.decal.visible = Boolean(value);
-    if (value) this.decal.material.map = pipDecal(value, DARK_BODIES.has(this.special));
-    this.decal.material.needsUpdate = true;
   }
 
   setUsed(used) {
@@ -116,7 +117,9 @@ export class Die extends THREE.Group {
 
   // Orientation that shows the given face on top, turned as little as possible from the current one
   poseFor(face) {
-    const base = this.special ? new THREE.Quaternion() : new THREE.Quaternion().setFromUnitVectors(NORMALS[SIDE_OF_FACE[face]], UP);
+    // Figures have to be read upright, pips do not
+    if (this.special) return FIGURE_TURN[SIDE_OF_FACE[face]].clone().invert();
+    const base = new THREE.Quaternion().setFromUnitVectors(NORMALS[SIDE_OF_FACE[face]], UP);
     const options = [0, 1, 2, 3].map((i) => new THREE.Quaternion().setFromAxisAngle(UP, (i * Math.PI) / 2).multiply(base));
     return options.reduce((a, b) => (Math.abs(b.dot(this.quaternion)) > Math.abs(a.dot(this.quaternion)) ? b : a));
   }
@@ -171,7 +174,7 @@ export function throwDice(dice, area, size, onHit) {
   const relabel = dice.map((die, i) => {
     const { q } = frames[frames.length - 1][i];
     const lying = NORMALS.reduce((a, b) => (b.clone().applyQuaternion(q).y > a.clone().applyQuaternion(q).y ? b : a));
-    const wanted = die.special ? UP : NORMALS[SIDE_OF_FACE[die.face]];
+    const wanted = NORMALS[SIDE_OF_FACE[die.face]];
     return new THREE.Quaternion().setFromUnitVectors(wanted, lying);
   });
 

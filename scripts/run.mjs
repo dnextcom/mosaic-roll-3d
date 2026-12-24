@@ -69,12 +69,14 @@ for (let guard = 0; guard < 80; guard++) {
     });
     if (buys.length) {
       await page.mouse.click(buys[0].x, buys[0].y);
-      const buy = await page.$('.sheet .main:not([disabled])');
-      if (buy) await buy.click(); else await page.click('.veil', { position: { x: 5, y: 5 } }).catch(() => {});
+      const buy = await page.$('.tip .main:not([disabled])');
+      if (buy) await buy.click(); else await page.evaluate(() => window.biscuit.hud.closeTip());
     }
     const state = await page.evaluate(() => { const { run } = window.biscuit; return `gold ${run.gold}, tiles ${run.tiles.map((t) => t.id)}, specials ${run.specials.map((s) => s.id)}`; });
     console.log(`round ${round} done: ${state}`);
-    await page.click('text=Siguiente >> nth=-1');
+    await page.click('.bottom .main');
+    await ready();
+    await page.click('.bottom .main');
     await ready();
   }
 }

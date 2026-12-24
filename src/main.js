@@ -16,7 +16,8 @@ import { h, icon, num } from './ui/dom.js';
 import { Hud, comboText } from './ui/hud.js';
 import { Labels } from './ui/labels.js';
 
-const SAVE = 'biscuit.run';
+// The number changes when older saved games no longer fit the rules
+const SAVE = 'biscuit.run.2';
 const corner = (x, y, z) => new THREE.Vector3(x, y, z);
 // The patio, with the kiln burning
 const TITLE_VIEW = { corners: [corner(0.5, 0, -6.6), corner(5.9, 0, -6.6), corner(1.2, 4.4, -11), corner(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
@@ -54,6 +55,7 @@ const locked = () => !pointer.enabled;
 function refreshSum() {
   const result = game.preview(run);
   table.previewValues = result.values;
+  table.revived = new Set(result.revived);
   hud.setSum(result.points, result.mult);
 }
 
@@ -88,6 +90,7 @@ async function rerollHand() {
 
 async function startTable({ animate = true } = {}) {
   kiln.bag.visible = false;
+  shop.clear(true);
   await table.enter(run);
   labels.tags([]);
   showTable();
@@ -181,14 +184,22 @@ async function endTurn() {
   });
   if (run.phase === 'lost') return lost();
   if (run.phase === 'shop' || run.phase === 'won') return roundWon();
-  if (run.turn === 2 && run.round === 1 && run.board.cells.some((c) => c?.used)) hud.hint('El cincel rompe un dado gris');
+  if (run.turn === 2 && run.round === 1 && run.board.cells.some((c) => c?.used)) hud.hint('Toca un dado gris para romperlo');
   return undefined;
 }
 
 async function useChisel(cell) {
+  if (run.boss === 'stuck' || !run.chiselLeft) {
+    table.select(null);
+    sound.no();
+    return hud.hint(run.boss === 'stuck' ? 'Esta ronda no hay cincel' : 'Ya has usado el cincel');
+  }
+  if (table.armed !== cell) {
+    table.arm(cell);
+    return hud.hint('Toca otra vez para romperlo');
+  }
   if (!game.chisel(run, cell)) return afterMove(false);
   save();
-  table.select(null);
   hud.hint(null);
   await busy(() => table.strike(run, cell));
   refreshSum();
@@ -234,9 +245,8 @@ const price = (n) => h('span.price', {}, num(n));
 
 function shopHud() {
   hud.station(run, 'Tienda', [
-    h('button.quiet', { onclick: openKiln, 'aria-label': 'Horno' }, 'Horno'),
     h('button.quiet', { onclick: refresh, disabled: run.gold < run.shop.refreshPrice }, 'Cambiar ', price(run.shop.refreshPrice)),
-    h('button.main', { onclick: leaveShop }, 'Siguiente'),
+    h('button.main', { onclick: openKiln }, 'Siguiente'),
   ], menu, nextNotice());
   labels.tags(shop.tags(run).map((t) => ({ point: t.point, text: price(t.price), dim: t.poor })));
 }
@@ -282,7 +292,9 @@ function buy(offer) {
   return shopHud();
 }
 
-function showOffer(offer) {
+const near = (point) => stage.toScreen(point);
+
+function showOffer(offer, point) {
   const info = {
     tile: () => ({ title: TILES[offer.id].name, text: TILES[offer.id].text, full: run.tiles.length >= 5 }),
     combo: () => {
@@ -292,36 +304,31 @@ function showOffer(offer) {
     special: () => ({ title: SPECIALS[offer.id].name, text: SPECIALS[offer.id].text, note: 'Un uso por ronda', full: run.specials.length >= 3 }),
     chisel: () => ({ title: 'Cincel', text: 'Un uso más por ronda' }),
   }[offer.kind]();
-  hud.sheet({
+  hud.tip(near(point), {
     title: info.title, text: info.text,
     note: info.full ? 'No te queda sitio. Vende algo antes.' : info.note,
-    actions: [{ label: !info.full && run.gold < offer.price ? missingGold(offer.price) : h('span', {}, 'Comprar ', price(offer.price)), disabled: info.full || run.gold < offer.price, run: () => buy(offer) }],
+    action: { label: !info.full && run.gold < offer.price ? missingGold(offer.price) : h('span', {}, 'Comprar ', price(offer.price)), disabled: info.full || run.gold < offer.price, run: () => buy(offer) },
   });
 }
 
-function showTile(uid) {
-  const index = run.tiles.findIndex((t) => t.uid === uid);
-  const tile = run.tiles[index];
+function sale(amount, sell) {
+  if (place !== 'shop') return null;
+  return { label: h('span', {}, 'Vender ', price(amount)), run: () => { sell(); sound.coin(); save(); shop.syncOwned(run); shopHud(); } };
+}
+
+function showTile(uid, point) {
+  const tile = run.tiles.find((t) => t.uid === uid);
   const def = TILES[tile.id];
-  const grown = def.grows && (def.grows === 'mult' ? `Ahora: +${num(tile.n)}×` : `Ahora: +${num(tile.n)}`);
-  const actions = [];
-  if (place === 'shop') {
-    actions.push({
-      label: `Vender por ${game.tileResale(tile)}`, quiet: true,
-      run: () => { game.sellTile(run, uid); sound.coin(); save(); shop.syncOwned(run); shopHud(); },
-    });
-  }
-  hud.sheet({ title: def.name, text: def.text, note: grown, actions });
+  hud.tip(near(point), {
+    title: def.name, text: def.text,
+    note: def.grows && `Ahora: +${num(tile.n)}${def.grows === 'mult' ? '×' : ''}`,
+    action: sale(game.tileResale(tile), () => game.sellTile(run, uid)),
+  });
 }
 
-function showSpecial(uid) {
-  const special = run.specials.find((s) => s.uid === uid);
-  const def = SPECIALS[special.id];
-  if (place !== 'shop') return hud.hint(def.text);
-  return hud.sheet({
-    title: def.name, text: def.text, note: 'Un uso por ronda',
-    actions: [{ label: `Vender por ${Math.floor(def.price / 2)}`, quiet: true, run: () => { game.sellSpecial(run, uid); sound.coin(); save(); shop.syncOwned(run); shopHud(); } }],
-  });
+function showSpecial(uid, point) {
+  const def = SPECIALS[run.specials.find((s) => s.uid === uid).id];
+  hud.tip(near(point), { title: def.name, text: def.text, note: 'Un uso por ronda', action: sale(Math.floor(def.price / 2), () => game.sellSpecial(run, uid)) });
 }
 
 function moveTile(uid, to) {
@@ -331,7 +338,7 @@ function moveTile(uid, to) {
   else { table.syncPlaques(run); refreshSum(); }
 }
 
-async function leaveShop() {
+async function startNext() {
   if (locked()) return;
   game.nextRound(run);
   hud.shown.score = 0;
@@ -342,58 +349,56 @@ async function leaveShop() {
 
 // ---- Kiln ----
 
-function facesRow(die, { size, mark = -1 }) {
-  return h('div.faces', {}, die.faces.map((value, i) => {
-    const canvas = h(`canvas${i === mark ? '.marked' : ''}`, { width: 72, height: 72, style: `width:${size}px;height:${size}px` });
-    paintFace(canvas.getContext('2d'), 0, 0, 72, value, die.colors);
-    return canvas;
-  }));
+function faceCanvas(value, colors, size, marked = false) {
+  const canvas = h(`canvas${marked ? '.marked' : ''}`, { width: 72, height: 72, style: `width:${size}px;height:${size}px` });
+  paintFace(canvas.getContext('2d'), 0, 0, 72, value, colors);
+  return canvas;
 }
 
 const RECIPES = {
-  fuse: { name: 'Fusionar', dice: 2, text: 'Dos dados en uno, con sus mejores caras', act: (r, [a, b]) => game.fuse(r, a, b) },
-  stoke: { name: 'Subir', dice: 1, text: `Todas las caras suben +${STOKE}`, act: (r, [a]) => game.stoke(r, a) },
-  stamp: { name: 'Repetir', dice: 1, text: 'La cara más baja copia a la más alta', act: (r, [a]) => game.stamp(r, a) },
+  stoke: { name: 'Subir', text: `Todas las caras suben +${STOKE}, hasta 6`, act: (r) => game.stoke(r, kiln.inside) },
+  stamp: { name: 'Repetir', text: 'La cara más baja copia a la que elijas', act: (r) => game.stamp(r, kiln.inside, copied) },
 };
-
-// Recipes are tried on a copy, so what you see is exactly what you get
-function attempt(id) {
-  const copy = structuredClone(run);
-  copy.gold = 9999;
-  return RECIPES[id].act(copy, kiln.inside);
-}
 
 const missingGold = (cost) => `Te ${cost - run.gold === 1 ? 'falta' : 'faltan'} ${num(cost - run.gold)} de oro`;
 
 let recipe = 'stoke';
+let copied = 6;
 function kilnHud() {
-  const { dice, text } = RECIPES[recipe];
-  const inside = kiln.inside.map((uid) => run.bag.find((d) => d.uid === uid));
-  const full = inside.length === dice;
-  const result = full ? attempt(recipe) : null;
-  const cost = game.kilnPrice(run, recipe);
+  const die = run.bag.find((d) => d.uid === kiln.inside);
+  const faces = die && [...die.faces].sort((a, b) => a - b);
   const stamping = recipe === 'stamp';
+  if (die && !faces.includes(copied)) copied = faces[5];
+
+  // Recipes are tried on a copy, so what you see is exactly what you get
+  const trial = structuredClone(run);
+  trial.gold = 9999;
+  const result = die && RECIPES[recipe].act(trial);
+  const cost = game.kilnPrice(run, recipe);
 
   let change;
-  if (!full) change = h('p.ask', {}, dice === 1 ? 'Toca un dado' : inside.length ? 'Toca otro dado' : 'Toca dos dados');
-  else if (!result) change = h('p.ask', {}, dice === 2 ? 'No puedes quedarte con menos dados' : 'Este dado ya no puede mejorar más');
+  if (!die) change = h('p.ask', {}, 'Toca un dado');
+  else if (!result) change = h('p.ask', {}, 'Este dado ya no puede cambiar más');
   else {
+    const before = stamping
+      ? faces.map((f) => h('button', { 'aria-label': `Copiar el ${f}`, onclick: () => { copied = f; kilnHud(); } }, faceCanvas(f, die.colors, 36, f === copied)))
+      : faces.map((f) => faceCanvas(f, die.colors, 36));
     change = h('div.change', {},
-      h('span', {}, 'Antes'), h('div', {}, inside.map((die) => facesRow({ ...die, faces: [...die.faces].sort((a, b) => a - b) }, { size: 26, mark: stamping ? 0 : -1 }))),
-      h('span', {}, 'Después'), facesRow(result, { size: 36, mark: stamping ? 5 : -1 }));
+      h('span', {}, stamping ? 'Elige' : 'Antes'), h('div.faces', {}, before),
+      h('span', {}, 'Después'), h('div.faces', {}, result.faces.map((f) => faceCanvas(f, die.colors, 36))));
   }
 
   const panel = h('div.kiln', {},
     h('div.tabs', {}, Object.keys(RECIPES).map((id) => h(`button${id === recipe ? '.on' : ''}`, {
-      'aria-pressed': String(id === recipe),
-      onclick: () => { recipe = id; kiln.setRoom(RECIPES[id].dice); kilnHud(); },
+      'aria-pressed': String(id === recipe), onclick: () => { recipe = id; kilnHud(); },
     }, RECIPES[id].name, ' ', price(game.kilnPrice(run, id))))),
-    h('p', {}, text),
+    h('p', {}, RECIPES[recipe].text),
     h('div.stagebox', {}, change));
   const poor = run.gold < cost;
   hud.station(run, 'Horno', [
     h('button.round-button', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, icon('left')),
-    h('button.main', { disabled: !result || poor, onclick: bake }, ...(poor ? [missingGold(cost)] : ['Hornear ', price(cost)])),
+    h('button.quiet', { disabled: !result || poor, onclick: bake }, ...(poor ? [missingGold(cost)] : ['Hornear ', price(cost)])),
+    h('button.main', { onclick: startNext }, 'Siguiente'),
   ], menu, panel);
 }
 
@@ -401,7 +406,6 @@ async function openKiln() {
   if (locked()) return;
   place = 'kiln';
   labels.tags([]);
-  kiln.setRoom(RECIPES[recipe].dice);
   kiln.enter(run);
   hud.clear();
   await busy(() => stage.show(kiln.view, 1));
@@ -413,12 +417,10 @@ async function bake() {
   hud.clear();
   await busy(async () => {
     await kiln.bake(run, () => {
-      const die = RECIPES[recipe].act(run, kiln.inside);
+      const die = RECIPES[recipe].act(run);
       save();
       return die;
     });
-    kiln.inside = [];
-    await Promise.all([kiln.settle(run), stage.show(kiln.view, 0.5)]);
   });
   kilnHud();
 }
@@ -453,7 +455,8 @@ async function boot() {
   const ui = document.getElementById('ui');
   const progress = h('div.hint', {}, 'Cargando');
   ui.append(progress);
-  await loadModels();
+  // The figures of the special dice are painted with this font
+  await Promise.all([loadModels(), document.fonts.load('600 100px "Source Serif 4"', '123456')]);
   progress.remove();
 
   buildPatio(stage.scene);
@@ -466,11 +469,12 @@ async function boot() {
     place: (uid, cell) => afterMove(game.place(run, uid, cell)),
     pickUp: (uid) => afterMove(game.pickUp(run, uid)),
     mirror: (cell) => { const ok = game.turnMirror(run, cell); if (ok) afterMove(true); return ok; },
-    chisel: useChisel, showTile, showSpecial, moveTile,
+    chisel: useChisel, explainChisel: () => hud.hint('Toca un dado gris para romperlo'), showTile, showSpecial, moveTile,
   };
   shop.actions = { run: () => run, showOffer, showTile, showSpecial, moveTile, chiselPrice: (r) => (r.chisel >= game.CHISEL_MAX ? null : game.chiselPrice(r)) };
   kiln.actions = { run: () => run, changed: kilnHud };
   pointer.targets = () => ({ table, shop, kiln }[place]?.targets() ?? []);
+  pointer.onDown = () => hud.closeTip();
   pointer.onIdleTap = () => { if (locked()) clock.speed = 3.5; else if (place === 'table') { table.select(null); hud.hint(null); } };
   // Phones only allow sound from the end of a touch, and may cut it when the app goes to the background
   for (const type of ['pointerup', 'click']) addEventListener(type, unlock);

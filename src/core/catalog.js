@@ -1,7 +1,7 @@
 // Every tunable number of the game lives in this file.
 
 export const COLORS = ['cobalt', 'clay', 'olive', 'saffron'];
-export const MAX_FACE = 9;
+export const MAX_FACE = 6;
 export const STOKE = 2;
 
 // Board and hand grow together so three turns can always fill the panel
@@ -17,7 +17,6 @@ export const FINAL_ROUND = 16;
 export const TURNS = 3;
 export const TILE_SLOTS = 5;
 export const SPECIAL_SLOTS = 3;
-export const MIN_BAG = 8;
 
 export const TARGETS = [
   60, 85, 115, 150,
@@ -96,7 +95,7 @@ export const TILES = {
   purse: { name: 'Hucha', text: '+1 oro por turno sin usar', rarity: 'common', gold: (run) => run.maxTurns - run.turn },
   amphora: { name: 'Ánfora', text: '+1 oro por cada 2 que tengas, hasta 3', rarity: 'common', gold: (run) => Math.min(3, Math.floor(run.gold / 2)) },
   ember: { name: 'Brasa', text: 'El horno cuesta 2 menos', rarity: 'common', rules: { kilnDiscount: 2 } },
-  sixes: { name: 'Altos', text: '+0,3× por cada 6 o más', rarity: 'common', score: (x) => mult(0.3 * fresh(x, (d) => d.value >= 6)) },
+  sixes: { name: 'Seises', text: '+0,3× por cada 6', rarity: 'common', score: (x) => mult(0.3 * fresh(x, (d) => d.value === 6)) },
   horizon: { name: 'Horizonte', text: '+0,25× por fila llena', rarity: 'rare', score: (x) => mult(0.25 * x.combos.filter((c) => c.id === 'line' && c.line[0] === 'r').length) },
   columns: { name: 'Columnata', text: '+0,25× por columna llena', rarity: 'rare', score: (x) => mult(0.25 * x.combos.filter((c) => c.id === 'line' && c.line[0] === 'c').length) },
   merchant: { name: 'Mercader', text: '+3 por oro que tengas, hasta 45', rarity: 'rare', score: (x) => add(Math.min(45, 3 * x.gold)) },

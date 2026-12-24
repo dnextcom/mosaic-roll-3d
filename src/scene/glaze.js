@@ -10,11 +10,10 @@ const BISCUIT = '#8d8880';
 
 const FACE = 128;
 const PIPS = {
-  1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8], 7: [0, 2, 3, 4, 5, 6, 8], 8: [0, 1, 2, 3, 5, 6, 7, 8], 9: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+  1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
 };
 export const pipSpots = (value) => PIPS[value].map((i) => [0.24 + (i % 3) * 0.26, 0.24 + Math.floor(i / 3) * 0.26]);
-const pipRadius = (value) => (value === 1 ? 0.125 : value > 6 ? 0.085 : 0.1);
+const pipRadius = (value) => (value === 1 ? 0.125 : 0.1);
 
 const cache = new Map();
 const cached = (key, make) => {
@@ -51,23 +50,14 @@ export function paintFace(ctx, x, y, size, value, colors, { used = false, seed =
   ctx.beginPath();
   ctx.rect(x, y, size, size);
   ctx.clip();
-  const [first, second = first] = colors;
-  ctx.fillStyle = used ? BISCUIT : GLAZE[first].body;
+  const { body, pip } = GLAZE[colors[0]];
+  ctx.fillStyle = used ? BISCUIT : body;
   ctx.fillRect(x, y, size, size);
-  if (second !== first && !used) {
-    ctx.fillStyle = GLAZE[second].body;
-    ctx.beginPath();
-    ctx.moveTo(x + size, y);
-    ctx.lineTo(x + size, y + size);
-    ctx.lineTo(x, y + size);
-    ctx.fill();
-  }
   speckle(ctx, x, y, size, seed + value, used ? 0.1 : 0.13);
   const r = pipRadius(value) * size;
-  for (const [i, [px, py]] of pipSpots(value).entries()) {
-    // Fired dice keep their colour in the pips: it still counts for new combos
-    const color = i % 2 ? second : first;
-    ctx.fillStyle = used ? GLAZE[color].body : px + py > 1 ? GLAZE[second].pip : GLAZE[first].pip;
+  // Fired dice keep their colour in the pips: it still counts for new combos
+  ctx.fillStyle = used ? body : pip;
+  for (const [px, py] of pipSpots(value)) {
     ctx.beginPath();
     ctx.arc(x + px * size, y + py * size, r, 0, Math.PI * 2);
     ctx.fill();
@@ -133,20 +123,21 @@ export function dressDie(material, sides, colors, used) {
   material.needsUpdate = true;
 }
 
-// Loose pips for the special dice, whose bodies come fully dressed from Blender
-export function pipDecal(value, light) {
-  return cached(`d${value}${light}`, () => {
+// Special dice carry figures instead of pips, over bodies that come dressed from Blender
+export function figure(value, light) {
+  return cached(`f${value}${light}`, () => {
     const canvas = canvasOf(FACE, FACE);
     const ctx = canvas.getContext('2d');
-    for (const [px, py] of pipSpots(value)) {
-      ctx.beginPath();
-      ctx.arc(px * FACE, py * FACE, pipRadius(value) * FACE * 1.15, 0, Math.PI * 2);
-      ctx.fillStyle = light ? '#f6ecd6' : '#221610';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = light ? 'rgba(20,12,8,.75)' : 'rgba(250,240,220,.7)';
-      ctx.stroke();
-    }
+    ctx.font = `600 ${FACE * 1.12}px "Source Serif 4", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = light ? 'rgba(16,10,7,.85)' : 'rgba(255,248,230,.8)';
+    ctx.fillStyle = light ? '#fbf3e0' : '#1d130d';
+    const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(value);
+    const y = (FACE + up - down) / 2;
+    ctx.strokeText(value, FACE / 2, y);
+    ctx.fillText(value, FACE / 2, y);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;

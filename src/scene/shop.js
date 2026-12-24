@@ -61,6 +61,11 @@ export class Shop {
     ];
   }
 
+  // What you own is also on the table, so here it is only shown while shopping
+  clear(hidden) {
+    for (const object of [...this.plaques.values(), ...this.owned.values()]) object.visible = !hidden;
+  }
+
   stock(run) {
     for (const { object } of this.items.values()) object.removeFromParent();
     this.items.clear();
@@ -78,6 +83,7 @@ export class Shop {
       moveTo(object, { scale: size }, 0.35);
       this.items.set(offer.spot, { object, offer });
     }
+    this.clear(false);
     this.syncOwned(run, 0);
   }
 
@@ -129,9 +135,9 @@ export class Shop {
     const run = this.actions.run();
     // The price can be touched as well as the thing itself
     const list = [...this.items.values()].flatMap((item) => [item.object.position, this.tagPoint(item)]
-      .map((point) => ({ point, reach: 0.5, tap: () => this.actions.showOffer(item.offer) })));
+      .map((point) => ({ point, reach: 0.5, tap: () => this.actions.showOffer(item.offer, item.object.position) })));
     run.tiles.forEach((t, i) => list.push(plaqueTarget(this, run, t, i, this.actions.showTile, this.actions.moveTile)));
-    run.specials.forEach((s, i) => list.push({ point: this.specialPoint(i), reach: 0.45, tap: () => this.actions.showSpecial(s.uid) }));
+    run.specials.forEach((s, i) => list.push({ point: this.specialPoint(i), reach: 0.45, tap: () => this.actions.showSpecial(s.uid, this.specialPoint(i)) }));
     return list;
   }
 

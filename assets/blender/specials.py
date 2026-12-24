@@ -1,6 +1,6 @@
 """The six special dice: rounded cubes with their own relief and painted atlas.
 
-The game paints light pips on volcano, tide, wild and glass, dark ones on mirror and sun.
+The game paints light numbers on volcano, tide, wild and glass, dark ones on mirror and sun.
 """
 import os
 import sys
@@ -20,8 +20,9 @@ def patch(s, t, soft=.03):
     return 1 - c.smooth(.3, .3 + soft, d)
 
 
-def is_top(f):
-    return f == 2
+def has_plate(f):
+    """Every face carries its number, so all of them keep a flat plate."""
+    return True
 
 
 def finish(name, maps, height, flat=9, round_=3, metal=0., strength=1., amount=1., mesh=None):
@@ -69,13 +70,13 @@ def glass():
         r, ang = np.maximum(np.abs(s), np.abs(t)), np.arctan2(t, s)
         k = np.floor(((ang + np.pi) / (np.pi / 4) + .5) % 8).astype(int)
         spoke = np.abs(np.sin((ang - np.pi / 8) * 4)) / 4 * np.hypot(s, t)
-        if is_top(f):
+        if has_plate(f):
             inner, inside = np.abs(r - .315), r < .315
         else:
             q = np.abs(s) + np.abs(t)
             inner, inside = np.abs(q - .3) / 1.414, q < .3
         d = np.where(inside, inner, np.minimum(inner, spoke))
-        if not is_top(f):
+        if not has_plate(f):
             cross = np.minimum(np.abs(s), np.abs(t))
             d = np.where(inside, np.minimum(inner, cross), d)
         d = np.minimum(d, np.abs(np.hypot(*(np.maximum(np.abs(v) - .36, 0) for v in (s, t))) - .118))
@@ -92,7 +93,7 @@ def glass():
         order = np.array([0, 3, 1, 2, 0, 3, 1, 2]) if f % 2 else np.array([1, 2, 4, 3, 1, 2, 4, 3])
         pane = order[k]
         quad = (s > 0).astype(int) + 2 * (t > 0)
-        pane = np.where(inside, 5 if is_top(f) else np.array([3, 4, 4, 3])[quad], pane)
+        pane = np.where(inside, 5 if has_plate(f) else np.array([3, 4, 4, 3])[quad], pane)
         col = np.array([c.rgb(h) for h in GLASS])[pane]
         streak = c.noise3(p * np.array([1, .35, 1]), 9, 3, seed=2)
         col = col * (1 + .22 * streak + .12 * c.noise3(p, 3, 2, seed=9))[..., None]
@@ -110,7 +111,7 @@ def tide():
 
     def swell(f, s, t, p):
         """0 in the trough, 1 at the crest; waves lean and break to one side."""
-        if is_top(f) or f == 3:
+        if has_plate(f) or f == 3:
             r = np.maximum(np.hypot(s, t), np.maximum(np.abs(s), np.abs(t)))
             phase = (r - .33) / .155 + .06 * np.sin(np.arctan2(t, s) * 5 + 1)
             w = phase % 1
@@ -152,7 +153,7 @@ def volcano():
     def field(f, s, t, p):
         q = p + .035 * np.stack([c.noise3(p, 6, 3, seed=k) for k in (1, 2, 3)], -1)
         edge, idx = c.cells(q, seeds)
-        if is_top(f):
+        if has_plate(f):
             # One large plate holds the pips
             r = np.maximum(np.maximum(np.abs(s), np.abs(t)), (np.abs(s) + np.abs(t)) / 1.72) + .035 * c.noise3(p, 7, 3, seed=7)
             edge = np.where(r < .345, .345 - r, np.minimum(edge, r - .345))
@@ -160,14 +161,14 @@ def volcano():
 
     def height(f, s, t, p):
         edge, idx = field(f, s, t, p)
-        top = patch(s, t, .02) if is_top(f) else 0
+        top = patch(s, t, .02) if has_plate(f) else 0
         rock = c.noise3(p, 7, 4, seed=11)
         step = (np.sin(idx * 12.9) * .5 + .5) * .022
         return -.05 * c.smooth(.032, .004, edge) * (1 - top) - (step + .012 * (1 - np.abs(rock))) * (1 - top)
 
     def paint(f, s, t, p):
         edge, idx = field(f, s, t, p)
-        top = patch(s, t, .02) if is_top(f) else np.zeros_like(s)
+        top = patch(s, t, .02) if has_plate(f) else np.zeros_like(s)
         rock, grit = c.noise3(p, 7, 4, seed=11), c.noise3(p, 45, 3, .7, seed=13)
         pore = c.smooth(.55, .9, c.noise3(p, 24, 2, seed=14)) * (1 - top * .75)
         base = c.ramp(.45 + rock * .25 + grit * .22, (0, '#191716'), (.5, '#33302e'), (1, '#57524e'))
@@ -196,7 +197,7 @@ def sun():
     def height(f, s, t, p):
         r, w, long = ray(s, t, f)
         m = np.maximum(np.abs(s), np.abs(t))
-        if is_top(f):
+        if has_plate(f):
             disc = c.smooth(.318, .304, m)
             groove = c.smooth(.012, .004, np.abs(m - .328))
         else:
@@ -205,7 +206,7 @@ def sun():
             m = np.where(r < .215, 0, r)
         ridge = (1 - w) * np.where(long, 1, .6)
         # Rays sharpen and sink towards the edges
-        rays = np.where(m > (.328 if is_top(f) else .215), ridge, 0)
+        rays = np.where(m > (.328 if has_plate(f) else .215), ridge, 0)
         return -.034 + .034 * np.maximum(disc, rays * .95) - .02 * groove
 
     def paint(f, s, t, p):
@@ -216,7 +217,7 @@ def sun():
         base = c.ramp(.55 + wear * .22 + leaf * .14, (0, '#a9772a'), (.5, '#d6a748'), (1, '#f0cf7c'))
         base = c.mix(base, c.rgb('#5a2a16'), low * .82)
         # Red bole shows where the leaf rubbed off
-        rub = c.smooth(.72, 1.0, wear + leaf * .35) * (1 - (patch(s, t) if is_top(f) else 0))
+        rub = c.smooth(.72, 1.0, wear + leaf * .35) * (1 - (patch(s, t) if has_plate(f) else 0))
         base = c.mix(base, c.rgb('#8a3d22'), rub * .7)
         return dict(base=base, height=h + leaf * .0009, rough=.27 + low * .3 + rub * .3 + leaf * .04, metal=np.clip(.92 - low * .55 - rub * .7, 0, 1))
     finish('special_sun', c.atlas(paint, SIZE, R), height, flat=11)
@@ -238,7 +239,7 @@ def wild():
     def field(f, s, t, p):
         edge, idx = c.cells(p, seeds)
         centre = np.zeros_like(s, bool)
-        if is_top(f):
+        if has_plate(f):
             # A whole manganese tile for the pips, corners nipped off like the rest
             r = np.maximum(np.maximum(np.abs(s), np.abs(t)), (np.abs(s) + np.abs(t)) / 1.8)
             centre = r < .325
