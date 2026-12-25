@@ -1,17 +1,20 @@
 import * as THREE from 'three';
+import { ALL_COLORS, levelRules } from '../core/catalog.js';
 import { isGrey } from '../core/run.js';
 import { Die, throwDice } from './dice.js';
-import { Plaque, buildCell, buildChisel, buildFrame, buildTable, shatter, vanish } from './props.js';
-import { ease, moveTo, tween, wait } from './tween.js';
+import { Plaque, buildCell, buildChisel, buildFrame, buildTable, fuse, scrap, shatter, vanish } from './props.js';
+import { SLOT, Terrace } from './terrace.js';
+import { ease, loop, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const turn = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
 const REST_POSE = turn(0, 0.25, Math.PI / 2);
 const STRIKE_POSE = turn(-0.35, 0, -0.35);
+const ASLEEP = turn(Math.PI, 0, 0);
+const AWAKE = new THREE.Quaternion();
 const ON_BOARD = 0.74;
 const BOARD_Y = 0.2;
 const WIDTH = 4.8;
-const PLAQUE_STEP = 0.95;
 const PLAQUE_SIZE = 0.88;
 
 export class Table {
@@ -27,17 +30,20 @@ export class Table {
     this.dice = new Map();
     this.ghosts = new Map();
     this.plaques = new Map();
-    this.chisel = buildChisel();
-    this.root.add(this.chisel);
-    this.cells = [];
+    // One for each use left. The last one is the next to strike
+    this.chisels = [];
     this.marks = [];
     this.selected = null;
     this.armed = null;
+    this.broken = [];
     // How every die on the board counts right now, as told by the rules
     this.counted = null;
+    // Where the tutorial wants the next die, and which one
+    this.guide = null;
     this.actions = {};
     this.sound = {};
     stage.onFrame.push((dt, time) => this.idle(time));
+    stage.glows.push(() => this.root.visible && (this.selected !== null || this.armed !== null || this.guide !== null));
   }
 
   // ---- Layout ----
@@ -57,6 +63,7 @@ export class Table {
       cols, rows, scale, handRows, handStep,
       die: ON_BOARD * scale, handDie: handStep * 0.8,
       dieY: BOARD_Y + (ON_BOARD / 2 - 0.12) * scale,
+      slots: levelRules(run.difficulty).tiles,
       plaqueZ: -middle, boardZ: boardZ - middle, handZ: handZ - middle, toolZ: toolZ - middle,
     };
     const w = WIDTH / 2;
@@ -75,27 +82,34 @@ export class Table {
     const perRow = Math.ceil(total / handRows);
     const row = Math.floor(index / perRow);
     const inRow = Math.min(perRow, total - row * perRow);
-    return V((index % perRow - (inRow - 1) / 2) * handStep, handDie / 2, handZ + row * handStep);
+    return V((index % perRow - (inRow - 1) / 2) * handStep, handDie / 2 + 0.02, handZ + row * handStep);
   }
 
-  specialPoint(index) { return V(-1.95 + index * 0.95, 0.4, this.layout.toolZ); }
-  plaquePoint(index, total) { return V((index - (total - 1) / 2) * PLAQUE_STEP, 0.05, this.layout.plaqueZ); }
-  chiselPoint() { return V(2.25, 0.1, this.layout.toolZ + 0.1); }
+  specialPoint(index) { return V(-1.95 + index * 0.95, 0.43, this.layout.toolZ); }
+  plaquePoint(index) { return V((index - (this.layout.slots - 1) / 2) * SLOT, 0.055, this.layout.plaqueZ); }
+  chiselPoint(index = 0) { return V(2.25 - index * 0.05, 0.12, this.layout.toolZ + 0.24 - index * 0.24); }
+  get chisel() { return this.chisels[this.chisels.length - 1] ?? null; }
 
   buildBoard(run) {
     this.measure(run);
+    if (!this.terrace) {
+      this.terrace = new Terrace(this.stage);
+      this.root.add(this.terrace.root);
+    }
+    this.terrace.lay(this.layout, levelRules(run.difficulty));
     const { cols, rows } = run.board;
     const { scale, boardZ } = this.layout;
     this.board.clear();
-    this.cells = [];
+    this.kinds = null;
     this.board.position.set(0, BOARD_Y, boardZ);
     this.board.scale.setScalar(scale);
-    this.board.add(buildFrame(cols, rows));
+    this.frame = buildFrame(cols, rows);
     const ring = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
     this.marks = Array.from({ length: cols * rows }, (_, i) => {
       const at = this.cellPoint(i);
       const mark = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffd48a', transparent: true, opacity: 0, depthWrite: false }));
       mark.position.set(at.x / scale, -0.105, (at.z - boardZ) / scale);
+      mark.visible = false;
       this.board.add(mark);
       return mark;
     });
@@ -105,19 +119,26 @@ export class Table {
   // Special cells can appear in the middle of a round
   syncCells(run) {
     const { broken, mods } = run.board;
+    this.broken = [...broken];
+    const kinds = JSON.stringify([broken, mods]);
+    if (this.kinds === kinds) return;
+    this.kinds = kinds;
+    const loose = new THREE.Group().add(this.frame);
     this.marks.forEach((mark, i) => {
-      const kind = JSON.stringify([broken.includes(i), mods[i]]);
-      if (this.cells[i]?.userData.kind === kind) return;
-      this.cells[i]?.removeFromParent();
       const cell = buildCell({ broken: broken.includes(i), mod: mods[i] });
-      cell.userData.kind = kind;
       cell.position.set(mark.position.x, 0, mark.position.z);
-      this.cells[i] = cell;
-      this.board.add(cell);
+      loose.add(cell);
     });
+    scrap(this.whole);
+    this.whole = fuse(loose);
+    this.board.add(this.whole);
+    loop.wake();
   }
 
-  clear(hidden) { this.root.visible = !hidden; }
+  clear(hidden) {
+    this.root.visible = !hidden;
+    loop.wake();
+  }
 
   // ---- Keeping the scene equal to the run ----
 
@@ -128,7 +149,7 @@ export class Table {
     this.select(null);
     this.buildBoard(run);
     this.syncPlaques(run, 0);
-    this.syncChisel(run);
+    this.syncChisels(run);
     this.syncGhosts();
     run.board.cells.forEach((c, i) => {
       if (!c) return;
@@ -153,7 +174,9 @@ export class Table {
   // Unique dice change others as soon as they are placed, so the player sees what will count
   dress(run, die, source, cell) {
     const view = this.counted?.[cell] ?? null;
-    die.wear(source, { view, grey: view ? view.grey : isGrey(source), keeps: run.tiles.some((t) => t.id === 'livingGlaze') });
+    // An eclipse shows from the hand
+    const dark = run.boss === 'eclipse' && !die.special && source.colors.includes(run.bossColor) && source.colors.length < ALL_COLORS.length;
+    die.wear(source, { view, grey: view ? view.grey : dark || isGrey(source), keeps: run.tiles.some((t) => t.id === 'livingGlaze') });
   }
 
   homes(run) {
@@ -212,7 +235,8 @@ export class Table {
     for (const [uid, plaque] of this.plaques) if (!ids.has(uid)) { plaque.removeFromParent(); this.plaques.delete(uid); }
     run.tiles.forEach((t, i) => {
       let plaque = this.plaques.get(t.uid);
-      const position = this.plaquePoint(i, run.tiles.length);
+      const position = this.plaquePoint(i);
+      const quaternion = run.asleep?.includes(t.uid) ? ASLEEP : AWAKE;
       if (!plaque) {
         plaque = new Plaque(t);
         plaque.position.copy(position);
@@ -220,24 +244,33 @@ export class Table {
         this.plaques.set(t.uid, plaque);
         this.root.add(plaque);
       }
-      if (seconds) moveTo(plaque, { position }, seconds);
-      else plaque.position.copy(position);
+      const turned = plaque.quaternion.angleTo(quaternion) > 0.1;
+      if (seconds) moveTo(plaque, { position, quaternion }, turned ? 0.45 : seconds, { arc: turned ? 0.7 : 0 });
+      else { plaque.position.copy(position); plaque.quaternion.copy(quaternion); }
     });
   }
 
-  syncChisel(run) {
-    this.chisel.visible = run.boss !== 'stuck' && run.chiselLeft > 0;
-    this.chisel.position.copy(this.chiselPoint());
-    this.chisel.quaternion.copy(REST_POSE);
+  syncChisels(run) {
+    const count = run.boss === 'stuck' ? 0 : run.chiselLeft;
+    while (this.chisels.length > count) this.chisels.pop().removeFromParent();
+    while (this.chisels.length < count) {
+      const chisel = new THREE.Group().add(buildChisel());
+      this.chisels.push(chisel);
+      this.root.add(chisel);
+    }
+    this.chisels.forEach((chisel, i) => {
+      chisel.position.copy(this.chiselPoint(i));
+      chisel.quaternion.copy(REST_POSE);
+    });
   }
 
-  restChisel() { return moveTo(this.chisel, { position: this.chiselPoint(), quaternion: REST_POSE }, 0.25); }
+  restChisel() { return moveTo(this.chisel, { position: this.chiselPoint(this.chisels.length - 1), quaternion: REST_POSE }, 0.25); }
 
   async deal(run) {
     const { handZ, toolZ } = this.layout;
     const fresh = run.hand.map((d) => {
       const die = this.ensureDie(d);
-      die.wear(d);
+      this.dress(run, die, d);
       return die;
     });
     const area = { x0: -2.4, x1: 2.4, z0: handZ - 0.6, z1: toolZ + 0.2 };
@@ -259,8 +292,10 @@ export class Table {
     const lit = run && this.selected !== null;
     this.marks.forEach((mark, i) => {
       const open = !run?.board.cells[i]?.used && !run?.board.broken.includes(i);
-      mark.material.opacity = !lit || !open ? 0 : i === hover ? 0.75 : 0.22;
+      mark.material.opacity = this.guide ? (i === this.guide.cell && open ? 0.7 : 0) : !lit || !open ? 0 : i === hover ? 0.75 : 0.22;
+      mark.visible = mark.material.opacity > 0;
     });
+    loop.wake();
   }
 
   // First touch on a grey die: the chisel waits over it. The second one strikes
@@ -282,9 +317,10 @@ export class Table {
   idle(time) {
     if (this.armed !== null) this.dieAt(this.armed)?.setGlow(0.14 + 0.08 * Math.sin(time * 6), '#ff8a5a');
     for (const [uid, die] of this.dice) {
-      if (this.selected === uid && !this.carried) die.setGlow(0.12 + 0.08 * Math.sin(time * 6));
-      else if (die.userData.hinted && this.selected !== uid) die.setGlow(0);
-      die.userData.hinted = this.selected === uid;
+      const lit = this.selected === uid || (this.guide?.uid === uid && this.armed === null);
+      if (lit && !this.carried) die.setGlow(0.12 + 0.08 * Math.sin(time * 6));
+      else if (die.userData.hinted && !lit) die.setGlow(0);
+      die.userData.hinted = lit;
     }
   }
 
@@ -359,7 +395,7 @@ export class Table {
         },
       });
     });
-    if (this.chisel.visible && this.armed === null) {
+    if (this.chisel && this.armed === null) {
       list.push({ point: this.chiselPoint().add(V(-0.7, 0, 0)), reach: 0.75, tap: () => explain('chisel') });
     }
     run.tiles.forEach((t, i) => list.push(plaqueTarget(this, run, t, i, showTile, moveTile)));
@@ -371,13 +407,13 @@ export class Table {
   async strike(run, cell) {
     const at = this.cellPoint(cell);
     this.armed = null;
-    this.chisel.visible = true;
-    await moveTo(this.chisel, { position: V(at.x + 0.1, 1.5, at.z), quaternion: STRIKE_POSE }, 0.14);
-    await moveTo(this.chisel, { position: V(at.x, 0.62, at.z) }, 0.09, { curve: ease.in });
+    const { chisel } = this;
+    await moveTo(chisel, { position: V(at.x + 0.1, 1.5, at.z), quaternion: STRIKE_POSE }, 0.14);
+    await moveTo(chisel, { position: V(at.x, 0.62, at.z) }, 0.09, { curve: ease.in });
     this.crush([cell]);
-    await moveTo(this.chisel, { position: V(at.x + 0.2, 1.3, at.z) }, 0.18);
-    await this.restChisel();
-    this.syncChisel(run);
+    await moveTo(chisel, { position: V(at.x + 0.2, 1.3, at.z) }, 0.18);
+    await moveTo(chisel, { scale: 0.001 }, 0.18);
+    this.syncChisels(run);
   }
 
   dieAt(cell) {
@@ -412,6 +448,9 @@ export class Table {
   // After scoring: the dice are fired, and some may have left a special cell behind
   fire(run) {
     this.counted = null;
+    const cracks = run.board.broken.filter((i) => !this.broken.includes(i));
+    if (cracks.length) this.sound.crack?.();
+    for (const i of cracks) shatter(this.root, this.cellPoint(i), ['#e6dcc6', '#b0684a', '#d9ceb6']);
     this.syncCells(run);
     run.board.cells.forEach((c, i) => { if (c) this.dress(run, this.ensureDie(c), c, i); });
   }

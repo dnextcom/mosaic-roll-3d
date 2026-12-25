@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { artTexture, hasModel, model } from './assets.js';
 import { GLAZE, pipSpots } from './glaze.js';
 import { ease, moveTo, tween } from './tween.js';
@@ -9,6 +10,33 @@ export const box = (w, h, d, material) => {
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 };
+
+// Things that never move apart are drawn at once, with one mesh for each material. Every draw costs battery
+export function fuse(group) {
+  group.updateWorldMatrix(true, true);
+  const home = group.matrixWorld.clone().invert();
+  const kinds = new Map();
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const key = [o.material.uuid, o.castShadow, ...Object.keys(o.geometry.attributes).sort()].join();
+    if (!kinds.has(key)) kinds.set(key, { material: o.material, casts: o.castShadow, pieces: [] });
+    kinds.get(key).pieces.push(o.geometry.clone().applyMatrix4(home.clone().multiply(o.matrixWorld)));
+  });
+  const whole = new THREE.Group();
+  for (const { material, casts, pieces } of kinds.values()) {
+    const mesh = new THREE.Mesh(mergeGeometries(pieces), material);
+    pieces.forEach((piece) => piece.dispose());
+    mesh.castShadow = casts;
+    mesh.receiveShadow = true;
+    whole.add(mesh);
+  }
+  return whole;
+}
+
+export function scrap(whole) {
+  whole?.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  whole?.removeFromParent();
+}
 
 export function buildTable() {
   if (hasModel('table')) return model('table');
@@ -196,14 +224,12 @@ export function vanish(object) {
   return moveTo(object, { scale: 0.001 }, 0.2).then(() => object.remove());
 }
 
-export function buildPatio(scene) {
-  if (hasModel('patio')) {
-    scene.add(model('patio'));
-    return;
-  }
+export function buildPatio() {
+  if (hasModel('patio')) return model('patio');
+  const patio = new THREE.Group();
   const ground = box(40, 0.1, 30, solid('#a88f6c', 0.95));
   ground.position.set(0, -1.6, -6);
   const wall = box(40, 12, 0.4, solid('#e6d8bd', 0.95));
   wall.position.set(0, 4, -14);
-  scene.add(ground, wall);
+  return patio.add(ground, wall);
 }

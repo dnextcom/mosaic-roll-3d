@@ -1,5 +1,5 @@
 // Whole runs played by a bot, with a record of what happened
-import { FINAL_ROUND, levelRules, tileRules } from '../core/catalog.js';
+import { BAGS, FINAL_ROUND, levelRules, tileRules } from '../core/catalog.js';
 import * as game from '../core/run.js';
 import { newMemory, playGoodTurn, playRandomTurn, playWeakTurn, remember } from './placement.js';
 import { SHOP, goodShop, weakShop } from './shopping.js';
@@ -42,7 +42,7 @@ export function playTurn(run, bot, memory, rng, settings, before = () => {}) {
 function targetFrom({ targets, ease = {}, growth }, run) {
   const past = run.round - targets.length;
   const base = past <= 0 ? targets[run.round - 1] : Math.round((targets.at(-1) * growth ** past) / 10) * 10;
-  return Math.round((base * (ease[run.boss] ?? 1) * levelRules(run.difficulty).target) / 5) * 5;
+  return Math.round((base * (ease[run.boss] ?? 1) * levelRules(run.difficulty).target * (BAGS[run.bagId].target ?? 1)) / 5) * 5;
 }
 
 // numbers: targets, ease and growth instead of the ones of the catalogue. endless: rounds to play after winning.
@@ -118,6 +118,8 @@ export function playRun(seed, name, { bag = 'classic', difficulty = 0, numbers =
   stats.offers = [...offers].map(([key, payable]) => [...key.split(':'), payable ? 1 : 0]);
   Object.assign(stats, {
     uses: { ...run.uses }, levels: { ...run.levels }, chisel: run.chisel, tiles: run.tiles.map((t) => t.id), uniques: run.specials.map((s) => s.id),
+    // Recipes done on each die, the most worked one first
+    dice: run.bag.map((d) => Object.values(d.baked).reduce((a, b) => a + b, 0)).filter(Boolean).sort((a, b) => b - a),
   });
   return stats;
 }

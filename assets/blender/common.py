@@ -130,6 +130,48 @@ def normal_map(height, strength, wrap=True):
     return v / np.linalg.norm(v, axis=-1, keepdims=True) * .5 + .5
 
 
+# ---------- painting by hand ----------
+
+def curve(points, n=8):
+    """Smooth path through a few points (Catmull-Rom), n steps between every two."""
+    p = np.asarray(points, float)
+    p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    t = np.linspace(0, 1, n, endpoint=False)[:, None]
+    parts = [.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t ** 2 + (3 * b - a - 3 * d + e) * t ** 3)
+             for a, b, d, e in zip(p, p[1:], p[2:], p[3:])]
+    return np.vstack(parts + [p[-2:-1]])
+
+
+def stroke(shape, path, radius, soft=.8, wrap=False):
+    """Coverage of a brush stroke, 0-1. path: (x, y) in pixels from the top left; radius may change along it. wrap: around x."""
+    h, w = shape
+    p = np.asarray(path, float)
+    r = np.broadcast_to(radius, len(p)).astype(float)
+    best = np.full(shape, 1e3)
+    for shift in ((-w, 0, w) if wrap else (0,)):
+        for (x0, y0), (x1, y1), r0, r1 in zip(p[:-1] + [shift, 0], p[1:] + [shift, 0], r[:-1], r[1:]):
+            m = max(r0, r1) + soft + 1
+            i0, i1 = max(int(min(x0, x1) - m), 0), min(int(max(x0, x1) + m) + 1, w)
+            j0, j1 = max(int(min(y0, y1) - m), 0), min(int(max(y0, y1) + m) + 1, h)
+            if i0 >= i1 or j0 >= j1:
+                continue
+            yy, xx = np.mgrid[j0:j1, i0:i1] + .5
+            dx, dy = x1 - x0, y1 - y0
+            t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / max(dx * dx + dy * dy, 1e-9), 0, 1)
+            d = np.hypot(xx - x0 - t * dx, yy - y0 - t * dy) - r0 - (r1 - r0) * t
+            best[j0:j1, i0:i1] = np.minimum(best[j0:j1, i0:i1], d)
+    return smooth(soft, -soft, best)
+
+
+COBALT, OCHRE = ('#7f9ac2', '#213c74'), ('#dfbd72', '#b17a2e')
+
+
+def pigment(base, mask, load=.8, tones=COBALT):
+    """Ceramic colour under the glaze: paler where the brush carried little of it."""
+    load = np.clip(np.broadcast_to(load, mask.shape), 0, 1)
+    return mix(base, ramp(load, (0, tones[0]), (1, tones[1])), mask * (.7 + .3 * load))
+
+
 # ---------- materials ----------
 
 def image(name, pixels, data=False):

@@ -1,4 +1,4 @@
-import { ALL_COLORS, COMBOS, GILD_GOLD, MAX_FACE, TILES, comboValue, tileRules } from './catalog.js';
+import { ALL_COLORS, COMBOS, GILD_GOLD, MAX_FACE, NUMBER_COMBOS, TILES, comboValue, tileRules } from './catalog.js';
 import { boardLines } from './grid.js';
 import { project } from './project.js';
 
@@ -61,7 +61,8 @@ function allDifferent(dice, i = 0, used = new Set()) {
 }
 
 function colorCombo(dice, rules) {
-  if (dice.some((d) => !d || (d.grey && !rules.livingGlaze) || !d.colors.length) || !dice.some((d) => d.fresh)) return null;
+  if (dice.some((d) => !d?.colors.length) || !dice.some((d) => d.fresh)) return null;
+  if (dice.filter((d) => d.grey).length > (rules.livingGlaze ? 1 : 0)) return null;
   const shared = dice[0].colors.some((color) => dice.every((d) => d.colors.includes(color)));
   // A Gemelos is two dice here as well
   const id = shared ? 'mono' : allDifferent(dice.flatMap((d) => (d.extra === undefined ? [d] : [d, d]))) ? 'rainbow' : null;
@@ -88,12 +89,13 @@ function stainedCell(cells) {
 // Everything a turn scores, as a list of steps in the order they are told:
 // the dice, the combos of each line, the unique dice, the panel and the tiles from left to right
 export function scoreBoard(board, options = {}) {
-  const { levels = {}, tiles = [], boss = null, chiselled = 0 } = options;
+  const { levels = {}, tiles = [], boss = null, bossColor = null, chiselled = 0 } = options;
   const { cols, rows, broken = [], mods = [] } = board;
   const rules = tileRules(tiles);
-  const { cells, steps: specialSteps, broken: broke } = project(board);
+  const { cells, steps: specialSteps, broken: broke } = project(board, boss === 'eclipse' ? bossColor : null);
   const value = (id) => comboValue(id, levels[id]);
   const fresh = cells.filter((d) => d?.fresh && !d.copy);
+  const own = (v) => (boss === 'balance' && v % 2 ? 0 : v);
   const steps = [];
   const combos = [];
   let gold = 0;
@@ -111,7 +113,7 @@ export function scoreBoard(board, options = {}) {
       if (!d || d.grey) continue;
       if (d.numeric || d.special === 'colossus') {
         const factor = (d.piece.baked?.double ? 2 : 1) * (d.fresh && mods[d.cell]?.id === 'double' ? 2 : 1);
-        dice.push({ cell: d.cell, points: (d.value + (d.extra ?? 0)) * factor });
+        dice.push({ cell: d.cell, points: (own(d.value) + own(d.extra ?? 0)) * factor });
       }
       if (!d.fresh) continue;
       if (d.piece.baked?.gild) gold += GILD_GOLD;
@@ -120,9 +122,11 @@ export function scoreBoard(board, options = {}) {
     }
     if (dice.length) steps.push({ type: 'dice', cells: dice.map((d) => d.cell), points: sum(dice, (d) => d.points), dice });
 
-    // An echo die makes each of its combos count once more
+    if (boss === 'toll') gold -= fresh.length;
+
+    // An echo die makes each of its number or colour combos count once more
     const play = (id, line, touched) => {
-      const echo = COMBOS[id].kind === 'mult' ? 'colorEcho' : 'numberEcho';
+      const echo = COMBOS[id].kind === 'mult' ? 'colorEcho' : NUMBER_COMBOS.includes(id) ? 'numberEcho' : null;
       const times = 1 + touched.filter((i) => cells[i].piece.baked?.[echo] && !cells[i].copy).length;
       for (let n = 0; n < times; n++) {
         const combo = { type: 'combo', id, line, cells: touched, echo: n > 0, [COMBOS[id].kind]: value(id) };

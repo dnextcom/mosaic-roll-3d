@@ -1,7 +1,12 @@
 import * as THREE from 'three';
-import { ease, tween, updateTweens } from './tween.js';
+import { ease, isMoving, loop, tween, updateTweens } from './tween.js';
 
 const FOV = 32;
+// Milliseconds between frames: while something moves, and when there is only a glow or some embers
+const LIVELY = 1000 / 60;
+const CALM = 1000 / 12;
+// How long a screen nobody touches keeps glowing
+const PATIENCE = 40000;
 
 // A tiny late-afternoon patio, only used to light and reflect on the glazes
 export function buildEnvironment(renderer) {
@@ -27,11 +32,12 @@ export function buildEnvironment(renderer) {
 export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#3a2c21');
@@ -45,17 +51,56 @@ export class Stage {
     this.sun.shadow.radius = 4;
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.02;
-    Object.assign(this.sun.shadow.camera, { left: -6, right: 6, top: 7, bottom: -7, near: 1, far: 30 });
+    // Enough for the whole length of the table
+    Object.assign(this.sun.shadow.camera, { left: -7.4, right: 7.4, top: 7, bottom: -6, near: 1, far: 30 });
     this.scene.add(this.sun, this.sun.target);
 
     this.onFrame = [];
+    // Each one says whether it has something that glows right now
+    this.glows = [];
     this.view = null;
     this.quality = Math.min(devicePixelRatio, 2);
     this.slow = 0;
-    addEventListener('resize', () => this.resize());
+    this.frames = 0;
+    this.last = this.touched = performance.now();
+    this.until = 0;
+    this.awake = this.lively = false;
+    this.nap = null;
+    loop.wake = () => this.wake();
+    addEventListener('resize', () => { this.resize(); this.wake(); });
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'click', 'keydown']) {
+      addEventListener(type, (e) => { if (type !== 'pointermove' || e.buttons) { this.touched = performance.now(); this.wake(400); } });
+    }
+    document.addEventListener('visibilitychange', () => this.wake(200));
     this.resize();
-    this.last = performance.now();
-    this.renderer.setAnimationLoop((now) => this.frame(now));
+  }
+
+  // A board game is still most of the time and phones live on a battery, so it only draws while something
+  // moves, a moment after every touch, and a few times per second if something glows
+  wake(milliseconds = 60) {
+    this.until = Math.max(this.until, performance.now() + milliseconds);
+    // Between two calm frames there is a long wait, and a touch cannot wait
+    if (this.awake && !this.nap) return;
+    clearTimeout(this.nap);
+    this.awake = true;
+    this.next();
+  }
+
+  next() {
+    this.nap = null;
+    requestAnimationFrame((now) => this.tick(now));
+  }
+
+  tick(now) {
+    const lively = isMoving() || now < this.until;
+    const calm = !lively && now - this.touched < PATIENCE && this.glows.some((glow) => glow());
+    if (!lively && !calm) { this.awake = false; return; }
+    if (lively) this.next(); else this.nap = setTimeout(() => this.next(), CALM);
+    // Fast screens do not need more than 60
+    if (lively && now - this.last < LIVELY - 4) return;
+    this.renderer.shadowMap.needsUpdate = lively;
+    this.frame(now, lively && this.lively);
+    this.lively = lively;
   }
 
   resize() {
@@ -68,11 +113,13 @@ export class Stage {
     if (this.view) this.apply(this.solve(this.view));
   }
 
-  frame(now) {
+  // steady: the frame before was in a hurry too, so the time between both tells how fast the phone is
+  frame(now, steady) {
     const elapsed = (now - this.last) / 1000;
     this.last = now;
+    this.frames++;
     // Phones that cannot keep up get a lower resolution instead of a slideshow
-    this.slow = elapsed > 1 / 38 && elapsed < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
+    if (steady) this.slow = elapsed > 1 / 38 && elapsed < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
     if (this.slow > 60 && this.quality > 1) {
       this.quality = Math.max(1, this.quality - 0.5);
       this.slow = 0;
@@ -133,7 +180,7 @@ export class Stage {
     this.view = view;
     const to = this.solve(view);
     const from = { p: this.camera.position.clone(), q: this.camera.quaternion.clone() };
-    if (!seconds) return this.apply(to);
+    if (!seconds) { this.apply(to); this.wake(); return; }
     let lit = false;
     await tween(seconds, (k) => {
       this.camera.position.lerpVectors(from.p, to.position, k);

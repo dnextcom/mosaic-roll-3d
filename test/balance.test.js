@@ -53,6 +53,7 @@ function randomPlay(rng) {
     levels: Object.fromEntries(Object.keys(COMBOS).map((id) => [id, chance(0.5) ? 1 : upTo(rng, 8)])),
     tiles: shuffle(rng, Object.keys(TILES)).slice(0, upTo(rng, 6) - 1).map((id, uid) => ({ uid: 900 + uid, id })),
     boss,
+    bossColor: boss === 'eclipse' ? pick(rng, COLORS) : null,
     chiselled: upTo(rng, 4) - 1,
   };
 }
@@ -78,6 +79,8 @@ describe('marcador rápido de los bots', () => {
     const seen = (piece) => piece && [piece.uid, piece.v, piece.x, piece.m, piece.s, piece.c, piece.sp].join();
     for (let i = 0; i < 1000; i++) {
       const { board, chiselled, ...options } = randomPlay(rng);
+      // La grieta breaks a cell by chance when the turn ends, and nobody can know which one
+      if (options.boss === 'broken') continue;
       const scorer = new Scorer({ board, ...options });
       const cells = board.cells.map((c) => c && pieceOf(c));
       scorer.score(cells, chiselled);

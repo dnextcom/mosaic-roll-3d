@@ -7,8 +7,8 @@ import { ease, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const AT = V(3.2, 0, -10.6);
-const STEP = 1.3;
-const SIZE = 0.98;
+const STEP = 0.9;
+const SIZE = 0.74;
 const ROW_Z = -6.2;
 
 export class Kiln {
@@ -69,7 +69,7 @@ export class Kiln {
     this.inside = null;
     this.view = {
       corners: [V(AT.x - 2.6, 0, ROW_Z + 0.7), V(AT.x + 2.6, 0, ROW_Z + 0.7), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
-      pitch: 0.6, top: 70, bottom: 318, side: 8,
+      pitch: 0.6, top: 70, bottom: 312, side: 8,
     };
     for (const die of this.dice.values()) die.remove();
     this.dice.clear();
@@ -102,7 +102,7 @@ export class Kiln {
       const die = this.dice.get(uid);
       const inside = this.inside === uid;
       return {
-        point: inside ? this.slotPoint() : this.dicePoint(i), reach: 0.55,
+        point: inside ? this.slotPoint() : this.dicePoint(i), reach: 0.44,
         tap: () => this.toggle(uid),
         drag: {
           start: () => { die.userData.move = null; this.sound.lift?.(); },

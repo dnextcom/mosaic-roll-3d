@@ -1,4 +1,4 @@
-import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, FACES, LEVELS, RARITY, RECIPES, SPECIALS, SPECIAL_PRICE, TILES, comboRound } from '../core/catalog.js';
+import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, FACES, LEVELS, RARITY, RECIPES, SPECIALS, SPECIAL_PRICE, TILES, bossText, comboRound } from '../core/catalog.js';
 import { artUrl } from '../scene/assets.js';
 import { portrait } from '../scene/portrait.js';
 import { h, icon, num } from './dom.js';
@@ -36,7 +36,7 @@ const SECTIONS = {
     h('span.dice', {}, faces.map((v) => faceCanvas(v, { colors: [color] }, 26))))),
   Rondas: () => [
     h('li.note', {}, 'Una de cada cuatro rondas es especial.'),
-    ...Object.values(BOSSES).map((b) => card(null, b.name, b.text)),
+    ...Object.entries(BOSSES).map(([id, b]) => card(null, b.name, bossText(id))),
     h('li.note', {}, 'Casillas especiales, desde el nivel 2.'),
     ...Object.entries(CELLS).map(([id, c]) => card(portrait({ cell: { id, color: 'cobalt' } }), c.name, c.text)),
   ],

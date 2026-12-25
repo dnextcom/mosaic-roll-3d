@@ -1,8 +1,11 @@
 // Bots that play a turn: where each die goes, which unique dice are worth using and what to chisel
 import { SPECIALS } from '../core/catalog.js';
-import { chisel, place } from '../core/run.js';
+import { awake, chisel, place } from '../core/run.js';
 import { pick, random, shuffle } from '../core/rng.js';
 import { COPY, ETERNAL, EVERY_COLOR, FRESH, GREY, IMPRINT, NUMERIC, Scorer, distinct, pieceOf, specialPiece } from './fast.js';
+
+// Only the tiles that are awake count
+const scorerOf = (run, board = run.board) => new Scorer({ ...run, board, tiles: awake(run) });
 
 const WIN = 1e9;
 
@@ -297,7 +300,7 @@ function tryOut(run, turn, futures, outlook, turnsLeft, settings) {
   const earned = scorer.gold + turn.bounty * turn.used;
   const { cells, mods } = scorer.settle(turn.cells);
   const board = { ...run.board, mods };
-  const next = mods === run.board.mods ? scorer : new Scorer({ ...run, board });
+  const next = mods === run.board.mods ? scorer : scorerOf(run, board);
   const spent = new Set(turn.dice.filter((_, d) => turn.at[d] >= 0).map((p) => p.uid));
   const uniques = run.specials.filter((s) => !s.used && !spent.has(s.uid)).map((s) => s.uid);
   const endless = turn.need === Infinity;
@@ -326,7 +329,7 @@ function tryOut(run, turn, futures, outlook, turnsLeft, settings) {
       state = {
         cells: after.cells, charges: step.charges - step.used, chiselled: step.chiselled + step.used, need: state.need - gained,
         uniques: state.uniques.filter((uid) => left.has(uid)),
-        scorer: after.mods === state.scorer.mods ? state.scorer : new Scorer({ ...run, board: { ...run.board, mods: after.mods } }),
+        scorer: after.mods === state.scorer.mods ? state.scorer : scorerOf(run, { ...run.board, mods: after.mods }),
       };
     }
     sum += reached + gold * (endless ? coin : settings.coin);
@@ -343,7 +346,7 @@ function carryOut(run, turn) {
 export function playGoodTurn(run, memory, rng, change) {
   const settings = { ...GOOD, ...change };
   const turnsLeft = run.maxTurns - run.turn;
-  const scorer = new Scorer(run);
+  const scorer = scorerOf(run);
   const charges = run.boss === 'stuck' ? 0 : run.chiselLeft;
   const need = run.target - run.score;
   const problem = {
@@ -389,7 +392,7 @@ const WEAK = { sees: 1, forgetsChisel: 0.5 };
 // of the times it does not remember the chisel, not even when no die fits
 export function playWeakTurn(run, memory, rng, change) {
   const settings = { ...WEAK, ...change };
-  const scorer = new Scorer(run);
+  const scorer = scorerOf(run);
   const dice = handPieces(run);
   const strikes = run.boss !== 'stuck' && run.chiselLeft && random(rng) >= settings.forgetsChisel ? 1 : 0;
   const turn = new Turn({ scorer, base: boardPieces(run), dice, charges: strikes, chiselled: run.chiselled });
@@ -424,7 +427,7 @@ export function playWeakTurn(run, memory, rng, change) {
 
 // Someone who drops the dice anywhere
 export function playRandomTurn(run, memory, rng) {
-  const turn = new Turn({ scorer: new Scorer(run), base: boardPieces(run), dice: handPieces(run), chiselled: run.chiselled });
+  const turn = new Turn({ scorer: scorerOf(run), base: boardPieces(run), dice: handPieces(run), chiselled: run.chiselled });
   const cells = shuffle(rng, [...turn.spots]);
   shuffle(rng, [...turn.movable]).slice(0, cells.length).forEach((d, k) => turn.put(d, cells[k]));
   return { expected: carryOut(run, turn), turn };

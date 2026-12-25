@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loop } from './tween.js';
 
 const models = import.meta.glob('../../assets/models/*.glb', { query: '?url', import: 'default', eager: true });
 const art = import.meta.glob('../../assets/tiles/*.svg', { query: '?url', import: 'default', eager: true });
@@ -38,6 +39,7 @@ export function artTexture(id) {
     image.onload = () => {
       canvas.getContext('2d').drawImage(image, 0, 0, 256, 256);
       texture.needsUpdate = true;
+      loop.wake();
     };
     image.src = artUrls[id];
     textures.set(id, texture);

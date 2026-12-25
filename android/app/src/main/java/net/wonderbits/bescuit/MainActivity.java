@@ -1,4 +1,4 @@
-package net.wonderbits.biscuit;
+package net.wonderbits.bescuit;
 
 import com.getcapacitor.BridgeActivity;
 

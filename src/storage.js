@@ -1,15 +1,29 @@
 import { readProgress } from './core/progress.js';
 
-// The number changes when older saved games no longer fit the rules
-const RUN = 'biscuit.run.3';
-const PROGRESS = 'biscuit.progress';
+const RUN = 'bescuit.run';
+const PROGRESS = 'bescuit.progress';
+const SEEN = 'bescuit.seen';
+// The game had another name for a while, and fewer things to remember about a run
+const OLD_RUN = 'biscuit.run.3';
+const OLD_PROGRESS = 'biscuit.progress';
+const ADDED = { bossColor: null, nextColor: null, pastBosses: [], asleep: [], marks: {}, dry: 0 };
 
 export function saveRun(run) {
   if (run && run.phase !== 'lost') localStorage.setItem(RUN, JSON.stringify(run));
   else localStorage.removeItem(RUN);
+  localStorage.removeItem(OLD_RUN);
 }
 export function loadRun() {
-  try { return JSON.parse(localStorage.getItem(RUN)); } catch { return null; }
+  try {
+    const run = JSON.parse(localStorage.getItem(RUN) ?? localStorage.getItem(OLD_RUN));
+    return run && { ...structuredClone(ADDED), ...run };
+  } catch { return null; }
 }
-export const loadProgress = () => readProgress(localStorage.getItem(PROGRESS));
+
+export const loadProgress = () => readProgress(localStorage.getItem(PROGRESS) ?? localStorage.getItem(OLD_PROGRESS));
 export const saveProgress = (progress) => localStorage.setItem(PROGRESS, JSON.stringify(progress));
+
+// What has already been explained
+const seen = () => (localStorage.getItem(SEEN) ?? '').split(' ').filter(Boolean);
+export const isSeen = (what) => seen().includes(what);
+export const markSeen = (what) => { if (!isSeen(what)) localStorage.setItem(SEEN, [...seen(), what].join(' ')); };

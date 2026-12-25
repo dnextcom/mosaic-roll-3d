@@ -1,8 +1,7 @@
-import { ALL_COLORS, COLORS, MAX_FACE } from './catalog.js';
+import { ALL_COLORS, CARVE, COLORS, MAX_FACE } from './catalog.js';
 import { shuffle } from './rng.js';
 
 const TWICE = ['wild', 'dye'];
-export const isRainbow = (die) => die.colors.length === ALL_COLORS.length;
 
 export function accepts(die, recipe, color) {
   const times = die.baked[recipe] ?? 0;
@@ -19,8 +18,8 @@ export function enchant(die, recipe, color, seed) {
   if (!accepts(die, recipe, color)) return null;
   const times = (die.baked[recipe] ?? 0) + 1;
   const result = { ...die, baked: { ...die.baked, [recipe]: times } };
-  if (recipe === 'raise') result.faces = die.faces.map((f) => Math.min(MAX_FACE, f + 2));
-  if (recipe === 'lower') result.faces = die.faces.map((f) => Math.max(1, f - 2));
+  if (recipe === 'raise') result.faces = die.faces.map((f) => Math.min(MAX_FACE, f + CARVE));
+  if (recipe === 'lower') result.faces = die.faces.map((f) => Math.max(1, f - CARVE));
   if (recipe === 'dye') result.colors = times > 1 ? [...ALL_COLORS] : [...die.colors, color];
   if (recipe === 'wild') {
     const faces = [0, 1, 2, 3, 4, 5];

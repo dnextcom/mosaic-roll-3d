@@ -258,7 +258,7 @@ function match(masks, n, k, used) {
 }
 
 export class Scorer {
-  constructor({ board, levels, tiles, boss }) {
+  constructor({ board, levels, tiles, boss, bossColor }) {
     const layout = layoutOf(board);
     this.layout = layout;
     this.mods = board.mods;
@@ -266,6 +266,9 @@ export class Scorer {
     this.tiles = tiles.map((t) => TILE_IDS.indexOf(t.id));
     this.dull = boss === 'dull';
     this.noPairs = boss === 'noPairs';
+    this.balance = boss === 'balance';
+    this.toll = boss === 'toll';
+    this.eclipse = boss === 'eclipse' ? maskOf([bossColor]) : 0;
     this.value = Object.fromEntries(Object.keys(COMBOS).map((id) => [id, comboValue(id, levels[id])]));
     this.worth = [0, ...NUMBERS.map((id) => this.value[id])];
     const rank = this.worth.map((w, id) => w + (id >= STRAIGHT ? this.rules.straightBonus ?? 0 : 0));
@@ -355,12 +358,13 @@ export class Scorer {
     let shared = EVERY_COLOR;
     let state = 0;
     let n = 0;
+    let greys = this.living ? 1 : 0;
     for (let k = 0; k < cells.length; k++) {
       const i = cells[k];
       const m = M[i];
       if (!S[i] || !m) return 0;
       state |= S[i];
-      if (S[i] & GREY && !this.living) return 0;
+      if (S[i] & GREY && greys-- === 0) return 0;
       shared &= m;
       masks[n++] = m;
       if (X[i]) masks[n++] = m;
@@ -396,7 +400,7 @@ export class Scorer {
       const beside = near[cell];
       for (let n = 0; n < beside.length; n++) {
         const i = beside[n];
-        if (S[i] || broken & (1 << i)) continue;
+        if (S[i] || broken & (1 << i) || (i !== cell - 1 && i !== cell + 1)) continue;
         V[i] = cells[cell].v; X[i] = 0; M[i] = EVERY_COLOR; S[i] = PRESENT | NUMERIC | FRESH | GREY | COPY;
         points += 3;
       }
@@ -442,8 +446,8 @@ export class Scorer {
         if (way === ROW) aim = (((1 << cols) - 1) << (cell - (cell % cols))) & ~(1 << cell);
         else if (way !== CROSS) aim &= 1 << (cell + (way === LEFT ? -1 : way === RIGHT ? 1 : way === UP ? -cols : cols));
         for (let i = 0; i < size; i++) {
-          if (!(aim & (1 << i)) || !(S[i] & GREY)) continue;
-          points += 6;
+          if (!(aim & (1 << i)) || !(S[i] & GREY) || (S[i] & (FRESH | COPY)) === FRESH) continue;
+          points += 15;
           if (!(S[i] & COPY)) this.broke |= 1 << i;
         }
       } else if (sp === BRIDGE) {
@@ -462,7 +466,7 @@ export class Scorer {
 
   // The total of a turn. cells holds pieces or null, one per cell
   score(cells, chiselled = 0) {
-    const { V, X, M, S, C, sources, worth, doubled, golden, layout, living, lattice, dull } = this;
+    const { V, X, M, S, C, sources, worth, doubled, golden, layout, living, lattice, dull, eclipse, balance } = this;
     const { size, lines, openBits } = layout;
     let fresh = 0;
     let odd = 0;
@@ -470,8 +474,9 @@ export class Scorer {
     for (let i = 0; i < size; i++) {
       const c = cells[i];
       if (c === null) { S[i] = 0; C[i] = 0; V[i] = 0; X[i] = 0; M[i] = 0; continue; }
-      const s = c.s;
-      V[i] = c.v; X[i] = c.x; M[i] = c.m; S[i] = s; C[i] = c.c;
+      const dark = eclipse && c.m & eclipse && c.m !== EVERY_COLOR;
+      const s = dark ? c.s | GREY : c.s;
+      V[i] = c.v; X[i] = c.x; M[i] = c.m; S[i] = s; C[i] = dark ? codeOf(c.v, c.x, s) : c.c;
       traits |= s;
       if (s & FRESH) { fresh++; if (c.sp) sources[odd++] = i; }
     }
@@ -498,7 +503,8 @@ export class Scorer {
       if (s & FRESH) freshBits |= bit;
       if (s & GREY) { greyBits |= bit; continue; }
       if (s & (NUMERIC | COLOSSUS)) {
-        points += (V[i] + X[i]) * (s & DOUBLE ? 2 : 1) * (doubled & bit && s & FRESH ? 2 : 1);
+        const own = balance ? (V[i] & 1 ? 0 : V[i]) + (X[i] & 1 ? 0 : X[i]) : V[i] + X[i];
+        points += own * (s & DOUBLE ? 2 : 1) * (doubled & bit && s & FRESH ? 2 : 1);
         const top = V[i] > X[i] ? V[i] : X[i];
         if (s & FRESH && top > highest) { highest = top; stained = i; }
       }
@@ -507,6 +513,7 @@ export class Scorer {
       if (s & MERCHANT) gold += V[i];
       if (golden & bit) gold += 2;
     }
+    if (this.toll) gold -= fresh;
     if (this.stains) { if (stained >= 0) M[stained] = EVERY_COLOR; } else stained = -1;
 
     // Combos of every line with a new die
@@ -538,7 +545,7 @@ export class Scorer {
       }
       if (line.open.length < 2) continue;
       const full = (present & line.openBits) === line.openBits;
-      if (full) points += this.lineValue * (numberEchoes ? 1 + bitCount(numberEchoes & line.openBits) : 1);
+      if (full) points += this.lineValue;
       if (dull) continue;
       let color = full && (living || !(greyBits & line.openBits)) ? this.color(line.open) : 0;
       let dice = line.openBits;
@@ -560,7 +567,7 @@ export class Scorer {
     }
     mult += this.mult;
     const panel = (present & openBits) === openBits;
-    if (panel) points += this.panelValue * (numberEchoes ? 1 + bitCount(numberEchoes & openBits) : 1);
+    if (panel) points += this.panelValue;
 
     const { tiles } = this;
     for (let t = 0; t < tiles.length; t++) {
@@ -570,13 +577,13 @@ export class Scorer {
         case SIXES: points += 4 * this.count(6, 6); break;
         case FOURFOLD: if (fresh >= 4) { points += 12; mult += 0.15; } break;
         case LOW_RELIEF: mult += 0.1 * this.count(1, 3); break;
-        case COLONNADE: points += 8 * columnsTimes; mult += 0.1 * columns; break;
+        case COLONNADE: points += 6 * columnsTimes; mult += 0.08 * columns; break;
         case ACANTHUS: points += 18 * straightTimes; break;
         case DOUBLE_PAIR: if (pairs > 1) points += 10 * pairs; break;
         case CORNERS: {
           let n = 0;
           for (const i of layout.corners) if (S[i] && !(S[i] & GREY)) n++;
-          points += 8 * n; mult += 0.1 * n;
+          points += 5 * n; mult += 0.07 * n;
           break;
         }
         case GLAZED_STEPS: mult += 0.15 * straights; break;
@@ -599,7 +606,7 @@ export class Scorer {
         case CHISEL_DUST: mult += 0.22 * chiselled; break;
         case ACE_SQUARE: { const n = this.aceSquares(); if (n) { points += 25 * n; mult *= 1.5 ** n; } break; }
         case ALHAMBRA: if (panel) mult *= 1.75; break;
-        case FILIGREE: if (panel && this.allLow()) mult *= 2.5; break;
+        case FILIGREE: if (this.allLow()) mult *= 2; break;
         case STAINED_GLASS: mult += 0.2 * withStained; break;
         case NASRID_STAR: if (numbers && colors) mult *= 1.3; break;
         default:

@@ -4,7 +4,7 @@ import { neighbors } from './grid.js';
 const numeric = (piece) => SPECIALS[piece.special]?.numeric !== false;
 const wrap = (value) => ((((value - 1) % 6) + 6) % 6) + 1;
 
-// Grey dice a Pico would break from this cell
+// Grey dice a Pico would break from this cell. The ones just played are safe, even if an eclipse has turned them grey
 function pointed(board, cells, cell, way) {
   const { cols } = board;
   const row = Math.floor(cell / cols);
@@ -17,12 +17,12 @@ function pointed(board, cells, cell, way) {
     cross: around,
     row: Array.from({ length: cols }, (_, x) => row * cols + x).filter((i) => i !== cell),
   }[way];
-  return cellsOf.filter((i) => cells[i]?.grey);
+  return cellsOf.filter((i) => cells[i]?.grey && (cells[i].copy || !cells[i].fresh));
 }
 
 // What the board looks like once the unique dice and the special cells have done their work, before scoring.
-// Returns the dice as they count, and what those effects add by themselves
-export function project(board) {
+// Returns the dice as they count, and what those effects add by themselves. eclipse: colour that counts as grey
+export function project(board, eclipse = null) {
   const { cols, rows, broken = [], mods = [] } = board;
   const cells = board.cells.map((piece, cell) => piece && {
     cell,
@@ -32,7 +32,7 @@ export function project(board) {
     numeric: numeric(piece),
     special: piece.special ?? null,
     fresh: !piece.used,
-    grey: piece.used && !piece.baked?.eternal,
+    grey: (piece.used && !piece.baked?.eternal) || (piece.colors.includes(eclipse) && piece.colors.length < ALL_COLORS.length),
     changed: Boolean(piece.changed),
     copy: false,
     piece,
@@ -53,7 +53,7 @@ export function project(board) {
   for (const die of sources) {
     if (die.special === 'twin') die.extra = wrap(die.value + 1);
     if (die.special !== 'bud') continue;
-    const holes = neighbors(board, die.cell).filter((i) => !cells[i] && !broken.includes(i));
+    const holes = neighbors(board, die.cell).filter((i) => Math.abs(i - die.cell) === 1 && !cells[i] && !broken.includes(i));
     for (const i of holes) cells[i] = { ...die, cell: i, grey: true, copy: true };
     if (holes.length) add('bud', [die.cell], { points: 3 * holes.length });
   }
@@ -99,7 +99,7 @@ export function project(board) {
     if (die.special === 'pick') {
       const targets = pointed(board, cells, cell, value);
       for (const i of targets) if (!cells[i].copy) broke.add(i);
-      if (targets.length) add('pick', [cell, ...targets], { points: 6 * targets.length });
+      if (targets.length) add('pick', [cell, ...targets], { points: 15 * targets.length });
     }
     if (die.special === 'bridge') {
       const across = [[cell - 1, cell + 1], [cell - cols, cell + cols]].filter(([a, b]) =>

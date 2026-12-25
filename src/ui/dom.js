@@ -16,6 +16,7 @@ const PATHS = {
   list: 'M4 6h10M4 12h10M4 18h10M18 6h2M18 12h2M18 18h2',
   left: 'M14 6l-6 6 6 6',
   close: 'M6 6l12 12M18 6L6 18',
+  fire: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2.5 1.5-4 2.5-5.5C9 10 10 11 10.5 12 12 9.5 12.5 6 12 3z',
 };
 
 export function icon(name) {

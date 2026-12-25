@@ -1,7 +1,5 @@
 // Bots that spend: what to buy, what to bake and how to order the tiles
-import {
-  ALL_COLORS, CELLS, COLORS, COMBOS, FINAL_ROUND, RECIPES, ROUNDS_PER_STAGE, SPECIALS, STAGES, TILES, TURNS, levelRules, tileRules,
-} from '../core/catalog.js';
+import { CELLS, COLORS, FINAL_ROUND, ROUNDS_PER_STAGE, SPECIALS, STAGES, TILES, TURNS, levelRules, tileRules } from '../core/catalog.js';
 import * as game from '../core/run.js';
 import { pick, pickWeighted, random, shuffle } from '../core/rng.js';
 import { Scorer, pieceOf, specialPiece } from './fast.js';
@@ -21,7 +19,8 @@ class Rehearsal {
       const next = run.round + 1;
       const round = i % 4 === 1 ? Math.max(next, Math.min(next + ROUNDS_PER_STAGE, FINAL_ROUND)) : next;
       const special = round === next && round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null;
-      const { cols, rows, hand } = stageAt(round);
+      const { cols, rows, hand: full } = stageAt(round);
+      const hand = full - (special === 'few' ? 1 : 0);
       const size = cols * rows;
       const broken = special === 'broken' ? [Math.floor(random(rng) * size)] : [];
       const mods = Array(size).fill(null);
@@ -32,7 +31,7 @@ class Rehearsal {
         dice: order.slice(t * hand, (t + 1) * hand).map((uid) => ({ uid, face: Math.floor(random(rng) * 6), die: null, piece: null })),
         uniques: Object.fromEntries(Object.keys(SPECIALS).map((id) => [id, pick(rng, SPECIALS[id].faces)])),
       }));
-      return { board: { cols, rows, broken, mods }, special, turns, dice: new Set(order.slice(0, turns.length * hand)), plan: null, now: null, usual: 0 };
+      return { board: { cols, rows, broken, mods }, special, color: run.nextColor, turns, dice: new Set(order.slice(0, turns.length * hand)), plan: null, now: null, usual: 0 };
     });
     this.refresh();
   }
@@ -55,12 +54,12 @@ class Rehearsal {
 
   // One deal played turn after turn, each one starting from its known plan and polished as many times as kicks
   play(deal, build, kicks) {
-    const { board, special: boss } = deal;
+    const { board, special: boss, color: bossColor } = deal;
     const { levels, tiles } = build;
     const dice = new Map(build.bag.map((d) => [d.uid, d]));
     const rules = tileRules(tiles);
     let charges = boss === 'stuck' ? 0 : build.chisel + (rules.chisel ?? 0);
-    let scorer = new Scorer({ board, levels, tiles, boss });
+    let scorer = new Scorer({ board, levels, tiles, boss, bossColor });
     let base = Array(board.cols * board.rows).fill(null);
     let left = build.specials;
     let chiselled = 0;
@@ -85,7 +84,7 @@ class Rehearsal {
       charges -= turn.used;
       chiselled += turn.used;
       base = after.cells;
-      if (after.mods !== scorer.mods) scorer = new Scorer({ board: { ...board, mods: after.mods }, levels, tiles, boss });
+      if (after.mods !== scorer.mods) scorer = new Scorer({ board: { ...board, mods: after.mods }, levels, tiles, boss, bossColor });
       const placed = new Map();
       hand.forEach((p, d) => { if (turn.at[d] >= 0) placed.set(p.uid, turn.at[d]); });
       left = left.filter((s) => !placed.has(s.uid));
@@ -208,7 +207,7 @@ class Shopper {
     shop.combos.forEach((o, i) => {
       if (!o.sold) offers.push({ kind: 'combo', id: o.id, price: o.price, change: () => ({ levels: { ...run.levels, [o.id]: run.levels[o.id] + 1 } }), buy: () => game.buyCombo(run, i) });
     });
-    if (!shop.special.sold) {
+    if (shop.special && !shop.special.sold) {
       const { id, price } = shop.special;
       offers.push({
         kind: 'unique', id, price, swap: run.specials.length >= rules.specials, change: (old) => ({ specials: [...run.specials.filter((s) => s !== old), { uid: -2, id }] }),

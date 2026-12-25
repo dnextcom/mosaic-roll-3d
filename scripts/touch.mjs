@@ -17,13 +17,13 @@ const tapOn = async (selector) => {
 };
 const ready = async () => {
   await page.waitForTimeout(600);
-  await page.waitForFunction(() => window.biscuit.pointer.enabled, null, { polling: 100 });
+  await page.waitForFunction(() => window.bescuit.pointer.enabled, null, { polling: 100 });
   await page.waitForTimeout(1200);
 };
 const state = (f, arg) => page.evaluate(f, arg);
-const inPlace = (name) => state((n) => window.biscuit.place === n, name);
+const inPlace = (name) => state((n) => window.bescuit.place === n, name);
 const spot = (kind, n) => state(([k, i]) => {
-  const { stage, table, kiln, shop, bags, run } = window.biscuit;
+  const { stage, table, kiln, shop, bags, run } = window.bescuit;
   const point = {
     cell: () => table.cellPoint(i),
     // Where things end up: on a slow machine they may still be on their way
@@ -31,13 +31,26 @@ const spot = (kind, n) => state(([k, i]) => {
     special: () => table.specialPoint(i),
     kiln: () => kiln.dicePoint(i),
     offer: () => shop.items.get(i).object.position,
+    niche: () => shop.nichePoint(),
     bag: () => bags.targets()[i * 2].point,
     level: () => bags.targets()[i].point,
   }[k]();
   return stage.toScreen(point);
 }, [kind, n]);
 
-// ---- Menu ----
+// A screen where nothing moves must not draw anything: that is what spends the battery
+const isStill = async (name) => {
+  await page.waitForTimeout(1500);
+  const frames = await state(async () => {
+    const { stage } = window.bescuit;
+    const before = stage.frames;
+    await new Promise((r) => setTimeout(r, 2500));
+    return stage.frames - before;
+  });
+  check(`${name}: nothing is drawn while nothing moves (${frames} frames)`, frames === 0);
+};
+
+// ---- Tutorial ----
 
 await page.goto(url);
 await page.waitForSelector('.screen button');
@@ -47,10 +60,54 @@ check('the catalogue opens from the title', await page.locator('.catalogue li').
 await tapOn('.catalogue header button');
 await tapOn('.screen .main');
 await ready();
+const step = () => state(() => {
+  const s = window.bescuit.lessonStep();
+  return s && { ...s, hand: window.bescuit.run.hand.findIndex((d) => d.uid === s.uid) };
+});
+check('a new player starts with the tutorial', await inPlace('table') && (await step())?.id === 'drag');
+await tap(await spot('die', 3));
+await tap(await spot('cell', 0));
+check('only what it asks for can be done', (await step())?.id === 'drag' && await page.locator('.bottom .main').isDisabled());
+for (let guard = 0; guard < 9; guard++) {
+  const now = await step();
+  if (!now) break;
+  if (now.hand >= 0) { await tap(await spot('die', now.hand)); await tap(await spot('cell', now.cell)); }
+  else if (now.cell !== undefined) { await tap(await spot('cell', now.cell)); await tap(await spot('cell', now.cell)); await ready(); }
+  else { await tapOn('.bottom .main'); await ready(); }
+}
+check('following it wins the round', await state(() => window.bescuit.run.phase === 'shop' && !window.bescuit.run.lesson));
+await tapOn('.sheet .main');
+await page.waitForSelector('.marks');
+await page.waitForTimeout(500);
+await tapOn('.marks');
+check('the shop is explained once', await page.locator('.marks').count() === 0 && await inPlace('shop'));
+check('the music sounds from the next room', await state(() => { const m = window.bescuit.musicState(); return m.playing && m.mood === 'shop'; }));
+await tapOn('.bottom .main');
+await page.waitForSelector('.marks');
+await page.waitForTimeout(500);
+await tapOn('.marks');
+await tapOn('.bottom .quiet');
+await ready();
+check('the kiln can be skipped, and the run goes on', await inPlace('table') && await state(() => window.bescuit.run.round === 2));
+await isStill('table');
+
+// ---- Menu ----
+
+await page.goto(url);
+await page.waitForSelector('.screen button');
+await page.waitForTimeout(800);
+check('the run can be continued', (await page.locator('.screen .main').innerText()) === 'Continuar, ronda 2');
+await tapOn('.screen button:has-text("Tutorial")');
+await ready();
+await tapOn('.coach button');
+await page.waitForTimeout(1500);
+check('repeating the tutorial does not lose the run', await inPlace('title') && await state(() => window.bescuit.run.round === 2));
+await tapOn('.screen button:has-text("Partida nueva")');
+await ready();
 check('playing starts by choosing a bag', await inPlace('bags') && await page.locator('.tag.bag').count() === 4);
 check('only the first bag is open', await page.locator('.tag.shut').count() === 3);
 await tap(await spot('bag', 1));
-check('a closed bag cannot be chosen', await state(() => window.biscuit.bags.bag === null));
+check('a closed bag cannot be chosen', await state(() => window.bescuit.bags.bag === null));
 await tap(await spot('bag', 0));
 await ready();
 check('an open bag leads to its levels', await page.locator('.levels h2').innerText() === 'Nivel 1. Barro cocido');
@@ -58,62 +115,74 @@ await tap(await spot('level', 2));
 check('a closed level stays closed', await page.locator('.levels h2').innerText() === 'Nivel 1. Barro cocido');
 await page.screenshot({ path: '.shots/touch-levels.png' });
 await tapOn('.bottom .main');
+await tapOn('.sheet .main');
 await ready();
-check('the run starts with that bag', await inPlace('table') && await state(() => window.biscuit.run.bagId === 'classic' && window.biscuit.run.round === 1));
+check('the run starts with that bag', await inPlace('table') && await state(() => window.bescuit.run.bagId === 'classic' && window.bescuit.run.round === 1));
 
 // ---- Shop ----
 
 await state(() => {
-  const b = window.biscuit;
+  const b = window.bescuit;
   const run = b.game.createRun(9);
   run.target = 0;
   b.game.endTurn(run);
   run.gold = 90;
   run.shop.recipes = ['gild', 'dye'];
+  run.shop.special = { id: 'compass', price: 12, sold: false };
   b.run = run;
   b.resume();
 });
 await ready();
+check('the shutters open when there is a unique die', await state(() => window.bescuit.shop.opened === 1));
+await isStill('shop');
 for (const name of ['tile_0', 'combo_1', 'special_0', 'chisel_0']) {
   const at = await spot('offer', name);
+  // It hangs from its handle
+  if (name === 'chisel_0') at.y -= 30;
   await tap(at);
   const card = await page.locator('.tip').boundingBox({ timeout: 2000 }).catch(() => null);
   const gap = card && Math.max(card.y - at.y, at.y - card.y - card.height);
   check(`${name}: its card opens next to it (${Math.round(gap)} px) and on screen`, card && gap > 0 && gap < 60 && card.x >= 0 && card.x + card.width <= width && card.y >= 0);
-  const before = await state(() => window.biscuit.run.gold);
+  const before = await state(() => window.bescuit.run.gold);
   await tapOn('.tip .main');
-  check(`${name}: buying spends gold`, await state(() => window.biscuit.run.gold) < before);
+  check(`${name}: buying spends gold`, await state(() => window.bescuit.run.gold) < before);
 }
+await page.waitForTimeout(800);
+check('and close once it is sold', await state(() => window.bescuit.shop.opened === 0));
+await tap(await spot('niche'));
+check('touching them says that there is none', (await page.locator('.hint').innerText()).includes('no hay dado único'));
 const tag = await page.locator('.tag').first().boundingBox();
 await tap({ x: tag.x + tag.width / 2, y: tag.y + tag.height / 2 });
 check('touching a price opens its card', await page.locator('.tip').isVisible());
 await tap({ x: width / 2, y: 20 });
 check('touching outside closes the card', !(await page.locator('.tip').isVisible()));
-check('sound is running after a touch', await state(() => window.biscuit.audioState?.() === 'running'));
+check('sound is running after a touch', await state(() => window.bescuit.audioState?.() === 'running'));
 
 // ---- Kiln ----
 
 await tapOn('.bottom .main');
 await ready();
 check('next goes from the shop to the kiln', await inPlace('kiln'));
+check('six dice to choose from, and baking waits for one', await state(() => window.bescuit.run.shop.dice.length === 6) && await page.locator('.bottom .fire').isDisabled());
 await tap(await spot('kiln', 1));
 await page.waitForTimeout(900);
+check('with a die inside, baking is the button that lights up', await page.locator('.bottom .fire').isEnabled() && await page.locator('.bottom .main').count() === 1);
 await tapOn('.recipes button:nth-child(2)');
 await tapOn('.swatches button:last-child');
 await page.screenshot({ path: '.shots/touch-kiln.png' });
-const shown = await state(() => { const b = window.biscuit; return b.run.bag.find((d) => d.uid === b.kiln.inside).colors.length; });
-await tapOn('.bottom .quiet');
+const shown = await state(() => { const b = window.bescuit; return b.run.bag.find((d) => d.uid === b.kiln.inside).colors.length; });
+await tapOn('.bottom .fire');
 await ready();
 await page.waitForTimeout(2500);
-check('baking adds the chosen colour to the die', shown === 1 && await state(() => { const b = window.biscuit; return b.run.bag.find((d) => d.uid === b.kiln.inside).colors.length === 2; }));
-check('only one die per visit', await page.locator('.bottom .quiet').isDisabled());
+check('baking adds the chosen colour to the die', shown === 1 && await state(() => { const b = window.bescuit; return b.run.bag.find((d) => d.uid === b.kiln.inside).colors.length === 2; }));
+check('only one die per visit, and then the way on lights up', await page.locator('.bottom .fire').count() === 0 && await page.locator('.bottom .main').innerText() === 'Siguiente');
 await tapOn('.bottom .main');
 await ready();
-check('next goes from the kiln to the round', await inPlace('table') && await state(() => window.biscuit.run.round === 2));
+check('next goes from the kiln to the round', await inPlace('table') && await state(() => window.bescuit.run.round === 2));
 
 // ---- Table ----
 
-await state(() => { window.biscuit.run.target = 9999; });
+await state(() => { window.bescuit.run.target = 9999; });
 const cdp = await context.newCDPSession(page);
 const from = await spot('die', 0);
 const to = await spot('cell', 0);
@@ -125,17 +194,17 @@ for (let k = 1; k <= 8; k++) {
 }
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await page.waitForTimeout(900);
-check('dragging a die with the finger places it', await state(() => window.biscuit.run.board.cells[0]?.uid === window.biscuit.run.hand[0].uid));
+check('dragging a die with the finger places it', await state(() => window.bescuit.run.board.cells[0]?.uid === window.bescuit.run.hand[0].uid));
 await tap(await spot('die', 1));
 await tap(await spot('cell', 1));
-check('tapping a die and a cell places it', await state(() => window.biscuit.run.board.cells[1]?.uid === window.biscuit.run.hand[1].uid));
+check('tapping a die and a cell places it', await state(() => window.bescuit.run.board.cells[1]?.uid === window.bescuit.run.hand[1].uid));
 await tapOn('.bottom .main');
 await ready();
 
-const greys = () => state(() => { const { run, table } = window.biscuit; return [0, 1].map((i) => table.dice.get(run.board.cells[i].uid).grey); });
+const greys = () => state(() => { const { run, table } = window.bescuit; return [0, 1].map((i) => table.dice.get(run.board.cells[i].uid).grey); });
 check('fired dice are grey', (await greys()).every(Boolean));
 await state(() => {
-  const { run, table } = window.biscuit;
+  const { run, table } = window.bescuit;
   run.specials = [['kiln', 0, 1], ['bud', 2, 2], ['pick', 0, 'left']].map(([id, face, value], i) => ({ uid: 700 + i, id, face, value, used: false }));
   table.settle(run);
 });
@@ -151,19 +220,19 @@ check('taking it back turns it grey again', (await greys()).every(Boolean));
 await tap(await spot('special', 1));
 await tap(await spot('cell', 4));
 await page.waitForTimeout(900);
-check('Brote shows the copies it will leave', await state(() => window.biscuit.table.ghosts.size) === 2);
+check('Brote shows the copies it will leave', await state(() => window.bescuit.table.ghosts.size) === 2);
 await page.screenshot({ path: '.shots/touch-bud.png' });
 await tap(await spot('cell', 4));
 await tap(await spot('cell', 1));
 await page.waitForTimeout(700);
-check('one touch only aims the chisel', await state(() => window.biscuit.table.armed === 1 && Boolean(window.biscuit.run.board.cells[1])));
+check('one touch only aims the chisel', await state(() => window.bescuit.table.armed === 1 && Boolean(window.bescuit.run.board.cells[1])));
 await tap(await spot('cell', 1));
 await ready();
-check('the second touch breaks the die', await state(() => window.biscuit.run.board.cells[1] === null));
+check('the second touch breaks the die', await state(() => window.bescuit.run.board.cells[1] === null));
 
 // ---- Winning opens the next bag and level, and it stays open ----
 
-await state(() => { const { run } = window.biscuit; run.round = 16; run.target = 1; run.boss = null; });
+await state(() => { const { run } = window.bescuit; run.round = 16; run.target = 1; run.boss = null; });
 await tap(await spot('die', 0));
 await tap(await spot('cell', 5));
 await tapOn('.bottom .main');

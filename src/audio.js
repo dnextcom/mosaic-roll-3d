@@ -1,14 +1,17 @@
 // All sounds are synthesised: ceramic, stone and fire need no samples
 let ctx;
 let out;
-let muted = localStorage.getItem('biscuit.muted') === '1';
+const LOUDEST = 0.7;
+let volume = Number(localStorage.getItem('bescuit.sound') ?? 1);
 
-export const isMuted = () => muted;
+export const soundVolume = () => volume;
 export const audioState = () => ctx?.state;
-export function setMuted(value) {
-  muted = value;
-  localStorage.setItem('biscuit.muted', value ? '1' : '0');
-  if (out) out.gain.setTargetAtTime(value ? 0 : 0.7, ctx.currentTime, 0.05);
+// The music shares it. It does not exist until the first touch
+export const context = () => ctx;
+export function setSoundVolume(value) {
+  volume = value;
+  localStorage.setItem('bescuit.sound', String(value));
+  if (out) out.gain.setTargetAtTime(value * LOUDEST, ctx.currentTime, 0.05);
 }
 
 let noise;
@@ -16,12 +19,11 @@ export function unlock() {
   if (ctx) return ctx.state === 'running' ? undefined : ctx.resume();
   ctx = new AudioContext();
   out = ctx.createGain();
-  out.gain.value = muted ? 0 : 0.7;
+  out.gain.value = volume * LOUDEST;
   out.connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  sea();
   return undefined;
 }
 
@@ -60,24 +62,8 @@ function hiss(freq, q, volume, length, type = 'bandpass', attack) {
   return filter;
 }
 
-function sea() {
-  const source = ctx.createBufferSource();
-  source.buffer = noise;
-  source.loop = true;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 420;
-  const gain = ctx.createGain();
-  gain.gain.value = 0.022;
-  const swell = ctx.createOscillator();
-  const depth = ctx.createGain();
-  swell.frequency.value = 0.11;
-  depth.gain.value = 0.016;
-  swell.connect(depth).connect(gain.gain);
-  source.connect(filter).connect(gain).connect(out);
-  source.start();
-  swell.start();
-}
+// Nothing has to run while the game is out of sight
+document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else ctx?.resume(); });
 
 export const sound = {
   clack: (speed = 4) => {

@@ -1,4 +1,4 @@
-import { BOSSES, COMBOS, FINAL_ROUND, comboRound, comboValue } from '../core/catalog.js';
+import { COMBOS, FINAL_ROUND, bossText, comboRound, comboValue } from '../core/catalog.js';
 import { h, icon, num } from './dom.js';
 
 export const comboText = (id, value) => (COMBOS[id].kind === 'mult' ? `+${num(value)}×` : `+${num(value)}`);
@@ -36,16 +36,16 @@ export class Hud {
   play(run, { onEnd, onCombos, onMenu }) {
     const score = h('b.score');
     this.count(score, 'score', run.score);
-    const boss = run.boss && BOSSES[run.boss];
     this.top.replaceChildren(
       h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')),
       h('div.goal', {},
         h('div.goal-line', {}, score, h('span', {}, ` / ${num(run.target)}`)),
         h('div.bar', {}, h('i', { style: `width:${Math.min(100, (run.score / run.target) * 100)}%` })),
         h('small', {}, `Ronda ${run.round}${run.round <= FINAL_ROUND ? ` de ${FINAL_ROUND}` : ''}`),
-        boss && h('small.boss', {}, boss.text)),
+        run.boss && h('small.boss', {}, bossText(run.boss, run.bossColor))),
       this.gold(run),
     );
+    this.bottom.classList.remove('panel');
     this.sum = h('div.sum');
     this.button = h('button.main', { onclick: onEnd }, 'Puntuar');
     this.bottom.replaceChildren(
@@ -81,6 +81,7 @@ export class Hud {
   // Any place that is not the board. Without a run there is no gold nor pause
   station(run, title, buttons, onMenu, extra = null) {
     this.closeTip();
+    this.bottom.classList.toggle('panel', Boolean(extra));
     this.sum = this.button = null;
     this.top.replaceChildren(onMenu ? h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')) : h('span'), h('h1', {}, title), run ? this.gold(run) : h('span'));
     this.bottom.replaceChildren(...[extra, h('div.row', {}, buttons)].filter(Boolean));
@@ -134,13 +135,26 @@ export class Hud {
   closeTip() { this.over.querySelector('.tip')?.remove(); }
 
   screen({ title, lines = [], actions, big = false }) {
+    this.clear();
     this.over.replaceChildren(
       h(`section.screen${big ? '.big' : ''}`, {},
         h('h1', {}, title),
         lines.map((l) => h('p', {}, l)),
-        h('div.stack', {}, actions.map((a) => h(`button${a.quiet ? '.quiet' : '.main'}`, { onclick: () => { if (!a.stay) this.close(); a.run(); } }, a.label)))),
+        // Two in the same row go in a list of their own
+        h('div.stack', {}, actions.map((a) => (Array.isArray(a) ? h('div.row', {}, a.map((b) => this.choice(b))) : this.choice(a))))),
     );
   }
+
+  choice(a) { return h(`button${a.quiet ? '.quiet' : '.main'}`, { onclick: () => { if (!a.stay) this.close(); a.run(); } }, a.label); }
+
+  middleOf(selector) {
+    const { left, top, width, height } = this.root.querySelector(selector).getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  }
+
+  lookAtGoal(on) { this.top.querySelector('.goal')?.classList.toggle('look', on); }
+
+  buttonPoint() { return this.middleOf('.bottom .main'); }
 
   hint(text) {
     this.over.querySelector('.hint')?.remove();

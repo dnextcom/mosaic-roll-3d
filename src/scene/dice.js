@@ -37,7 +37,8 @@ export class Die extends THREE.Group {
     if (this.special) this.buildSpecial();
     else {
       this.skin = new Skin();
-      const material = new THREE.MeshStandardMaterial({ map: this.skin.map, normalMap: this.skin.normalMap, emissive: '#ffb765', emissiveIntensity: 0 });
+      const material = new THREE.MeshStandardMaterial({ map: this.skin.map, normalMap: this.skin.normalMap, emissiveIntensity: 0 });
+      material.userData.rest = material.color.clone();
       const mesh = new THREE.Mesh(bodyGeometry(), material);
       mesh.castShadow = mesh.receiveShadow = true;
       this.materials.push(material);
@@ -56,6 +57,7 @@ export class Die extends THREE.Group {
       o.castShadow = o.receiveShadow = true;
       o.material = o.material.clone();
       o.material.userData.glow = { color: o.material.emissive.clone(), intensity: o.material.emissiveIntensity };
+      o.material.userData.rest = o.material.color.clone();
       this.materials.push(o.material);
     });
     this.add(body);
@@ -107,21 +109,20 @@ export class Die extends THREE.Group {
       m.metalness = grey ? 0 : metalness;
       m.roughness = grey ? 0.95 : roughness;
       m.color.copy(grey ? FIRED : color);
+      m.userData.rest.copy(m.color);
       m.emissive.copy(m.userData.glow.color);
       m.emissiveIntensity = grey ? 0 : m.userData.glow.intensity;
     }
   }
 
-  setGlow(amount, color = '#ffb765') {
+  // Brighter in its own colours or, with heat, glowing in the one it is given
+  setGlow(amount, heat = null) {
     for (const m of this.materials) {
-      const rest = m.userData.glow;
-      if (rest && amount <= 0) {
-        m.emissive.copy(rest.color);
-        m.emissiveIntensity = this.grey ? 0 : rest.intensity;
-      } else {
-        m.emissive.set(color);
-        m.emissiveIntensity = amount;
-      }
+      const { glow, rest } = m.userData;
+      m.color.copy(rest).multiplyScalar(heat ? 1 : 1 + 3 * amount);
+      if (heat) m.emissive.set(heat);
+      else if (glow) m.emissive.copy(glow.color);
+      m.emissiveIntensity = heat ? amount : glow && !this.grey ? glow.intensity : 0;
     }
   }
 

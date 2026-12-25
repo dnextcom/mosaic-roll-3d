@@ -70,16 +70,18 @@ class Glb:
         return sum(self.json['accessors'][p['indices']]['count'] // 3
                    for n in self.meshes() for p in self.json['meshes'][self.nodes[n]['mesh']]['primitives'])
 
+    def image(self, i):
+        view = self.json['bufferViews'][self.json['images'][i]['bufferView']]
+        start = view.get('byteOffset', 0)
+        return Image.open(io.BytesIO(self.bin[start:start + view['byteLength']]))
+
     def picture(self, material):
         """Base colour of a material as linear RGB rows, its factor included."""
         pbr = self.json['materials'][material].get('pbrMetallicRoughness', {})
         factor = np.array(pbr.get('baseColorFactor', [1, 1, 1, 1])[:3])
         if 'baseColorTexture' not in pbr:
             return factor[None, None]
-        source = self.json['images'][self.json['textures'][pbr['baseColorTexture']['index']]['source']]
-        view = self.json['bufferViews'][source['bufferView']]
-        start = view.get('byteOffset', 0)
-        px = np.asarray(Image.open(io.BytesIO(self.bin[start:start + view['byteLength']])).convert('RGB')) / 255
+        px = np.asarray(self.image(self.json['textures'][pbr['baseColorTexture']['index']]['source']).convert('RGB')) / 255
         return np.where(px <= .04045, px / 12.92, ((px + .055) / 1.055) ** 2.4) * factor
 
     def probe(self, axis, sign, a, b):
@@ -111,7 +113,7 @@ class Glb:
                 weight = np.stack([u, v, w], -1)[row, best]
                 px = self.picture(prim['material'])
                 uv = (self.accessor(prim['attributes']['TEXCOORD_0'])[ids[best]] * weight[..., None]).sum(1) % 1
-                shade = px[(uv[:, 1] * px.shape[0]).astype(int), (uv[:, 0] * px.shape[1]).astype(int)]
+                shade = px[(uv[:, 1] * px.shape[0]).astype(int) % px.shape[0], (uv[:, 0] * px.shape[1]).astype(int) % px.shape[1]]
                 if 'COLOR_0' in prim['attributes']:
                     tint = self.accessor(prim['attributes']['COLOR_0'])
                     tint = tint[:, :3] / (np.iinfo(tint.dtype).max if tint.dtype.kind == 'u' else 1)
@@ -300,10 +302,141 @@ def chisel(g):
     check('tip centred', near(tip.mean(0)[[0, 2]], [0, 0], .02))
 
 
+LUMA = np.array([.2126, .7152, .0722])
+
+
+def frugal(rule, side):
+    """What surrounds the game is drawn all the time: small pictures without alpha, few materials, shade painted in."""
+    def checks(g):
+        pictures = [g.image(i) for i in range(len(g.json.get('images', [])))]
+        count = len(g.json.get('materials', []))
+        check(f'JPEG up to {side} px, two materials at most', count <= 2 and all(p.format == 'JPEG' and max(p.size) <= side for p in pictures),
+              f"{count} materials, {' '.join('x'.join(map(str, p.size)) for p in pictures)}")
+        prims = [p for n in g.meshes() for p in g.json['meshes'][g.nodes[n]['mesh']]['primitives']]
+        check('shade painted in', all('COLOR_0' in p['attributes'] for p in prims))
+        rule(g)
+    return checks
+
+
+def grid(x, z, nx, nz):
+    return [q.ravel() for q in np.meshgrid(np.linspace(-x, x, nx), np.linspace(-z, z, nz))]
+
+
+def calm(label, color, limit):
+    """Dice, text and shadows have to read on it, so it keeps its own light and dark close together."""
+    lo, hi = np.percentile(color @ LUMA, [2, 98]) + .05
+    check(label, hi / lo <= limit, f'contrast {hi / lo:.2f} <= {limit}')
+
+
+def side(g, x):
+    """Outline on the plane across X, sorted: whatever is set next to it has to share it."""
+    p = np.concatenate([g.points(n) for n in g.meshes()])
+    return np.unique(p[np.abs(p[:, 0] - x) < .0005][:, 1:].round(4), axis=0)
+
+
+def joins(label, a, b):
+    check(label, len(a) > 2 and a.shape == b.shape and near(a, b, .001), f'{len(a)} and {len(b)} points on the border')
+
+
+def likeness(light, step, least=1.5):
+    """Strongest correlation between a surface and itself moved some way: near 1 where a pattern repeats."""
+    h, w = light.shape
+    best = 0
+    for dz in range(h // 2 + 1):
+        for dx in range(-(w // 2), w // 2 + 1):
+            if np.hypot(dx, dz) * step >= least:
+                p, q = light[dz:, max(dx, 0):w + min(dx, 0)], light[:h - dz, max(-dx, 0):w - max(dx, 0)]
+                best = max(best, np.corrcoef(p.ravel(), q.ravel())[0, 1])
+    return best
+
+
 def table(g):
     a, b = g.bounds()
-    check('12 x 14 centred', near([a[0], b[0], a[2], b[2]], [-6, 6, -7, 7], .05), f'{a.round(3)} {b.round(3)}')
-    check('surface at 0', near(b[1], 0, .02), f'{b[1]:.3f}')
+    check('12 x 14 centred', near([a[0], b[0], a[2], b[2]], [-6, 6, -7, 7]), f'{a.round(3)} {b.round(3)}')
+    x, z = grid(2.6, 4.4, 27, 45)
+    # Four samples around every point, so that only what the eye can tell apart counts as a repeat
+    seen = [g.probe(1, 1, x + dx, z + dz) for dx in (-.045, .055) for dz in (-.055, .045)]
+    height, color = np.mean([q[0] for q in seen], 0), np.mean([q[1] for q in seen], 0)
+    check('surface at 0, level under the game', near(b[1], 0, .002) and near(height, 0, .008), f'{height.min():.4f} to {b[1]:.4f}')
+    mean = color.mean(0)
+    check('light warm lime', mean @ LUMA > .5 and mean[0] > mean[1] > mean[2] > .5 * mean[0], f'{mean.round(2)}')
+    calm('calm', color, 1.45)
+    same = likeness((color @ LUMA).reshape(45, 27), .2)
+    check('no obvious repeat', same < .5, f'likeness {same:.2f} < 0.5')
+    t = np.linspace(-1, 1, 60)
+    rim = g.probe(1, 1, np.concatenate([5.86 * t, 5.86 * t, 0 * t - 5.86, 0 * t + 5.86]), np.concatenate([0 * t - 6.86, 0 * t + 6.86, 6.86 * t, 6.86 * t]))[1]
+    check('terracotta edge all around', np.mean(rim[:, 0] > 1.6 * rim[:, 1]) > .85, f'{np.mean(rim[:, 0] > 1.6 * rim[:, 1]):.2f} of it')
+
+
+def band(g):
+    a, b = g.bounds()
+    check('2.4 x 0.6 centred, top at 0.03', near([a[0], b[0], a[2], b[2], b[1]], [-1.2, 1.2, -.3, .3, .03], .003) and a[1] <= 0, f'{a.round(3)} {b.round(3)}')
+    joins('joins itself along X', side(g, -1.2), side(g, 1.2))
+    z = np.linspace(-.29, .29, 80)
+    ends = [g.probe(1, 1, 0 * z + s * 1.1985, z)[1] for s in (-1, 1)]
+    check('same colour at both ends', np.abs(ends[0] - ends[1]).mean() < .05, f'{np.abs(ends[0] - ends[1]).mean():.3f}')
+    red, green, blue = g.probe(1, 1, *grid(1.19, .28, 120, 30))[1].T
+    cobalt, ochre, white = np.mean(blue > 1.4 * red), np.mean((red > 2.2 * blue) & (red > .2)), np.mean((blue > .4) & (red > .5))
+    check('white, blue and a little ochre', white > .25 and .15 < cobalt < .6 and .01 < ochre < .2, f'white {white:.2f}, blue {cobalt:.2f}, ochre {ochre:.2f}')
+
+
+def rack_slot(g):
+    a, b = g.bounds()
+    check('0.95 x 1.06 centred, rim top at 0.07', near([a[0], b[0], a[2], b[2], b[1]], [-.475, .475, -.53, .53, .07], .003) and a[1] <= 0, f'{a.round(3)} {b.round(3)}')
+    bed = g.probe(1, 1, *square(.44, 21))[0]
+    check('recess 0.9 wide, bed at 0.01', near(bed, .01, .004), f'{bed.min():.3f} to {bed.max():.3f}')
+    t = np.linspace(-.45, .45, 19)
+    rim = g.probe(1, 1, np.concatenate([t, t, 0 * t - .472, 0 * t + .472]), np.concatenate([0 * t - .49, 0 * t + .49, t, t]))[0]
+    check('rim all around', near(rim, .07, .004), f'{rim.min():.3f} to {rim.max():.3f}')
+    joins('joins the next slot', side(g, -.475), side(g, .475))
+
+
+def rack_end(g):
+    a, b = g.bounds()
+    check('0.14 on +X, 1.06 deep, top at 0.07', near([a[0], b[0], a[2], b[2], b[1]], [0, .14, -.53, .53, .07], .003) and a[1] <= 0, f'{a.round(3)} {b.round(3)}')
+    edge = side(g, 0)
+    joins('joins the slot', edge, side(Glb('rack_slot'), .475))
+    # The same piece, turned round, closes the other end
+    joins('fits turned round', edge, np.unique(edge * [1, -1] + 0, axis=0))
+
+
+def mat(depth):
+    def rule(g):
+        box(g, [-2.45, 0, -depth / 2], [2.45, .02, depth / 2])
+        height, color = g.probe(1, 1, *grid(2.2, depth / 2 - .25, 45, 21))
+        check('level at 0.02 under the dice', near(height, .02, .003), f'{height.min():.4f} to {height.max():.4f}')
+        calm('straw without much contrast', color, 2.6)
+        mean = color.mean(0)
+        check('straw coloured', mean[0] > 1.15 * mean[1] and mean[1] > 1.4 * mean[2], f'{mean.round(2)}')
+    return rule
+
+
+def saucer(g):
+    a, b = g.bounds()
+    check('0.98 wide, standing at 0, centred, rim below 0.11', near([a[0], b[0], a[2], b[2], a[1]], [-.49, .49, -.49, .49, 0], .008) and .07 < b[1] < .11, f'{a.round(3)} {b.round(3)}')
+    x, z = square(.38, 31)
+    flat = np.hypot(x, z) <= .38
+    height, color = g.probe(1, 1, x[flat], z[flat])
+    check('flat centre 0.76 wide at 0.04', near(height, .04, .002), f'{height.min():.4f} to {height.max():.4f}')
+    calm('calm in the middle', color[np.hypot(x, z)[flat] < .32], 1.7)
+    t = np.linspace(0, 2 * np.pi, 180)
+    rim = np.concatenate([g.probe(1, 1, r * np.cos(t), r * np.sin(t))[1] for r in (.41, .435, .46)])
+    check('painted blue around', .15 < np.mean(rim[:, 2] > 1.25 * rim[:, 0]) < .8, f'{np.mean(rim[:, 2] > 1.25 * rim[:, 0]):.2f} of the rim')
+
+
+def cloth(g):
+    a, b = g.bounds()
+    check('1.9 x 1.15 centred, lying at 0, below 0.05', near([a[0], b[0], a[2], b[2], a[1]], [-.95, .95, -.575, .575, 0]) and b[1] < .05, f'{a.round(3)} {b.round(3)}')
+
+
+def standing(wide, low, high, deep=None):
+    """Props stand at 0, centred, though a leaf may stick out. low and high bound how tall they are."""
+    def rule(g):
+        a, b = g.bounds()
+        size = b - a
+        check('standing at 0, centred', near(a[1], 0) and near((a + b)[[0, 2]] / 2, [0, 0], .06), f'{a.round(3)} {b.round(3)}')
+        check(f'{wide} wide, {low} to {high} tall', near(size[0], wide, .03) and low <= size[1] <= high and size[2] <= (deep or wide) + .02, f'{size.round(3)}')
+    return rule
 
 
 def patio(g):
@@ -342,6 +475,14 @@ def stall(g):
         check('about 5 wide, standing at 0', 4.6 < b[0] - a[0] < 5.6 and near(a[1], 0, .03), f'{a.round(2)} {b.round(2)}')
         for n in names:
             print('      ', n, g.world[n][:3, 3].round(3))
+    if has(g, ['niche', 'niche_left', 'niche_right']):
+        for n, side in (('niche_left', -1), ('niche_right', 1)):
+            pivot, (lo, hi) = g.world[n][:3, 3], g.bounds(n)
+            check(f'{n} turns on its outer edge', near(pivot[0], (lo if side < 0 else hi)[0], .05), f'pivot {pivot.round(3)} from {lo.round(2)} to {hi.round(2)}')
+            t = g.nodes[n].get('extras', {}).get('open', 0)
+            p = g.points(n) - pivot
+            wide = p @ np.array([[np.cos(t), 0, np.sin(t)], [0, 1, 0], [-np.sin(t), 0, np.cos(t)]]).T + pivot
+            check(f'{n} opens towards the player, clear of the niche', side * t > 1.6 and wide[:, 2].min() > lo[2] - .05 and (side * wide[:, 0]).min() > .7, f'open {t:.2f}')
 
 
 CHECKS = {
@@ -352,8 +493,17 @@ CHECKS = {
                                                  'colossus', 'mult', 'pick', 'merchant', 'brush')},
     **{f'bag_{k}': (bag, 6000) for k in ('classic', 'saffron', 'even', 'relics')},
     'lock': (lock, 1200), **{f'level_{k}': (level, 900) for k in range(6)},
-    'kiln': (kiln, 15000), 'stall': (stall, 15000), 'table': (table, 5000), 'patio': (patio, 20000),
+    'kiln': (kiln, 15000), 'stall': (stall, 15000), 'patio': (patio, 20000),
 }
+# The table and everything set on it
+SETTING = {
+    'table': (frugal(table, 512), 2000), 'band': (frugal(band, 512), 600), 'rack_slot': (frugal(rack_slot, 256), 400), 'rack_end': (frugal(rack_end, 256), 200),
+    'mat_1': (frugal(mat(1.35), 512), 1500), 'mat_2': (frugal(mat(2.55), 512), 1500), 'saucer': (frugal(saucer, 256), 900), 'cloth': (frugal(cloth, 256), 1200),
+    'lemons': (frugal(standing(1.6, .5, 1.1), 512), 4500), 'jug': (frugal(standing(1.1, 1.49, 1.51), 256), 2200),
+    'olives': (frugal(standing(.9, .12, .4), 256), 2600), 'branch': (frugal(standing(2.6, .05, .35), 256), 2600),
+    'shells': (frugal(standing(.9, .05, .35), 256), 1800),
+}
+CHECKS |= SETTING
 
 total = 0
 for name in sys.argv[1:] or CHECKS:
@@ -367,12 +517,14 @@ for name in sys.argv[1:] or CHECKS:
     total += g.size
     print(f'{name}: {g.size / 1024:.0f} KB, {g.triangles()} tris, {len(g.json.get("images", []))} images')
     check('triangle budget', g.triangles() <= limit, f'<= {limit}')
-    outward(g, ('kiln_embers', 'patio', 'sea', 'sky'))  # open sheets, checked by eye
+    outward(g, ('kiln_embers', 'niche', 'patio', 'sea', 'sky'))  # open sheets, checked by eye
     rule(g)
 if not sys.argv[1:]:
     print('models')
     strays = sorted({f[:-4] for f in os.listdir(MODELS) if f.endswith('.glb')} - set(CHECKS))
     check('nothing outside the contract', not strays, ' '.join(strays))
     check('whole set under 10 MB', total < 10 * 1048576)
+    setting = sum(os.path.getsize(os.path.join(MODELS, n + '.glb')) for n in SETTING if os.path.exists(os.path.join(MODELS, n + '.glb')))
+    check('table and its setting under 2.6 MB', setting < 2.6 * 1048576, f'{setting / 1048576:.2f} MB')
 print(f'total {total / 1048576:.2f} MB, {results.count(False)} failed of {len(results)}')
 sys.exit(results.count(False) > 0)

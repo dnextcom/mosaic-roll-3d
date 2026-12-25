@@ -7,11 +7,15 @@ export const ease = {
 
 const active = new Set();
 export const clock = { speed: 1 };
+// The stage sleeps when nothing changes. Whoever changes something without a tween has to wake it up
+export const loop = { wake() {} };
+export const isMoving = () => active.size > 0;
 
 // Runs step(0..1) over the given seconds and resolves at the end
 export function tween(seconds, step, curve = ease.out) {
   return new Promise((resolve) => {
     active.add({ time: 0, seconds: Math.max(seconds, 1e-4), step, curve, resolve });
+    loop.wake();
   });
 }
 export const wait = (seconds) => tween(seconds, () => {});

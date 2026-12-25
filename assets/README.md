@@ -16,10 +16,16 @@ Look: realistic and restrained. Glazed ceramic, terracotta, olive wood, lime was
 | `frame_edge.glb`, `frame_corner.glb` | board frame, 0.35 wide. Edge is 1 long, centred on its inner side at the origin, extending to +Z. Corner has its inner corner at the origin, extending to +X +Z |
 | `plaque.glb` | blank azulejo 1x0.08x1, centred, top face mesh `face` with 0-1 UVs, rest `body` |
 | `chisel.glb` | 1.6 long, tip at the origin, handle towards +Y |
-| `table.glb` | tabletop, surface at y=0, 12 wide (X) by 14 deep (Z), centred |
+| `table.glb` | tabletop of lime-washed masonry with a terracotta edge, surface at y=0, 12 wide (X) by 14 deep (Z), centred. Calm: everything is played on it |
+| `band.glb` | strip of azulejos set in the table: 2.4 long (X), 0.6 deep (Z), centred, top at y=0.03, seamless when repeated along X |
+| `rack_slot.glb`, `rack_end.glb` | the shelf for the owned azulejos. Slot: 0.95 wide (X) by 1.06 deep (Z), centred, rim top at y=0.07, recess 0.9 by 0.9 with its bed of combed mortar at y=0.01. Joins the next slot seamlessly. End: 0.14 wide, its inner side at x=0, extending to +X |
+| `mat_1.glb`, `mat_2.glb` | woven esparto mats where the hand of dice rolls: 4.9 by 1.35 and 4.9 by 2.55, centred, top at y=0.02 |
+| `saucer.glb` | small glazed plate for a unique die: 0.98 wide, centred, flat centre 0.76 wide at y=0.04, rim below y=0.11 |
+| `cloth.glb` | folded linen cloth where the chisels rest: 1.9 (X) by 1.15 (Z), centred, below y=0.05 |
+| `lemons.glb`, `jug.glb`, `olives.glb`, `branch.glb`, `shells.glb` | what is around the game, standing at y=0 and centred: bowl of lemons 1.6 wide, glazed jug 1.1 wide and 1.5 tall, small dish of olives 0.9 wide, cut olive branch 2.6 long (X) lying flat, three sea shells within 0.9 |
 | `patio.glb` | backdrop behind the table (z < -7): wall, arch, pots, olive branches, sea |
 | `kiln.glb` | nodes `kiln_body`, `kiln_door` (pivot on the hinge), `kiln_embers`, `kiln_tray`, empties `slot_a`, `slot_b`, `slot_out`. About 5 wide, mouth facing +Z, standing at y=0 |
-| `stall.glb` | shop stall facing +Z, standing at y=0, about 5 wide, empties `tile_0..2`, `combo_0..2`, `special_0`, `chisel_0` |
+| `stall.glb` | shop of lime-washed masonry facing +Z, standing at y=0: 5.3 wide, 5.8 tall, from z=-1.5 to z=1.65. Three steps, each further back and higher than the one below, so that from the camera (30 degrees down) none hides another. Lower rack for the combo cards, sloping 52 degrees, empties `combo_0..2` at x=-1.62, 0, 1.62 (cards 1.15 wide). Middle rack for the azulejos, sloping 62 degrees, empties `tile_0..2` at the same x (tiles 1.35 wide). Top shelf at y=3.82 with an arched niche 1.56 wide and 1.58 tall, node `niche` with a material of its own that the game lights up, empty `special_0` on its floor. Nodes `niche_left` and `niche_right` are its shutters, pivot on their hinges, exported closed; adding the custom property `open` to `rotation.y` opens them against the wall. On the right a hook, empty `chisel_0`, where the end of the chisel hangs |
 
 `assets/tiles/<tile id>.svg`: art of each azulejo, 512x512, plus `cell.svg` for the board floor.
 

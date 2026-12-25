@@ -78,6 +78,9 @@ describe('dados grises', () => {
     near(scoreBoard(b).mult, 1);
     near(scoreBoard(b, tiles('livingGlaze')).mult, 1.4);
   });
+  test('Esmalte vivo admite un gris por combo de color, no dos', () => {
+    near(scoreBoard(board('1b* 3b* 6b', '. . .'), tiles('livingGlaze')).mult, 1);
+  });
 });
 
 describe('colores y panel', () => {
@@ -108,6 +111,10 @@ describe('recetas del horno', () => {
   test('Esmalte eterno sigue puntuando después de usado', () => {
     const b = baked(board('5b* . .', '. . 1c'), 0, 'eternal');
     assert.equal(scoreBoard(b).total, 6);
+  });
+  test('Eco numérico repite parejas, tríos y escaleras, pero no la línea llena ni el panel', () => {
+    const r = scoreBoard(baked(board('4b 4c 4s'), 0, 'numberEcho'));
+    assert.deepEqual(r.combos.filter((c) => c.echo).map((c) => c.id), ['trio']);
   });
   test('los ecos repiten el combo', () => {
     assert.equal(scoreBoard(baked(board('4b 4c .', '. . .'), 0, 'numberEcho')).total, 8 + 6 + 6);
@@ -140,16 +147,18 @@ describe('dados únicos', () => {
     const r = scoreBoard(put(board('. 4b .', '. . .'), 0, unique('twin', 2)));
     assert.ok(combos(r).includes('r0:straight'));
   });
-  test('Brote deja copias grises en los huecos vecinos, no en los rotos', () => {
-    const b = put(board('. . .', '. . .'), 0, unique('bud', 2));
-    b.broken = [1];
+  test('Brote deja una copia gris a cada lado, no en los huecos rotos', () => {
+    const b = put(board('. . .', '. . .'), 1, unique('bud', 2));
+    b.broken = [2];
     const r = scoreBoard(b);
-    assert.equal(r.view[3].copy, true);
-    assert.equal(r.view[1], null);
+    assert.equal(r.view[0].copy, true);
+    assert.deepEqual([r.view[2], r.view[4]], [null, null]);
+    assert.equal(r.steps.find((s) => s.id === 'bud').points, 3);
   });
   test('Pico rompe solo dados que ya eran grises', () => {
     const r = scoreBoard(put(board('5b* . 4c', '. 2b* .'), 1, unique('pick', 'cross')));
     assert.deepEqual([...r.broken].sort(), [0, 4]);
+    assert.equal(r.steps.find((s) => s.id === 'pick').points, 30);
   });
   test('Brocha pinta y Vitral vuelve multicolor', () => {
     near(scoreBoard(put(board('1b 3c .', '. . .'), 2, unique('brush', 'row:clay'))).mult, 1.4);
@@ -178,16 +187,44 @@ describe('azulejos', () => {
     assert.ok(last.mult > first.mult);
     assert.deepEqual(last.steps.filter((s) => s.type === 'tile').map((s) => s.uid), [100, 101]);
   });
+  test('Filigrana menuda dobla cuando en el tablero solo hay 1, 2 y 3', () => {
+    near(scoreBoard(board('1b . 3c', '. . .'), tiles('filigree')).mult, 2);
+    near(scoreBoard(board('1b . 4c', '. . .'), tiles('filigree')).mult, 1);
+    near(scoreBoard(board('1b . 3c', '. 6e* .'), tiles('filigree')).mult, 1);
+  });
   test('Estrella nazarí pide un combo de números y otro de color', () => {
     near(scoreBoard(board('1b 3b 6b', '. . .'), tiles('nasridStar')).mult, 1.4);
     near(scoreBoard(board('3b 3b 6b', '. . .'), tiles('nasridStar')).mult, 1.4 * 1.3);
   });
 });
 
-// Random plays scored by the engine of the game these pieces come from, with every unique die, recipe, tile
-// and special cell. It leaves out what works differently here on purpose: Eco cromático now counts before the
-// tiles that multiply, Estrella nazarí no longer accepts a plain full line as its number combo, and a
-// Mercader showing a 1 is not an ace
+describe('jefes', () => {
+  test('El eclipse vuelve grises los dados de un color, que siguen formando combos', () => {
+    const b = board('4b 4b 4b', '1c . .');
+    const r = scoreBoard(b, { boss: 'eclipse', bossColor: 'cobalt' });
+    assert.deepEqual(r.view.slice(0, 4).map((v) => v.grey), [true, true, true, false]);
+    assert.deepEqual(combos(r, 'r0'), ['line', 'trio']);
+    assert.equal(r.points, 1 + 12 + 3 + 3);
+    near(r.mult, 1);
+  });
+  test('El eclipse no toca a los multicolor, y Ascua despierta a los eclipsados', () => {
+    const b = put(board('4b . .', '. . .'), 1, unique('kiln', 1));
+    assert.deepEqual(scoreBoard(b, { boss: 'eclipse', bossColor: 'cobalt' }).view.slice(0, 2).map((v) => v.grey), [false, false]);
+  });
+  test('en La balanza los números impares no suman', () => {
+    assert.equal(scoreBoard(board('4b . 5c', '. . .'), { boss: 'balance' }).points, 4);
+    assert.equal(scoreBoard(put(board('. . .', '. . .'), 0, unique('twin', 2)), { boss: 'balance' }).points, 2);
+  });
+  test('en El peaje cada dado nuevo cuesta 1 de oro', () => {
+    assert.equal(scoreBoard(board('4b* 4c 1b', '. . .'), { boss: 'toll' }).gold, -2);
+  });
+});
+
+// Random plays scored by the engine of the game these pieces come from, with its unique dice, recipes, tiles
+// and special cells. It leaves out what works differently here on purpose: Eco cromático now counts before the
+// tiles that multiply, Estrella nazarí no longer accepts a plain full line as its number combo, a Mercader
+// showing a 1 is not an ace, and Brote, Pico, Eco numérico, Esmalte vivo, Filigrana menuda, Bisel de
+// esquina and Columnata have been balanced
 describe('fidelidad con el juego original', () => {
   const plays = JSON.parse(readFileSync(new URL('./fixtures/legacy-plays.json', import.meta.url)));
   test(`${plays.length} jugadas puntúan lo mismo`, () => {

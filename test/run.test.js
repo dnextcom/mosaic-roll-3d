@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
-import { ALL_COLORS, BAGS, CELLS, RECIPES, SPECIALS, STAGES, TILES, comboRound, levelRules } from '../src/core/catalog.js';
+import { ALL_COLORS, BAGS, BOSSES, CELLS, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelRules } from '../src/core/catalog.js';
 
 const start = (seed = 1, options) => game.createRun(seed, options);
 const own = (run, ...ids) => ids.forEach((id) => run.tiles.push({ uid: 900 + run.tiles.length, id }));
@@ -48,6 +48,9 @@ describe('bolsas', () => {
     const run = start(1, { bag: 'relics' });
     assert.equal(new Set(run.specials.map((s) => s.id)).size, 3);
     assert.ok(run.bag.every((d) => d.colors[0] === 'marble' && d.faces.join() === '1,2,3,4,5,6'));
+  });
+  test('las bolsas que se abren después piden algo más', () => {
+    for (const bag of ['saffron', 'even', 'relics']) assert.ok(start(1, { bag }).target > start(1).target * 1.02);
   });
   test('cada ronda llega un dado más de la misma bolsa', () => {
     for (const bag of Object.keys(BAGS)) {
@@ -250,6 +253,19 @@ describe('dados únicos', () => {
     assert.equal(run.board.cells[0], null);
     assert.ok(run.board.cells[2].used);
   });
+  test('la marca de Impronta dura hasta que crece el tablero', () => {
+    const run = start();
+    unique(run, 'imprint', 'gold');
+    run.target = 1;
+    game.place(run, 500, 2);
+    fillHand(run);
+    game.endTurn(run);
+    game.nextRound(run);
+    assert.deepEqual(run.board.mods[2], { id: 'gold' });
+    for (let i = 0; i < 3; i++) { toShop(run); game.nextRound(run); }
+    assert.equal(run.round, 5);
+    assert.ok(run.board.mods.every((m) => !m));
+  });
   test('Impronta desaparece y graba su casilla', () => {
     const run = start();
     run.target = 9999;
@@ -305,6 +321,67 @@ describe('progresión', () => {
     game.nextRound(run);
     assert.equal(run.round, 17);
     assert.ok(run.target > 0);
+  });
+});
+
+describe('jefes', () => {
+  // A run standing in a special round of the given kind
+  const against = (boss, { seed = 1, bag, round = 8, tiles = [], color = 'cobalt' } = {}) => {
+    const run = start(seed, { bag });
+    own(run, ...tiles);
+    Object.assign(run, { round: round - 1, phase: 'shop', nextBoss: boss, nextColor: color });
+    game.nextRound(run);
+    run.target = 9999;
+    return run;
+  };
+  test('no se repite ninguno de los dos últimos, y cada bolsa evita los que no van con ella', () => {
+    for (const bag of Object.keys(BAGS)) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const run = start(seed, { bag });
+        const faced = [];
+        for (let i = 0; i < 15; i++) { if (run.boss) faced.push(run.boss); toShop(run); game.nextRound(run); }
+        assert.equal(new Set(faced.slice(0, 3)).size, faced.slice(0, 3).length);
+        for (const id of faced) assert.ok(!(BOSSES[id].avoid ?? []).includes(bag), `${id} en ${bag}`);
+        assert.notEqual(faced[0], 'slumber');
+      }
+    }
+  });
+  test('El eclipse anuncia su color', () => {
+    const run = against('eclipse', { color: 'clay' });
+    assert.equal(run.bossColor, 'clay');
+    assert.equal(bossText('eclipse', 'clay'), 'Los dados rojos cuentan como grises');
+    assert.equal(bossText('eclipse'), 'Los dados de un color cuentan como grises');
+  });
+  test('La mano corta reparte un dado menos', () => {
+    assert.equal(against('few').hand.length, STAGES[1].hand - 1);
+  });
+  test('La grieta rompe un hueco vacío al empezar y otro en cada turno', () => {
+    const run = against('broken');
+    assert.equal(run.board.broken.length, 1);
+    fillHand(run);
+    game.endTurn(run);
+    assert.equal(run.board.broken.length, 2);
+    assert.ok(run.board.broken.every((i) => !run.board.cells[i]));
+  });
+  test('El sueño del sultán duerme dos azulejos distintos cada turno', () => {
+    const run = against('slumber', { tiles: ['aces', 'sixes', 'corners', 'midas'] });
+    assert.equal(run.asleep.length, 2);
+    assert.equal(game.awake(run).length, 2);
+    const slept = new Set();
+    for (let seed = 1; seed < 12; seed++) against('slumber', { seed, tiles: ['aces', 'sixes', 'corners', 'midas'] }).asleep.forEach((uid) => slept.add(uid));
+    assert.equal(slept.size, 4);
+  });
+  test('un azulejo dormido no hace nada', () => {
+    const run = against('slumber', { tiles: ['corners'] });
+    game.place(run, run.hand[0].uid, 0);
+    assert.ok(!game.preview(run).steps.some((s) => s.type === 'tile'));
+  });
+  test('El peaje cobra, pero nunca deja el oro en negativo', () => {
+    const run = against('toll');
+    run.gold = 2;
+    fillHand(run);
+    game.endTurn(run);
+    assert.equal(run.gold, 0);
   });
 });
 
@@ -370,13 +447,46 @@ describe('tienda', () => {
     assert.ok(game.buyCombo(run, 0));
     assert.equal(run.levels[id], 2);
   });
-  test('un dado único va a la bandeja, sin repetidos', () => {
+  test('un dado único aparece pocas veces, y cambiar la tienda no lo trae', () => {
+    let seen = 0;
+    let visits = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = start(seed);
+      for (let round = 0; round < 6; round++) {
+        toShop(run);
+        const { special } = run.shop;
+        visits++;
+        if (special) seen++;
+        run.gold = 50;
+        game.refreshShop(run);
+        assert.deepEqual(run.shop.special, special);
+        game.nextRound(run);
+      }
+    }
+    assert.ok(seen / visits > 0.25 && seen / visits < 0.5, `${seen} de ${visits}`);
+  });
+  test('nunca faltan más de cuatro visitas seguidas', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = start(seed);
+      let dry = 0;
+      for (let round = 0; round < 12; round++) {
+        toShop(run);
+        dry = run.shop.special ? 0 : dry + 1;
+        assert.ok(dry <= 4);
+        game.nextRound(run);
+      }
+    }
+  });
+  test('un dado único comprado va a la bandeja y no se vuelve a ofrecer', () => {
     const run = start();
     toShop(run);
     run.gold = 50;
+    run.shop.special = null;
+    assert.equal(game.buySpecial(run), false);
+    run.shop.special = { id: 'bud', price: 12, sold: false };
     assert.ok(game.buySpecial(run));
-    const { id } = run.specials[0];
-    for (let i = 0; i < 30; i++) { run.gold = 50; game.refreshShop(run); assert.notEqual(run.shop.special.id, id); }
+    assert.equal(run.specials[0].id, 'bud');
+    for (let i = 0; i < 12; i++) { game.nextRound(run); toShop(run); assert.notEqual(run.shop.special?.id, 'bud'); }
   });
 });
 
@@ -385,11 +495,23 @@ describe('horno', () => {
   const withRecipe = (recipe, options) => { const run = ready(1, options); run.shop.recipes = [recipe, 'gild']; return run; };
   const first = (run) => run.bag.find((d) => d.uid === run.shop.dice[0]);
 
-  test('cada visita ofrece dos recetas distintas y cuatro dados de la bolsa', () => {
+  test('cada visita ofrece dos recetas distintas y seis dados de la bolsa', () => {
     const run = ready();
     assert.equal(new Set(run.shop.recipes).size, 2);
     assert.ok(run.shop.recipes.every((id) => RECIPES[id]));
-    assert.equal(new Set(run.shop.dice).size, 4);
+    assert.equal(new Set(run.shop.dice).size, 6);
+  });
+  test('los tres dados más mejorados vuelven siempre, para seguir con ellos', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = start(seed);
+      [[0, { gild: 1 }], [3, { gild: 1, double: 1 }], [5, { wild: 2, eternal: 1 }], [8, { dye: 1, double: 1 }]].forEach(([i, baked]) => { run.bag[i].baked = baked; });
+      run.hand = [];
+      run.target = 0;
+      game.endTurn(run);
+      const back = [3, 5, 8].map((i) => run.bag[i].uid);
+      assert.ok(back.every((uid) => run.shop.dice.includes(uid)));
+      assert.equal(run.shop.dice.length, 6);
+    }
   });
   test('los dados que no has jugado entran seguro', () => {
     const run = start();
@@ -427,15 +549,15 @@ describe('horno', () => {
     const outside = run.bag.find((d) => !run.shop.dice.includes(d.uid));
     assert.equal(game.bake(run, outside.uid, 'double'), null);
   });
-  test('Talla sube o baja 2 todas las caras, entre 1 y 6, una sola vez', () => {
+  test('Talla sube o baja 3 todas las caras, entre 1 y 6, una sola vez', () => {
     const run = withRecipe('raise');
     first(run).faces = [1, 2, 3, 4, 5, 6];
-    assert.deepEqual(game.bake(run, first(run).uid, 'raise').faces, [3, 4, 5, 6, 6, 6]);
+    assert.deepEqual(game.bake(run, first(run).uid, 'raise').faces, [4, 5, 6, 6, 6, 6]);
     run.shop.baked = false;
     assert.equal(game.bake(run, first(run).uid, 'raise'), null);
     const low = withRecipe('lower');
     first(low).faces = [1, 2, 3, 4, 5, 6];
-    assert.deepEqual(game.bake(low, first(low).uid, 'lower').faces, [1, 1, 1, 2, 3, 4]);
+    assert.deepEqual(game.bake(low, first(low).uid, 'lower').faces, [1, 1, 1, 1, 2, 3]);
   });
   test('Añadir esmalte suma el color elegido y la segunda vez todos', () => {
     const run = withRecipe('dye');
