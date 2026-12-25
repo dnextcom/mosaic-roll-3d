@@ -12,7 +12,7 @@ export const targetFor = (round) => TARGETS[round - 1]
   ?? Math.round((TARGETS[TARGETS.length - 1] * ENDLESS_GROWTH ** (round - TARGETS.length)) / 10) * 10;
 
 const bossTarget = (run, round, boss) =>
-  Math.round((targetFor(round) * (BOSSES[boss]?.ease ?? 1) * levelRules(run.difficulty).target * (BAGS[run.bagId].target ?? 1)) / 5) * 5;
+  Math.round((targetFor(round) * (BOSSES[boss]?.ease ?? 1) * levelRules(run.difficulty, run.bagId).target * (BAGS[run.bagId].target ?? 1)) / 5) * 5;
 export function nextTarget(run) {
   const round = run.round + 1;
   return bossTarget(run, round, round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null);

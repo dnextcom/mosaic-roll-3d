@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
-import { ALL_COLORS, BAGS, BOSSES, CELLS, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelRules } from '../src/core/catalog.js';
+import { ALL_COLORS, BAGS, BOSSES, CELLS, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelChanges, levelRules } from '../src/core/catalog.js';
 
 const start = (seed = 1, options) => game.createRun(seed, options);
 const own = (run, ...ids) => ids.forEach((id) => run.tiles.push({ uid: 900 + run.tiles.length, id }));
@@ -67,6 +67,19 @@ describe('niveles de dificultad', () => {
     const target = (difficulty) => start(1, { difficulty }).target;
     assert.ok(Math.abs(target(1) - target(0) * 1.2) <= 2.5);
     assert.ok(Math.abs(target(4) - target(0) * 1.32) <= 2.5);
+  });
+  test('el último nivel de la bolsa del alfarero sube menos los objetivos, y lo dice', () => {
+    const target = (bag, difficulty) => start(1, { bag, difficulty }).target;
+    assert.ok(Math.abs(target('classic', 5) - target('classic', 0) * 1.15) <= 2.5);
+    for (const bag of ['saffron', 'even', 'relics']) assert.equal(target(bag, 5), target(bag, 4));
+    assert.ok(levelChanges('classic', 5).some((text) => text.startsWith('Objetivos +15%')));
+    assert.ok(levelChanges('classic', 4).some((text) => text.startsWith('Objetivos +32%')));
+    assert.ok(levelChanges('even', 5).some((text) => text.startsWith('Objetivos +32%')));
+  });
+  test('los cambios de un nivel incluyen los anteriores, con un solo aumento de objetivos', () => {
+    assert.deepEqual(levelChanges('classic', 0), ['Reglas normales']);
+    assert.equal(levelChanges('classic', 3).length, 3);
+    for (let level = 1; level < 6; level++) assert.equal(levelChanges('relics', level).filter((text) => text.startsWith('Objetivos')).length, 1);
   });
   test('desde el segundo hay casillas especiales y nunca en un hueco roto', () => {
     const count = (run) => run.board.mods.filter(Boolean).length;

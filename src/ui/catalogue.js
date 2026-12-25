@@ -43,7 +43,7 @@ const SECTIONS = {
   Bolsas: () => [
     ...Object.entries(BAGS).map(([id, b], i, all) => card(portrait({ model: `bag_${id}` }), b.name, i ? `${b.text}. Se abre al ganar con la ${all[i - 1][1].name}` : b.text)),
     h('li.note', {}, 'Cada bolsa tiene seis niveles. Ganar uno abre el siguiente, y sus cambios se suman.'),
-    ...LEVELS.map((l, i) => card(portrait({ model: `level_${i}` }), `${i + 1}. ${l.name}`, l.text)),
+    ...LEVELS.map((l, i) => card(portrait({ model: `level_${i}` }), `${i + 1}. ${l.name}`, i === LEVELS.length - 1 ? `${l.text}. Con la ${BAGS.classic.name}, objetivos +${Math.round((BAGS.classic.last - 1) * 100)}%` : l.text)),
   ],
 };
 

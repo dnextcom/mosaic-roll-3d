@@ -14,9 +14,10 @@ export const FACES = {
   marble: [1, 2, 3, 4, 5, 6],
 };
 
-// Each bag opens by winning a run with the one before it. target: how much more it asks for, as they score more easily
+// Each bag opens by winning a run with the one before it. target: how much more it asks for, as they score more easily.
+// last: rise of the targets in the last level, for the bag that has nothing special to make up for what it takes away
 export const BAGS = {
-  classic: { name: 'Bolsa del alfarero', text: 'Tres dados de cada color', colors: COLORS },
+  classic: { name: 'Bolsa del alfarero', text: 'Tres dados de cada color', colors: COLORS, last: 1.15 },
   saffron: { name: 'Bolsa de azafrán', text: 'Doce dados amarillos: monocolor fácil', colors: ['saffron'], target: 1.2 },
   even: { name: 'Bolsa par', text: 'Solo 2, 4 y 6: parejas fáciles, sin escaleras', colors: COLORS, faces: [2, 2, 4, 4, 6, 6], target: 1.1 },
   relics: { name: 'Tres reliquias', text: 'Tres dados únicos al azar y el resto de mármol', colors: ['marble'], relics: true, target: 1.2 },
@@ -32,8 +33,8 @@ export const LEVELS = [
   { name: 'Lapislázuli imperial', text: 'Objetivos +32% y hasta dos casillas especiales' },
   { name: 'Rubí del Sultán', text: '4 azulejos, 2 dados únicos y una sola receta' },
 ];
-export const levelRules = (level = 0) => ({
-  target: level >= 4 ? 1.32 : level >= 1 ? 1.2 : 1,
+export const levelRules = (level = 0, bag = null) => ({
+  target: (level >= 5 && BAGS[bag]?.last) || (level >= 4 ? 1.32 : level >= 1 ? 1.2 : 1),
   cells: level >= 4 ? 2 : level >= 1 ? 1 : 0,
   lean: level >= 2,
   bakePrice: level >= 3 ? 3 : 0,
@@ -41,6 +42,14 @@ export const levelRules = (level = 0) => ({
   specials: level >= 5 ? 2 : 3,
   recipes: level >= 5 ? 1 : 2,
 });
+
+// Everything that is different in a level. The fifth one replaces the targets of the second
+export function levelChanges(bag, level) {
+  const rise = Math.round((levelRules(level, bag).target - 1) * 100);
+  return LEVELS.slice(0, level + 1)
+    .filter((_, i) => (level ? i > 0 : true) && !(level >= 4 && i === 1))
+    .map(({ text }) => text.replace(/\+\d+%/, `+${rise}%`));
+}
 
 // Board and hand grow together so three turns can always fill the panel
 export const STAGES = [

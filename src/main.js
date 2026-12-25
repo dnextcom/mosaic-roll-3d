@@ -1,7 +1,7 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import * as game from './core/run.js';
-import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboValue, levelRules } from './core/catalog.js';
+import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboValue, levelChanges, levelRules } from './core/catalog.js';
 import { allows, createLesson, dealLesson, endLesson, lessonStep } from './core/lesson.js';
 import { openLevel, isBagOpen, readProgress, recordWin } from './core/progress.js';
 import { audioState, setSoundVolume, sound, soundVolume, unlock } from './audio.js';
@@ -149,12 +149,10 @@ function pickLevel(level, open) {
 
 function levelHud() {
   const { bag, level } = chosen;
-  // The fifth level replaces the target of the second one
-  const changes = LEVELS.slice(0, level + 1).filter((_, i) => (level ? i > 0 : true) && !(level >= 4 && i === 1));
   hud.station(null, BAGS[bag].name, [
     h('button.round-button', { onclick: openBags, 'aria-label': 'Volver a las bolsas' }, icon('left')),
     h('button.main', { onclick: askStart }, 'Empezar'),
-  ], null, h('div.levels', {}, h('h2', {}, `Nivel ${level + 1}. ${LEVELS[level].name}`), h('ul', {}, changes.map((l) => h('li', {}, l.text)))));
+  ], null, h('div.levels', {}, h('h2', {}, `Nivel ${level + 1}. ${LEVELS[level].name}`), h('ul', {}, levelChanges(bag, level).map((text) => h('li', {}, text)))));
 }
 
 function askStart() {

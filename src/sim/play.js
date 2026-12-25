@@ -42,7 +42,7 @@ export function playTurn(run, bot, memory, rng, settings, before = () => {}) {
 function targetFrom({ targets, ease = {}, growth }, run) {
   const past = run.round - targets.length;
   const base = past <= 0 ? targets[run.round - 1] : Math.round((targets.at(-1) * growth ** past) / 10) * 10;
-  return Math.round((base * (ease[run.boss] ?? 1) * levelRules(run.difficulty).target * (BAGS[run.bagId].target ?? 1)) / 5) * 5;
+  return Math.round((base * (ease[run.boss] ?? 1) * levelRules(run.difficulty, run.bagId).target * (BAGS[run.bagId].target ?? 1)) / 5) * 5;
 }
 
 // numbers: targets, ease and growth instead of the ones of the catalogue. endless: rounds to play after winning.
