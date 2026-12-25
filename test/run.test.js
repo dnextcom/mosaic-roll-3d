@@ -1,10 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
-import { STAGES, SPECIALS, comboRound } from '../src/core/catalog.js';
+import { ALL_COLORS, BAGS, CELLS, RECIPES, SPECIALS, STAGES, TILES, comboRound, levelRules } from '../src/core/catalog.js';
 
-const start = (seed = 1) => game.createRun(seed);
-const give = (run, id) => { run.tiles.push({ uid: 900 + run.tiles.length, id, n: 0 }); };
+const start = (seed = 1, options) => game.createRun(seed, options);
+const own = (run, ...ids) => ids.forEach((id) => run.tiles.push({ uid: 900 + run.tiles.length, id }));
+const unique = (run, id, value = SPECIALS[id].faces[0]) => run.specials.push({ uid: 500 + run.specials.length, id, face: 0, value, used: false });
 function fillHand(run) {
   run.hand.forEach((die) => {
     const cell = run.board.cells.findIndex((c, i) => !c && !run.board.broken.includes(i));
@@ -19,15 +20,80 @@ describe('inicio', () => {
     assert.equal(run.board.cols, 3);
     assert.equal(run.board.rows, 2);
     assert.equal(run.hand.length, 4);
-    assert.ok(run.hand.every((d) => d.value >= 1 && d.value <= 6));
+    assert.ok(run.hand.every((d) => d.value === d.faces[d.face]));
   });
   test('la misma semilla da la misma partida', () => assert.deepEqual(start(7), start(7)));
   test('la partida se puede guardar y recuperar', () => {
-    const run = start();
+    const run = start(3, { bag: 'relics', difficulty: 4 });
     const copy = JSON.parse(JSON.stringify(run));
     fillHand(run); fillHand(copy);
     game.endTurn(run); game.endTurn(copy);
-    assert.deepEqual(copy, run);
+    assert.deepEqual(copy, JSON.parse(JSON.stringify(run)));
+  });
+});
+
+describe('bolsas', () => {
+  const colors = (run) => run.bag.map((d) => d.colors[0]);
+  test('la del alfarero lleva tres dados de cada color, cada uno con sus caras', () => {
+    const run = start();
+    assert.equal(run.bag.length, 12);
+    for (const c of ['cobalt', 'saffron', 'emerald', 'clay']) assert.equal(colors(run).filter((x) => x === c).length, 3);
+    assert.deepEqual(run.bag.find((d) => d.colors[0] === 'cobalt').faces, [1, 2, 2, 4, 6, 6]);
+  });
+  test('la de azafrán es toda amarilla y la par solo tiene 2, 4 y 6', () => {
+    assert.ok(colors(start(1, { bag: 'saffron' })).every((c) => c === 'saffron'));
+    assert.ok(start(1, { bag: 'even' }).bag.every((d) => d.faces.join() === '2,2,4,4,6,6'));
+  });
+  test('Tres reliquias empieza con tres dados únicos y dados de mármol del 1 al 6', () => {
+    const run = start(1, { bag: 'relics' });
+    assert.equal(new Set(run.specials.map((s) => s.id)).size, 3);
+    assert.ok(run.bag.every((d) => d.colors[0] === 'marble' && d.faces.join() === '1,2,3,4,5,6'));
+  });
+  test('cada ronda llega un dado más de la misma bolsa', () => {
+    for (const bag of Object.keys(BAGS)) {
+      const run = start(1, { bag });
+      toShop(run); game.nextRound(run);
+      assert.equal(run.bag.length, 13);
+      assert.ok(BAGS[bag].colors.includes(run.bag[12].colors[0]));
+    }
+  });
+});
+
+describe('niveles de dificultad', () => {
+  test('los objetivos suben un 20% desde el segundo y un 32% desde el quinto', () => {
+    const target = (difficulty) => start(1, { difficulty }).target;
+    assert.ok(Math.abs(target(1) - target(0) * 1.2) <= 2.5);
+    assert.ok(Math.abs(target(4) - target(0) * 1.32) <= 2.5);
+  });
+  test('desde el segundo hay casillas especiales y nunca en un hueco roto', () => {
+    const count = (run) => run.board.mods.filter(Boolean).length;
+    assert.equal(count(start()), 0);
+    for (let seed = 1; seed < 40; seed++) {
+      assert.equal(count(start(seed, { difficulty: 1 })), 1);
+      const run = start(seed, { difficulty: 5 });
+      assert.ok([1, 2].includes(count(run)));
+      assert.ok(run.board.mods.filter(Boolean).every((m) => CELLS[m.id] && (m.id !== 'glaze' || ALL_COLORS.includes(m.color))));
+      assert.ok(run.board.broken.every((i) => !run.board.mods[i]));
+    }
+  });
+  test('desde el tercero se gana menos oro', () => {
+    const gold = (difficulty) => { const run = start(1, { difficulty }); toShop(run); return run.income.total; };
+    assert.ok(gold(2) < gold(1));
+  });
+  test('desde el cuarto el horno cuesta 3', () => {
+    assert.equal(game.bakePrice(start(1, { difficulty: 2 })), 0);
+    assert.equal(game.bakePrice(start(1, { difficulty: 3 })), 3);
+  });
+  test('en el sexto solo caben 4 azulejos y 2 dados únicos, y el horno ofrece una receta', () => {
+    assert.deepEqual([levelRules(5).tiles, levelRules(5).specials], [4, 2]);
+    const run = start(1, { difficulty: 5, bag: 'relics' });
+    assert.equal(run.specials.length, 2);
+    toShop(run);
+    assert.equal(run.shop.recipes.length, 1);
+    run.gold = 500;
+    own(run, 'aces', 'sixes', 'acanthus', 'corners');
+    assert.equal(game.buyTile(run, 0), false);
+    assert.equal(game.buySpecial(run), false);
   });
 });
 
@@ -70,12 +136,12 @@ describe('turnos', () => {
     assert.equal(run.turn, 2);
     assert.equal(game.pickUp(run, run.board.cells[0].uid), false);
   });
-  test('llegar al objetivo gana la ronda y paga oro', () => {
+  test('llegar al objetivo gana la ronda y paga oro, con uno más por turno sin usar', () => {
     const run = start();
-    const before = run.gold;
     toShop(run);
     assert.equal(run.phase, 'shop');
-    assert.ok(run.gold > before);
+    assert.equal(run.income.turns, 2);
+    assert.equal(run.gold, run.income.total);
   });
   test('gastar los tres turnos sin llegar pierde la partida', () => {
     const run = start();
@@ -85,16 +151,36 @@ describe('turnos', () => {
     game.endTurn(run);
     assert.equal(run.phase, 'lost');
   });
-  test('cuenta los usos de cada combo', () => {
-    const run = start();
-    toShop(run);
-    assert.ok(Object.values(run.uses).some((n) => n > 0));
-  });
-  test('la previsión coincide con lo que se puntúa', () => {
+  test('la previsión coincide con lo que se puntúa y cuenta los usos', () => {
     const run = start();
     fillHand(run);
-    const expected = game.preview(run).total;
-    assert.equal(game.endTurn(run).total, expected);
+    const expected = game.preview(run);
+    assert.equal(game.endTurn(run).total, expected.total);
+    assert.equal(Object.values(run.uses).reduce((a, b) => a + b, 0), expected.combos.length);
+  });
+  test('el Esmalte eterno no se vuelve gris y sigue puntuando', () => {
+    const run = start();
+    run.target = 9999;
+    const { uid, value } = run.hand[0];
+    run.hand[0].baked.eternal = 1;
+    game.place(run, uid, 0);
+    game.endTurn(run);
+    assert.equal(game.isGrey(run.board.cells[0]), false);
+    assert.equal(game.chisel(run, 0), false);
+    game.place(run, run.hand[0].uid, 5);
+    assert.ok(game.preview(run).points >= value + run.hand[0].value);
+  });
+});
+
+describe('casillas especiales', () => {
+  test('en Arena blanda el dado desaparece al puntuar', () => {
+    const run = start();
+    run.target = 9999;
+    run.board.mods[0] = { id: 'fragile' };
+    fillHand(run);
+    game.endTurn(run);
+    assert.equal(run.board.cells[0], null);
+    assert.ok(run.board.cells[1].used);
   });
 });
 
@@ -102,20 +188,33 @@ describe('cincel', () => {
   test('quita un gris una vez por ronda', () => {
     const run = start();
     run.target = 9999;
-    fillHand(run); 
+    fillHand(run);
     assert.equal(game.chisel(run, 0), false);
     game.endTurn(run);
     assert.ok(game.chisel(run, 0));
     assert.equal(run.board.cells[0], null);
     assert.equal(game.chisel(run, 1), false);
   });
-  test('mejorado tiene un uso más', () => {
+  test('se puede mejorar en la tienda y con el Cincel de Hefesto', () => {
     const run = start();
     toShop(run);
     run.gold = 50;
+    own(run, 'chisel');
     assert.ok(game.buyChisel(run));
     game.nextRound(run);
-    assert.equal(run.chiselLeft, 2);
+    assert.equal(run.chiselLeft, 3);
+  });
+  test('el Cincel de Midas da 2 de oro por golpe', () => {
+    const run = start();
+    run.target = 9999;
+    own(run, 'midas');
+    fillHand(run); game.endTurn(run);
+    const before = run.gold;
+    game.chisel(run, 0);
+    assert.equal(run.gold, before + 2);
+    assert.equal(game.preview(run).total, 0);
+    game.place(run, run.hand[0].uid, 0);
+    assert.ok(game.preview(run).steps.some((s) => s.type === 'tile' && s.points === 6));
   });
   test('en la ronda sin cincel no se puede usar', () => {
     const run = start();
@@ -126,10 +225,10 @@ describe('cincel', () => {
   });
 });
 
-describe('dados especiales', () => {
+describe('dados únicos', () => {
   test('se usan una sola vez por ronda y vuelven en la siguiente', () => {
     const run = start();
-    run.specials.push({ uid: 500, id: 'glass', value: 3, used: false });
+    unique(run, 'glass');
     run.target = 9999;
     assert.ok(game.place(run, 500, 0));
     game.endTurn(run);
@@ -139,36 +238,36 @@ describe('dados especiales', () => {
     game.nextRound(run);
     assert.equal(run.specials[0].used, false);
   });
-  test('volcán deja vacíos los huecos de sus vecinos', () => {
+  test('Pico rompe los grises que señala y deja en paz a los dados nuevos', () => {
     const run = start();
     run.target = 9999;
-    run.specials.push({ uid: 500, id: 'volcano', value: 3, used: false });
     game.place(run, run.hand[0].uid, 0);
+    game.endTurn(run);
+    unique(run, 'pick', 'cross');
     game.place(run, 500, 1);
+    game.place(run, run.hand[0].uid, 2);
     game.endTurn(run);
     assert.equal(run.board.cells[0], null);
-    assert.ok(run.board.cells[1].used);
+    assert.ok(run.board.cells[2].used);
   });
-  test('un espejo gris conserva el número y el color que copió', () => {
+  test('Impronta desaparece y graba su casilla', () => {
     const run = start();
     run.target = 9999;
-    run.specials.push({ uid: 500, id: 'mirror', value: 3, used: false });
-    const die = run.hand.find((d) => d.colors[0] !== 'cobalt');
-    game.place(run, die.uid, 0);
+    unique(run, 'imprint', 'glaze:cobalt');
+    game.place(run, 500, 2);
+    game.endTurn(run);
+    assert.equal(run.board.cells[2], null);
+    assert.deepEqual(run.board.mods[2], { id: 'glaze', color: 'cobalt' });
+  });
+  test('el número que pone Matriz se queda en los grises', () => {
+    const run = start();
+    run.target = 9999;
+    run.hand[0].value = 6;
+    game.place(run, run.hand[0].uid, 0);
+    unique(run, 'matrix', 3);
     game.place(run, 500, 1);
     game.endTurn(run);
-    assert.equal(run.board.cells[1].value, die.value);
-    assert.deepEqual(run.board.cells[1].colors, die.colors);
-  });
-  test('el espejo cambia de vecino al tocarlo', () => {
-    const run = start();
-    run.specials.push({ uid: 500, id: 'mirror', value: 3, used: false });
-    game.place(run, run.hand[0].uid, 0);
-    game.place(run, run.hand[1].uid, 2);
-    game.place(run, 500, 1);
-    const first = run.board.cells[1].aim;
-    game.turnMirror(run, 1);
-    assert.notEqual(run.board.cells[1].aim, first);
+    assert.equal(run.board.cells[0].value, 3);
   });
 });
 
@@ -179,17 +278,10 @@ describe('progresión', () => {
     assert.equal(run.round, 5);
     assert.equal(run.board.rows, STAGES[1].rows);
   });
-  test('la cuarta ronda es especial y se conoce desde el principio', () => {
+  test('la cuarta ronda es especial, se conoce desde el principio y se avisa del objetivo real', () => {
     const run = start();
-    const announced = run.nextBoss;
-    assert.ok(announced);
-    for (let i = 0; i < 3; i++) { toShop(run); game.nextRound(run); }
-    assert.equal(run.boss, announced);
-  });
-  test('las rondas especiales más duras piden menos puntos y se avisa del objetivo real', () => {
-    const run = start();
-    for (let i = 0; i < 2; i++) { toShop(run); game.nextRound(run); }
     run.nextBoss = 'short';
+    for (let i = 0; i < 2; i++) { toShop(run); game.nextRound(run); }
     const announced = game.nextTarget(run);
     assert.ok(announced < game.targetFor(4));
     toShop(run); game.nextRound(run);
@@ -221,7 +313,8 @@ describe('tienda', () => {
     const run = start();
     toShop(run);
     run.gold = 50;
-    const { price } = run.shop.tiles[0];
+    const { id, price } = run.shop.tiles[0];
+    assert.equal(price, TILES[id].price);
     assert.ok(game.buyTile(run, 0));
     assert.equal(run.tiles.length, 1);
     assert.equal(run.gold, 50 - price);
@@ -233,29 +326,28 @@ describe('tienda', () => {
     run.gold = 0;
     assert.equal(game.buyTile(run, 0), false);
     run.gold = 50;
-    for (let i = 0; i < 5; i++) give(run, 'dawn');
+    own(run, 'aces', 'sixes', 'chisel', 'midas', 'corners');
     assert.equal(game.buyTile(run, 0), false);
   });
-  test('vender devuelve parte del precio y ordenar cambia el orden', () => {
+  test('vender devuelve la mitad y ordenar cambia el orden', () => {
     const run = start();
     toShop(run);
-    give(run, 'dawn'); give(run, 'dusk');
+    own(run, 'aces', 'alhambra');
     game.moveTile(run, run.tiles[1].uid, 0);
-    assert.equal(run.tiles[0].id, 'dusk');
+    assert.equal(run.tiles[0].id, 'alhambra');
     const before = run.gold;
     assert.ok(game.sellTile(run, run.tiles[0].uid));
-    assert.ok(run.gold > before);
+    assert.equal(run.gold, before + 5);
   });
-  test('no ofrece un azulejo que ya tienes', () => {
+  test('no ofrece lo que ya tienes, y lo legendario no llega hasta la ronda 8', () => {
     const run = start();
     toShop(run);
-    run.gold = 500;
-    for (let i = 0; i < 30; i++) {
-      game.buyTile(run, 0);
-      if (run.tiles.length > 4) run.tiles.length = 4;
+    own(run, 'aces', 'sixes', 'chisel');
+    for (let i = 0; i < 60; i++) {
+      run.gold = 500;
       game.refreshShop(run);
-      const owned = run.tiles.map((t) => t.id);
-      assert.ok(run.shop.tiles.every((o) => !owned.includes(o.id)));
+      assert.ok(run.shop.tiles.every((o) => !['aces', 'sixes', 'chisel'].includes(o.id)));
+      assert.ok(run.shop.tiles.every((o) => TILES[o.id].rarity !== 'legendary'));
     }
   });
   test('ofrece tres mejoras de combo distintas que ya sirven en la ronda siguiente', () => {
@@ -268,21 +360,7 @@ describe('tienda', () => {
       run.gold = 500;
       game.refreshShop(run);
     }
-  });
-  test('el cuarteto y la escalera larga llegan con el tablero de cuatro y se pueden mejorar', () => {
-    assert.equal(comboRound('pair'), 1);
-    assert.equal(comboRound('poker'), 9);
-    assert.equal(comboRound('longStraight'), 9);
-    const run = start();
-    run.round = 8;
-    toShop(run);
-    const seen = new Set();
-    for (let i = 0; i < 40; i++) {
-      run.gold = 500;
-      game.refreshShop(run);
-      run.shop.combos.forEach((o) => seen.add(o.id));
-    }
-    assert.ok(seen.has('poker') && seen.has('longStraight'));
+    assert.equal(comboRound('quartet'), 9);
   });
   test('subir un combo aumenta su nivel', () => {
     const run = start();
@@ -292,47 +370,95 @@ describe('tienda', () => {
     assert.ok(game.buyCombo(run, 0));
     assert.equal(run.levels[id], 2);
   });
-  test('un dado especial va a la bandeja', () => {
+  test('un dado único va a la bandeja, sin repetidos', () => {
     const run = start();
     toShop(run);
     run.gold = 50;
     assert.ok(game.buySpecial(run));
-    assert.ok(SPECIALS[run.specials[0].id]);
-  });
-});
-
-describe('oro', () => {
-  test('Hucha da 1 de oro por turno sin usar', () => {
-    const run = start();
-    give(run, 'purse');
-    toShop(run);
-    assert.deepEqual(run.income.extra.map((e) => e.gold), [2]);
+    const { id } = run.specials[0];
+    for (let i = 0; i < 30; i++) { run.gold = 50; game.refreshShop(run); assert.notEqual(run.shop.special.id, id); }
   });
 });
 
 describe('horno', () => {
-  const ready = () => { const run = start(); toShop(run); run.gold = 100; return run; };
-  test('subir aumenta todas las caras sin pasar de 6', () => {
+  const ready = (seed = 1, options) => { const run = start(seed, options); toShop(run); return run; };
+  const withRecipe = (recipe, options) => { const run = ready(1, options); run.shop.recipes = [recipe, 'gild']; return run; };
+  const first = (run) => run.bag.find((d) => d.uid === run.shop.dice[0]);
+
+  test('cada visita ofrece dos recetas distintas y cuatro dados de la bolsa', () => {
     const run = ready();
-    const { uid } = run.bag[0];
-    assert.deepEqual(game.stoke(run, uid).faces, [3, 4, 5, 6, 6, 6]);
-    game.stoke(run, uid); game.stoke(run, uid);
-    assert.deepEqual(run.bag[0].faces, [6, 6, 6, 6, 6, 6]);
-    const { gold } = run;
-    assert.equal(game.stoke(run, uid), null);
-    assert.equal(run.gold, gold);
+    assert.equal(new Set(run.shop.recipes).size, 2);
+    assert.ok(run.shop.recipes.every((id) => RECIPES[id]));
+    assert.equal(new Set(run.shop.dice).size, 4);
   });
-  test('repetir cambia la cara más baja por la que elijas', () => {
-    const run = ready();
-    const { uid } = run.bag[0];
-    assert.deepEqual(game.stamp(run, uid, 4).faces, [2, 3, 4, 4, 5, 6]);
-    assert.deepEqual(game.stamp(run, uid, 2).faces, [2, 2, 4, 4, 5, 6]);
-    assert.equal(game.stamp(run, uid, 1), null);
+  test('los dados que no has jugado entran seguro', () => {
+    const run = start();
+    game.place(run, run.hand[0].uid, 0);
+    const kept = run.hand.slice(1).map((d) => d.uid);
+    run.target = 1;
+    game.endTurn(run);
+    assert.ok(kept.every((uid) => run.shop.dice.includes(uid)));
   });
-  test('cada horneado de la misma visita cuesta más', () => {
-    const run = ready();
-    const first = game.kilnPrice(run, 'stoke');
-    game.stoke(run, run.bag[0].uid);
-    assert.ok(game.kilnPrice(run, 'stoke') > first);
+  test('un dado que se deshace en Arena blanda se ha jugado, y no entra seguro', () => {
+    const inside = Array.from({ length: 20 }, (_, i) => {
+      const run = start(i + 1);
+      run.board.mods[0] = { id: 'fragile' };
+      const { uid } = run.hand[0];
+      game.place(run, uid, 0);
+      run.target = 1;
+      game.endTurn(run);
+      return run.shop.dice.includes(uid);
+    });
+    assert.ok(inside.filter(Boolean).length < 10);
+  });
+  test('solo se hornea una vez por visita, y lo que enseña la prueba es lo que sale', () => {
+    const run = withRecipe('wild');
+    const { uid } = first(run);
+    const shown = game.tryBake(run, uid, 'wild');
+    assert.equal(first(run).wild.length, 0);
+    assert.deepEqual(game.bake(run, uid, 'wild'), shown);
+    assert.equal(shown.wild.length, 3);
+    assert.equal(game.bake(run, run.shop.dice[1], 'gild'), null);
+  });
+  test('no vale una receta que no se ofrece ni un dado que no está en el horno', () => {
+    const run = withRecipe('double');
+    const other = Object.keys(RECIPES).find((id) => !run.shop.recipes.includes(id));
+    assert.equal(game.bake(run, first(run).uid, other), null);
+    const outside = run.bag.find((d) => !run.shop.dice.includes(d.uid));
+    assert.equal(game.bake(run, outside.uid, 'double'), null);
+  });
+  test('Talla sube o baja 2 todas las caras, entre 1 y 6, una sola vez', () => {
+    const run = withRecipe('raise');
+    first(run).faces = [1, 2, 3, 4, 5, 6];
+    assert.deepEqual(game.bake(run, first(run).uid, 'raise').faces, [3, 4, 5, 6, 6, 6]);
+    run.shop.baked = false;
+    assert.equal(game.bake(run, first(run).uid, 'raise'), null);
+    const low = withRecipe('lower');
+    first(low).faces = [1, 2, 3, 4, 5, 6];
+    assert.deepEqual(game.bake(low, first(low).uid, 'lower').faces, [1, 1, 1, 2, 3, 4]);
+  });
+  test('Añadir esmalte suma el color elegido y la segunda vez todos', () => {
+    const run = withRecipe('dye');
+    const die = first(run);
+    const [own1] = die.colors;
+    const other = own1 === 'clay' ? 'cobalt' : 'clay';
+    assert.equal(game.bake(run, die.uid, 'dye', own1), null);
+    assert.deepEqual(game.bake(run, die.uid, 'dye', other).colors, [own1, other]);
+    run.shop.baked = false;
+    assert.deepEqual(game.bake(run, die.uid, 'dye').colors, ALL_COLORS);
+  });
+  test('Cara comodín llega a las seis caras la segunda vez', () => {
+    const run = withRecipe('wild');
+    game.bake(run, first(run).uid, 'wild');
+    run.shop.baked = false;
+    assert.deepEqual(game.bake(run, first(run).uid, 'wild').wild, [0, 1, 2, 3, 4, 5]);
+  });
+  test('cuando es de pago, sin oro no se hornea', () => {
+    const run = withRecipe('double', { difficulty: 3 });
+    run.gold = 2;
+    assert.equal(game.bake(run, first(run).uid, 'double'), null);
+    run.gold = 3;
+    assert.ok(game.bake(run, first(run).uid, 'double'));
+    assert.equal(run.gold, 0);
   });
 });

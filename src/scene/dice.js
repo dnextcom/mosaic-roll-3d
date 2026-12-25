@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { SPECIALS } from '../core/catalog.js';
 import { hasModel, model } from './assets.js';
-import { dressDie, figure } from './glaze.js';
+import { Skin, figure } from './glaze.js';
 import { tween } from './tween.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -17,49 +18,40 @@ const FIGURE_TURN = NORMALS.map((normal) => {
   const back = up.clone().negate();
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(normal.clone().cross(back), normal, back));
 });
-const DARK_BODIES = new Set(['volcano', 'tide', 'wild', 'glass']);
+const FIRED = new THREE.Color('#8d8880');
 
 let dieGeometry;
 function bodyGeometry() {
-  if (dieGeometry) return dieGeometry;
-  if (hasModel('die')) {
-    model('die').traverse((o) => { if (o.isMesh) dieGeometry = o.geometry; });
-    return dieGeometry;
-  }
-  dieGeometry = new RoundedBoxGeometry(1, 1, 1, 4, 0.12);
-  const { position, normal, uv } = dieGeometry.attributes;
-  for (const { start, count, materialIndex } of dieGeometry.groups) {
-    for (let i = start; i < start + count; i++) {
-      const u = Math.min(1, Math.max(0, uv.getX(i)));
-      const v = 1 - Math.min(1, Math.max(0, uv.getY(i)));
-      uv.setXY(i, ((materialIndex % 3) + u) / 3, (Math.floor(materialIndex / 3) + v) / 2);
-    }
-  }
-  dieGeometry.clearGroups();
-  position.needsUpdate = normal.needsUpdate = true;
+  if (!dieGeometry) model('die').traverse((o) => { if (o.isMesh) dieGeometry = o.geometry; });
   return dieGeometry;
 }
 
+// source: a die as the rules know it, from the bag, the hand, the board or the tray of unique dice
 export class Die extends THREE.Group {
-  constructor({ uid, faces, colors, special }) {
+  constructor(source) {
     super();
-    Object.assign(this, { uid, faces, colors, special: special ?? null, used: false });
+    this.uid = source.uid;
+    this.special = source.special ?? null;
+    this.face = source.face ?? 5;
     this.materials = [];
-    if (special) this.buildSpecial();
+    if (this.special) this.buildSpecial();
     else {
-      const material = new THREE.MeshStandardMaterial({ emissive: '#ffb765', emissiveIntensity: 0 });
+      this.skin = new Skin();
+      const material = new THREE.MeshStandardMaterial({ map: this.skin.map, normalMap: this.skin.normalMap, emissive: '#ffb765', emissiveIntensity: 0 });
       const mesh = new THREE.Mesh(bodyGeometry(), material);
       mesh.castShadow = mesh.receiveShadow = true;
       this.materials.push(material);
       this.add(mesh);
-      this.dress();
     }
+    this.wear(source);
   }
 
   buildSpecial() {
     const name = `special_${this.special}`;
-    const body = hasModel(name) ? model(name) : new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#b9a06a', metalness: 0.6, roughness: 0.3 }));
+    const body = hasModel(name) ? model(name) : new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#7a6a4c', metalness: 0.5, roughness: 0.35 }));
+    this.light = true;
     body.traverse((o) => {
+      if (o.userData.figure) this.light = o.userData.figure === 'light';
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;
       o.material = o.material.clone();
@@ -67,38 +59,56 @@ export class Die extends THREE.Group {
       this.materials.push(o.material);
     });
     this.add(body);
-    this.face = 5;
-    SIDE_OF_FACE.forEach((side, face) => {
-      const material = new THREE.MeshStandardMaterial({ map: figure(face + 1, DARK_BODIES.has(this.special)), transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2), material);
+    this.plates = SIDE_OF_FACE.map((side) => {
+      const material = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54).rotateX(-Math.PI / 2), material);
       plate.position.copy(NORMALS[side]).multiplyScalar(0.512);
       plate.quaternion.copy(FIGURE_TURN[side]);
       this.add(plate);
+      return plate;
     });
   }
 
-  dress() {
+  // view: how the die counts right now on the board, when a unique die or its cell has changed it.
+  // keeps: fired dice still count with their colour
+  wear(source, { view = null, grey = false, keeps = false } = {}) {
+    if (source.face !== undefined) this.face = source.face;
+    const faces = [...(source.faces ?? SPECIALS[this.special].faces)];
+    if (source.value !== undefined || view) faces[this.face] = view?.value ?? source.value;
+    const colors = view?.colors ?? source.colors;
+    const extra = view?.extra ?? source.extra;
+    const wild = (source.wild ?? []).filter((f) => !(f === this.face && (view?.changed ?? source.changed)));
+    const key = [faces, colors, extra, wild, Object.keys(source.baked ?? {}), grey, keeps].join('|');
+    if (key === this.worn) return;
+    this.worn = key;
+    this.grey = grey;
+    if (this.special) {
+      this.plates.forEach((plate, face) => {
+        plate.material.map = figure(this.special, faces[face], face === this.face ? extra : undefined, this.light);
+        plate.material.needsUpdate = true;
+      });
+      this.fade(grey);
+      return;
+    }
     const sides = [];
-    SIDE_OF_FACE.forEach((side, face) => { sides[side] = this.faces[face]; });
-    dressDie(this.materials[0], sides, this.colors, this.used);
+    SIDE_OF_FACE.forEach((side, face) => { sides[side] = { value: faces[face], wild: wild.includes(face) }; });
+    this.skin.paint(sides, { colors, baked: source.baked, grey, keeps });
+    this.materials[0].roughness = grey ? 0.95 : 0.2;
+    this.materials[0].envMapIntensity = grey ? 0.6 : 1;
   }
 
-  setLook(faces, colors) {
-    this.faces = faces;
-    this.colors = colors;
-    this.dress();
-  }
-
-  setUsed(used) {
-    if (this.used === used) return;
-    this.used = used;
-    if (!this.special) return this.dress();
+  fade(grey) {
     for (const m of this.materials) {
       m.userData.fresh ??= { map: m.map, color: m.color.clone(), metalness: m.metalness, roughness: m.roughness };
-      Object.assign(m, used ? { metalness: 0, roughness: 0.95 } : { metalness: m.userData.fresh.metalness, roughness: m.userData.fresh.roughness });
-      m.color.copy(used ? new THREE.Color('#77726c') : m.userData.fresh.color);
+      const { map, color, metalness, roughness } = m.userData.fresh;
+      // Without its colours only the relief is left, like any other fired die
+      m.map = grey ? null : map;
+      m.needsUpdate = true;
+      m.metalness = grey ? 0 : metalness;
+      m.roughness = grey ? 0.95 : roughness;
+      m.color.copy(grey ? FIRED : color);
       m.emissive.copy(m.userData.glow.color);
-      m.emissiveIntensity = used ? 0 : m.userData.glow.intensity;
+      m.emissiveIntensity = grey ? 0 : m.userData.glow.intensity;
     }
   }
 
@@ -107,7 +117,7 @@ export class Die extends THREE.Group {
       const rest = m.userData.glow;
       if (rest && amount <= 0) {
         m.emissive.copy(rest.color);
-        m.emissiveIntensity = this.used ? 0 : rest.intensity;
+        m.emissiveIntensity = this.grey ? 0 : rest.intensity;
       } else {
         m.emissive.set(color);
         m.emissiveIntensity = amount;
@@ -115,13 +125,29 @@ export class Die extends THREE.Group {
     }
   }
 
+  // See-through, for the copies that a Brote is about to leave
+  setGhost() {
+    this.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = false;
+      o.material.transparent = true;
+      o.material.opacity = 0.5;
+    });
+  }
+
   // Orientation that shows the given face on top, turned as little as possible from the current one
-  poseFor(face) {
+  poseFor(face = this.face) {
     // Figures have to be read upright, pips do not
     if (this.special) return FIGURE_TURN[SIDE_OF_FACE[face]].clone().invert();
     const base = new THREE.Quaternion().setFromUnitVectors(NORMALS[SIDE_OF_FACE[face]], UP);
     const options = [0, 1, 2, 3].map((i) => new THREE.Quaternion().setFromAxisAngle(UP, (i * Math.PI) / 2).multiply(base));
     return options.reduce((a, b) => (Math.abs(b.dot(this.quaternion)) > Math.abs(a.dot(this.quaternion)) ? b : a));
+  }
+
+  remove() {
+    this.removeFromParent();
+    this.skin?.dispose();
+    this.materials.forEach((m) => m.dispose());
   }
 }
 

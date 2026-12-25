@@ -3,7 +3,7 @@
 
 export const P = {
   glaze: '#efe6d2', cobalt: '#1f3f7a', deep: '#14294f', clay: '#a8502f',
-  olive: '#6b7340', saffron: '#c98f2b', brown: '#4a2f2a', green: '#3f7a68',
+  olive: '#6b7340', saffron: '#c98f2b', brown: '#4a2f2a', green: '#3f7a68', emerald: '#2f6b4f',
 };
 
 export function mix(a, b, t) {
@@ -67,6 +67,11 @@ export function ring(n, content, r = 0, start = 0) {
   }
   return s;
 }
+// The motif and its reflection in the vertical axis
+export function mirror(content) {
+  const id = def(content);
+  return use(id) + use(id, 0, 0, 0, -1, 1);
+}
 // A whole motif on each corner, so four neighbouring tiles complete it
 export function corners(content, d = 256) {
   const id = def(content);
@@ -93,11 +98,10 @@ export function spiral(cx, cy, r0, r1, a0, turns, n = 12) {
   }
   return out;
 }
-export function smooth(pts, closed = false) {
-  const n = pts.length;
-  const g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+export function smooth(pts) {
+  const n = pts.length, g = (i) => pts[Math.max(0, Math.min(n - 1, i))];
   let s = '', [px, py] = pts[0].map((v) => Math.round(v * 10) / 10);
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
+  for (let i = 0; i < n - 1; i++) {
     const [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
     const q = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]];
     s += 'c' + [0, 2, 4].map((j) => pair(q[j] - px, q[j + 1] - py)).join(' ');
@@ -105,14 +109,14 @@ export function smooth(pts, closed = false) {
   }
   return s;
 }
-export const blob = (pts) => `M${pair(...pts[0])}${smooth(pts, true)}z`;
 export const poly = (pts) => `M${pts.map((p) => pair(...p)).join('L')}z`;
 export const line = (pts) => `M${pts.map((p) => pair(...p)).join('L')}`;
 export const fill = (d, c, extra = '') => `<path d="${d}" fill="${c}"${extra}/>`;
 export const stroke = (d, c, w, extra = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
 
-// Outline of a centre line whose half width is h(t). Both ends close to a point.
-export function ribbon(center, h) {
+// Outline of a centre line whose half width is h(t). The far end closes to a
+// point, or to a round tip.
+export function ribbon(center, h, round = false) {
   const n = center.length - 1, L = [], R = [];
   center.forEach(([x, y], i) => {
     const a = center[Math.max(0, i - 1)], b = center[Math.min(n, i + 1)];
@@ -120,6 +124,7 @@ export function ribbon(center, h) {
     L.push([x + (dy / m) * w, y - (dx / m) * w]);
     R.unshift([x - (dy / m) * w, y + (dx / m) * w]);
   });
+  if (round) return `M${pair(...L[0])}${smooth([...L, ...R.slice(1)])}z`;
   return `M${pair(...L[0])}${smooth(L)}L${pair(...R[0])}${smooth(R)}z`;
 }
 // A single brush stroke: lands thin, presses, lifts
@@ -138,7 +143,6 @@ const profiles = {
   drop: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(1 - t, 4))) * Math.pow(1 - t, 0.75) * 1.45,
   // Round belly and a long concave neck
   ogee: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(1 - Math.min(1, t / 0.3), 2))) * (t < 0.3 ? 1 : Math.pow(Math.cos(((t - 0.3) / 0.7) * Math.PI / 2), 1.5)),
-  oval: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 1, 2))),
 };
 export function leafPath(len, wid, { shape = 'leaf', bend = 0, y = 0, dx = 0, n = 7 } = {}) {
   const c = [];
@@ -147,7 +151,7 @@ export function leafPath(len, wid, { shape = 'leaf', bend = 0, y = 0, dx = 0, n 
     c.push([t, [dx + bend * t * t, -y - len * t]]);
   }
   const ts = c.map((q) => q[0]);
-  return ribbon(c.map((q) => q[1]), (u) => (wid / 2) * profiles[shape](ts[Math.round(u * n)]));
+  return ribbon(c.map((q) => q[1]), (u) => (wid / 2) * profiles[shape](ts[Math.round(u * n)]), shape === 'petal');
 }
 // Painted leaf or petal: dark shape, then a lighter wash slightly off-centre,
 // which leaves an outline that swells on one side
@@ -161,6 +165,32 @@ export function leaf(len, wid, c, o = {}) {
   if (vein) s += brush([[0, -y - len * 0.1], [bend * 0.2, -y - len * 0.42], [bend * 0.62, -y - len * 0.78]], vw, vein, { tail: true, n: 4 });
   return s;
 }
+// Half an acanthus leaf: toothed lobes along the left of a spine, one for each
+// height given, leaning over the next like the crest of a wave. Returns the
+// outline and the vein of every lobe.
+export function acanthus(spine, heights, lean) {
+  const n = spine.length - 1, step = 1 / heights.length, veins = [];
+  // Point at t along the spine (past its end too) and off to its left
+  const spot = (t, off = 0) => {
+    const i = Math.min(n - 1, Math.floor(Math.max(0, t) * n)), u = t * n - i, [a, b] = [spine[i], spine[i + 1]];
+    const dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+    return [a[0] + dx * u + (dy * off) / m, a[1] + dy * u - (dx * off) / m];
+  };
+  let d = `M${pair(...spot(0))}`;
+  const curve = (...pts) => { d += `C${pts.map((q) => pair(...q)).join(' ')}`; };
+  heights.forEach((h, k) => {
+    const t = k * step, next = heights[k + 1], p = (u, v) => spot(t + step * u, h * v);
+    // The tip only leans as far as the next lobe leaves it room
+    const room = next ? (0.98 * h) / next : 2, over = room > 1.06 ? lean : Math.min(lean, Math.max(0.03, (room - 0.78) * 1.1));
+    curve(p(-0.12, 0.45), p(-0.08, 0.72), p(0.14, 0.8));
+    curve(p(0.1, 0.92), p(0.3, 1.02), p(0.54, 0.98));
+    curve(p(0.56, 1.08), p(0.8, 1.14), p(1 + over, 0.98));
+    curve(p(1.12, 0.9), p(0.98, 0.7), next ? spot(t + step, next * 0.46) : spot(1));
+    veins.push([spot(Math.max(0, t - step * 0.95), 3), p(0.1, 0.36), p(0.86, 0.8)]);
+  });
+  const back = [...spine].reverse();
+  return { d: `${d}L${pair(...back[0])}${smooth(back)}z`, veins };
+}
 export function disc(r, c, edge, lw = 5, x = 0, y = 0) {
   const o = (R, X, Y, k) => `<circle${X ? ` cx="${f(X)}"` : ''}${Y ? ` cy="${f(Y)}"` : ''} r="${f(R)}" fill="${k}"/>`;
   return edge ? o(r, x, y, edge) + o(r - lw, x + lw * 0.3, y + lw * 0.2, c) : o(r, x, y, c);
@@ -172,6 +202,8 @@ export function hoop(r, w, c, x = 0, y = 0) {
 export function dots(list, r, c) {
   return `<g fill="${c}">${list.map(([x, y, k = 1]) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * k * rnd(0.92, 1.08))}"/>`).join('')}</g>`;
 }
+// Specks of one size, cheap enough to scatter by the hundred
+export const specks = (list, w, c) => `<path d="${list.map(([x, y]) => `M${Math.round(x)} ${Math.round(y)}h0`).join('')}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
 export function star(n, R, r, rot = 0) {
   const out = [];
   for (let i = 0; i < n * 2; i++) {
@@ -195,29 +227,54 @@ export function ground(c, { tone = mix(c, P.deep, 0.3), n = 11, o = 0.22, angle 
 }
 export const white = () => ground(P.glaze, { tone: mix(P.glaze, P.saffron, 0.25), o: 0.28 });
 
-// Interlaced straps. Each segment alternates over and under at its crossings;
-// `first` tells whether it starts over.
-export function weave(segs, w, c, edge, ew) {
-  const all = segs.map(([p, q]) => line([p, q])).join('');
-  const over = [];
-  for (const [p, q, first] of segs) {
-    const hits = [];
-    for (const [a, b] of segs) {
-      const d1 = [q[0] - p[0], q[1] - p[1]], d2 = [b[0] - a[0], b[1] - a[1]];
-      const k = d1[0] * d2[1] - d1[1] * d2[0];
-      if (Math.abs(k) < 1e-6) continue;
-      const t = ((a[0] - p[0]) * d2[1] - (a[1] - p[1]) * d2[0]) / k;
-      const u = ((a[0] - p[0]) * d1[1] - (a[1] - p[1]) * d1[0]) / k;
-      if (t > 0.01 && t < 0.99 && u > 0.01 && u < 0.99) hits.push([t, Math.abs(k) / Math.hypot(...d1) / Math.hypot(...d2)]);
+// Interlaced straps. Each path is a list of points; along it, crossings go
+// alternately over and under.
+export function lace(paths, w, c, edge, ew) {
+  const hits = [], along = paths.map(() => []), parity = [];
+  const seg = paths.map((p) => p.slice(1).map((q, i) => [p[i], q]));
+  seg.forEach((A, i) => A.forEach(([p, q], m) => seg.forEach((B, j) => B.forEach(([a, b], n) => {
+    if (j < i || (j === i && n <= m + 1)) return;
+    const d1 = [q[0] - p[0], q[1] - p[1]], d2 = [b[0] - a[0], b[1] - a[1]];
+    const k = d1[0] * d2[1] - d1[1] * d2[0];
+    if (Math.abs(k) < 1e-6) return;
+    const t = ((a[0] - p[0]) * d2[1] - (a[1] - p[1]) * d2[0]) / k;
+    const u = ((a[0] - p[0]) * d1[1] - (a[1] - p[1]) * d1[0]) / k;
+    if (t < 0.005 || t > 0.995 || u < 0.005 || u > 0.995) return;
+    const hit = { i, j, at: [m + t, n + u], sin: Math.abs(k) / Math.hypot(...d1) / Math.hypot(...d2) };
+    hits.push(hit); along[i].push([m + t, hit, 0]); along[j].push([n + u, hit, 1]);
+  }))));
+  along.forEach((list) => list.sort((x, y) => x[0] - y[0]).forEach(([, hit, side], n) => { (hit.n ||= [])[side] = n; }));
+  // Every strap may start over or under; neighbours have to agree
+  paths.forEach((_, start) => {
+    if (parity[start] !== undefined) return;
+    parity[start] = 0;
+    for (const queue = [start]; queue.length;) {
+      const i = queue.pop();
+      for (const [, h, side] of along[i]) {
+        const j = side ? h.i : h.j;
+        if (parity[j] === undefined) { parity[j] = (1 + h.n[0] + h.n[1] + parity[i]) % 2; queue.push(j); }
+      }
     }
-    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    hits.sort((x, y) => x[0] - y[0]).forEach(([t, sin], i) => {
-      if ((i % 2 === 0) !== !!first) return;
-      const reach = ((w / 2 + ew) * (1 + Math.sqrt(Math.max(0, 1 - sin * sin)))) / sin;
-      const piece = (r) => line([-1, 1].map((s) => [0, 1].map((j) => p[j] + (q[j] - p[j]) * (t + (s * r) / len))));
-      over.push([piece(reach), piece(reach + 2)]);
-    });
-  }
-  const top = (i) => over.map((o) => o[i]).join('');
-  return stroke(all, edge, w + ew * 2) + stroke(all, c, w) + stroke(top(0), edge, w + ew * 2) + stroke(top(1), c, w);
+  });
+  const piece = (path, pos, reach) => {
+    const walk = (dir) => {
+      const out = [];
+      let m = Math.floor(pos), left = reach, from = [0, 1].map((k) => path[m][k] + (path[m + 1][k] - path[m][k]) * (pos - m));
+      for (let next = dir > 0 ? m + 1 : m; path[next]; next += dir) {
+        const len = Math.hypot(path[next][0] - from[0], path[next][1] - from[1]);
+        if (len >= left) { out.push([0, 1].map((k) => from[k] + ((path[next][k] - from[k]) * left) / len)); break; }
+        out.push(path[next]); left -= len; from = path[next];
+      }
+      return out;
+    };
+    return line([...walk(-1).reverse(), ...walk(1)]);
+  };
+  const over = hits.map((h) => {
+    const side = (h.n[0] + parity[h.i]) % 2 ? 1 : 0;
+    const reach = ((w / 2 + ew) * (1 + Math.sqrt(Math.max(0, 1 - h.sin * h.sin)))) / h.sin;
+    return [reach, reach + 2].map((r) => piece(paths[side ? h.j : h.i], h.at[side], r));
+  });
+  const layer = (d) => def(`<path d="${d}"/>`), ink = (id, col, width) => `<use href="#${id}" stroke="${col}" stroke-width="${width}"/>`;
+  const all = layer(paths.map(line).join('')), low = layer(over.map((o) => o[0]).join('')), top = layer(over.map((o) => o[1]).join(''));
+  return `<g fill="none" stroke-linejoin="round">${ink(all, edge, w + ew * 2)}${ink(all, c, w)}${ink(low, edge, w + ew * 2)}${ink(top, c, w)}</g>`;
 }

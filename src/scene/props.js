@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { artTexture, hasModel, model } from './assets.js';
-import { pipSpots } from './glaze.js';
+import { GLAZE, pipSpots } from './glaze.js';
 import { ease, moveTo, tween } from './tween.js';
 
 const solid = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -17,17 +17,16 @@ export function buildTable() {
   return top;
 }
 
-export function buildCell(broken) {
-  const name = broken ? 'cell_broken' : 'cell';
-  if (hasModel(name)) return model(name);
-  const cell = new THREE.Group();
-  const floor = box(0.96, 0.04, 0.96, solid(broken ? '#3a2f28' : '#d9cdb4', 0.5));
-  floor.position.y = -0.14;
-  cell.add(floor);
-  for (const [x, z, w, d] of [[0, 0.46, 1, 0.08], [0, -0.46, 1, 0.08], [0.46, 0, 0.08, 1], [-0.46, 0, 0.08, 1]]) {
-    const rim = box(w, 0.14, d, solid('#b98c62', 0.7));
-    rim.position.set(x, -0.07, z);
-    cell.add(rim);
+// mod: the special cell it is, if any
+export function buildCell({ broken = false, mod = null } = {}) {
+  const name = broken ? 'cell_broken' : mod && hasModel(`cell_${mod.id}`) ? `cell_${mod.id}` : 'cell';
+  const cell = model(name);
+  if (mod?.id === 'glaze') {
+    cell.traverse((o) => {
+      if (!o.isMesh || (o.name !== 'floor' && o.parent.name !== 'floor')) return;
+      o.material = o.material.clone();
+      o.material.color.set(GLAZE[mod.color].body).lerp(new THREE.Color('#ffffff'), 0.18);
+    });
   }
   return cell;
 }
@@ -93,14 +92,13 @@ function comboTexture(id, gain) {
   ctx.strokeStyle = '#1f3f7a';
   ctx.lineWidth = 6;
   ctx.strokeRect(7, 7, 242, 242);
-  const C = { b: '#1d4591', c: '#a8432a', o: '#66743a', s: '#d29a2c', n: '#5b4a3c' };
+  const C = { b: GLAZE.cobalt.body, c: '#a8432a', e: GLAZE.emerald.body, n: '#5b4a3c' };
   const dice = {
-    line: '0n 0n 0n', pair: '5b 5b', trio: '4b 4b 4b', straight: '1b 2b 3b', mono: '0c 0c 0c', rainbow: '0b 0c 0o',
-    panel: '0n 0n 0n 0n 0n 0n', twoPair: '2b 2b 5c 5c', longStraight: '1b 2b 3b 4b', poker: '6b 6b 6b 6b',
-    full: '3b 3b 3b 6c 6c', five: '5b 5b 5b 5b 5b',
+    line: '0n 0n 0n', pair: '5b 5b', trio: '4b 4b 4b', quartet: '6b 6b 6b 6b', straight: '1b 2b 3b', longStraight: '1b 2b 3b 4b',
+    mono: '0c 0c 0c', rainbow: '0b 0c 0e', panel: '0n 0n 0n 0n 0n 0n',
   }[id].split(' ');
   const perRow = id === 'panel' ? 3 : dice.length;
-  const size = { 2: 86, 3: 66, 4: 52, 5: 42 }[perRow];
+  const size = { 2: 86, 3: 66, 4: 52 }[perRow];
   const gap = size / 12;
   const rows = Math.ceil(dice.length / perRow);
   ctx.textAlign = 'center';
@@ -161,9 +159,9 @@ export class Plaque extends THREE.Group {
 
   setGlow(amount) { this.face.emissiveIntensity = amount; }
 
-  async pulse() {
+  async pulse(seconds = 0.3) {
     const y = this.position.y;
-    await tween(0.3, (k) => {
+    await tween(seconds, (k) => {
       const s = Math.sin(k * Math.PI);
       this.position.y = y + s * 0.4;
       this.setGlow(s * 0.55);
@@ -195,7 +193,7 @@ export function shatter(parent, at, colors = ['#8d8880']) {
 }
 
 export function vanish(object) {
-  return moveTo(object, { scale: 0.001 }, 0.2).then(() => object.removeFromParent());
+  return moveTo(object, { scale: 0.001 }, 0.2).then(() => object.remove());
 }
 
 export function buildPatio(scene) {

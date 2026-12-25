@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TILE_SLOTS } from '../core/catalog.js';
+import { isGrey } from '../core/run.js';
 import { Die, throwDice } from './dice.js';
 import { Plaque, buildCell, buildChisel, buildFrame, buildTable, shatter, vanish } from './props.js';
 import { ease, moveTo, tween, wait } from './tween.js';
@@ -17,20 +17,24 @@ const PLAQUE_SIZE = 0.88;
 export class Table {
   constructor(stage) {
     this.stage = stage;
+    // The tabletop is always there. The root holds what is on it
+    stage.scene.add(buildTable());
     this.root = new THREE.Group();
-    this.root.add(buildTable());
     this.board = new THREE.Group();
     this.root.add(this.board);
     stage.scene.add(this.root);
 
     this.dice = new Map();
+    this.ghosts = new Map();
     this.plaques = new Map();
     this.chisel = buildChisel();
     this.root.add(this.chisel);
+    this.cells = [];
     this.marks = [];
     this.selected = null;
     this.armed = null;
-    this.revived = new Set();
+    // How every die on the board counts right now, as told by the rules
+    this.counted = null;
     this.actions = {};
     this.sound = {};
     stage.onFrame.push((dt, time) => this.idle(time));
@@ -74,50 +78,64 @@ export class Table {
     return V((index % perRow - (inRow - 1) / 2) * handStep, handDie / 2, handZ + row * handStep);
   }
 
-  specialPoint(index) { return V(-1.95 + index * 0.9, 0.36, this.layout.toolZ); }
+  specialPoint(index) { return V(-1.95 + index * 0.95, 0.4, this.layout.toolZ); }
   plaquePoint(index, total) { return V((index - (total - 1) / 2) * PLAQUE_STEP, 0.05, this.layout.plaqueZ); }
   chiselPoint() { return V(2.25, 0.1, this.layout.toolZ + 0.1); }
 
   buildBoard(run) {
     this.measure(run);
     const { cols, rows } = run.board;
+    const { scale, boardZ } = this.layout;
     this.board.clear();
-    this.marks = [];
-    this.board.position.set(0, BOARD_Y, this.layout.boardZ);
-    this.board.scale.setScalar(this.layout.scale);
+    this.cells = [];
+    this.board.position.set(0, BOARD_Y, boardZ);
+    this.board.scale.setScalar(scale);
     this.board.add(buildFrame(cols, rows));
     const ring = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
-    for (let i = 0; i < cols * rows; i++) {
+    this.marks = Array.from({ length: cols * rows }, (_, i) => {
       const at = this.cellPoint(i);
-      const cell = buildCell(run.board.broken.includes(i));
-      const { scale, boardZ } = this.layout;
-      cell.position.set(at.x / scale, 0, (at.z - boardZ) / scale);
       const mark = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffd48a', transparent: true, opacity: 0, depthWrite: false }));
       mark.position.set(at.x / scale, -0.105, (at.z - boardZ) / scale);
-      this.board.add(cell, mark);
-      this.marks.push(mark);
-    }
+      this.board.add(mark);
+      return mark;
+    });
+    this.syncCells(run);
   }
 
-  // Only the bare tabletop stays while the camera is at the shop or the kiln
-  clear(hidden) { this.root.children.slice(1).forEach((o) => { o.visible = !hidden; }); }
+  // Special cells can appear in the middle of a round
+  syncCells(run) {
+    const { broken, mods } = run.board;
+    this.marks.forEach((mark, i) => {
+      const kind = JSON.stringify([broken.includes(i), mods[i]]);
+      if (this.cells[i]?.userData.kind === kind) return;
+      this.cells[i]?.removeFromParent();
+      const cell = buildCell({ broken: broken.includes(i), mod: mods[i] });
+      cell.userData.kind = kind;
+      cell.position.set(mark.position.x, 0, mark.position.z);
+      this.cells[i] = cell;
+      this.board.add(cell);
+    });
+  }
+
+  clear(hidden) { this.root.visible = !hidden; }
 
   // ---- Keeping the scene equal to the run ----
 
   async enter(run) {
     this.clear(false);
-    for (const die of this.dice.values()) die.removeFromParent();
+    for (const die of this.dice.values()) die.remove();
     this.dice.clear();
     this.select(null);
     this.buildBoard(run);
     this.syncPlaques(run, 0);
     this.syncChisel(run);
+    this.syncGhosts();
     run.board.cells.forEach((c, i) => {
       if (!c) return;
       const die = this.ensureDie(c);
-      die.setUsed(c.used);
+      this.dress(run, die, c, i);
       die.scale.setScalar(this.layout.die);
-      die.quaternion.copy(die.poseFor(c.special ? c.value - 1 : c.face));
+      die.quaternion.copy(die.poseFor());
       die.position.copy(this.cellPoint(i));
     });
   }
@@ -129,42 +147,64 @@ export class Table {
       this.dice.set(source.uid, die);
       this.root.add(die);
     }
-    if (source.face !== undefined) die.face = source.face;
     return die;
   }
 
+  // Unique dice change others as soon as they are placed, so the player sees what will count
+  dress(run, die, source, cell) {
+    const view = this.counted?.[cell] ?? null;
+    die.wear(source, { view, grey: view ? view.grey : isGrey(source), keeps: run.tiles.some((t) => t.id === 'livingGlaze') });
+  }
+
   homes(run) {
-    const onBoard = new Map(run.board.cells.flatMap((c, i) => (c ? [[c.uid, { cell: i, die: c }]] : [])));
+    const onBoard = new Set(run.board.cells.filter(Boolean).map((c) => c.uid));
     const homes = new Map();
-    for (const [uid, { cell, die }] of onBoard) homes.set(uid, { point: this.cellPoint(cell), size: this.layout.die, cell, face: die.face, source: die });
+    run.board.cells.forEach((c, cell) => { if (c) homes.set(c.uid, { point: this.cellPoint(cell), size: this.layout.die, cell, source: c }); });
     run.hand.forEach((d, i) => {
-      if (!onBoard.has(d.uid)) homes.set(d.uid, { point: this.handPoint(i, run.hand.length), size: this.layout.handDie, face: d.face, source: d });
+      if (!onBoard.has(d.uid)) homes.set(d.uid, { point: this.handPoint(i, run.hand.length), size: this.layout.handDie, source: d });
     });
     run.specials.forEach((s, i) => {
-      if (!onBoard.has(s.uid) && !s.used) homes.set(s.uid, { point: this.specialPoint(i), size: 0.7, source: { uid: s.uid, special: s.id, value: s.value } });
+      if (!onBoard.has(s.uid) && !s.used) homes.set(s.uid, { point: this.specialPoint(i), size: 0.78, source: { uid: s.uid, special: s.id, face: s.face, value: s.value, colors: [] } });
     });
     return homes;
   }
 
   settle(run, seconds = 0.28, arc = 0.25) {
     const homes = this.homes(run);
-    const values = this.previewValues ?? [];
     const moves = [];
-    for (const { point, size, cell, face, source } of homes.values()) {
+    for (const { point, size, cell, source } of homes.values()) {
       const die = this.ensureDie(source);
-      // Mirror and wild turn to the number they are taking
-      const top = die.special ? (values[cell] ?? source.value) - 1 : face;
-      // The tide wakes up its grey dice before scoring, so the player sees what will count
-      if (cell !== undefined) die.setUsed(source.used && !this.revived.has(cell));
+      this.dress(run, die, source, cell);
       const far = die.position.distanceTo(point) > 0.02;
-      moves.push(moveTo(die, { position: point, quaternion: die.poseFor(top), scale: size }, seconds, { arc: far ? arc : 0 }));
+      moves.push(moveTo(die, { position: point, quaternion: die.poseFor(), scale: size }, seconds, { arc: far ? arc : 0 }));
     }
     for (const [uid, die] of this.dice) {
       if (homes.has(uid)) continue;
       this.dice.delete(uid);
       moves.push(vanish(die));
     }
+    this.syncGhosts();
     return Promise.all(moves);
+  }
+
+  // The copies a Brote will leave, see-through until they score
+  syncGhosts() {
+    const copies = new Map((this.counted ?? []).flatMap((v, i) => (v?.copy ? [[i, v]] : [])));
+    for (const [cell, ghost] of this.ghosts) if (!copies.has(cell)) { ghost.remove(); this.ghosts.delete(cell); }
+    for (const [cell, view] of copies) {
+      const source = { uid: -1 - cell, special: 'bud', face: 0, value: view.value, colors: [] };
+      if (!this.ghosts.has(cell)) {
+        const ghost = new Die(source);
+        ghost.setGhost();
+        this.ghosts.set(cell, ghost);
+        this.root.add(ghost);
+      }
+      const ghost = this.ghosts.get(cell);
+      ghost.wear(source, { view, grey: true });
+      ghost.scale.setScalar(this.layout.die);
+      ghost.quaternion.copy(ghost.poseFor());
+      ghost.position.copy(this.cellPoint(cell));
+    }
   }
 
   syncPlaques(run, seconds = 0.3) {
@@ -197,7 +237,7 @@ export class Table {
     const { handZ, toolZ } = this.layout;
     const fresh = run.hand.map((d) => {
       const die = this.ensureDie(d);
-      die.setUsed(false);
+      die.wear(d);
       return die;
     });
     const area = { x0: -2.4, x1: 2.4, z0: handZ - 0.6, z1: toolZ + 0.2 };
@@ -267,19 +307,17 @@ export class Table {
   }
 
   targets() {
-    const { run: getRun, place, pickUp, chisel, mirror, showTile, showSpecial, moveTile } = this.actions;
+    const { run: getRun, place, pickUp, chisel, explain, showCell, showTile, showSpecial, moveTile } = this.actions;
     const run = getRun();
     const list = [];
-    for (const [uid, { point, source }] of this.homes(run)) {
+    for (const [uid, { point, source, cell }] of this.homes(run)) {
       if (source.used) continue;
       const die = this.dice.get(uid);
-      const cell = run.board.cells.findIndex((c) => c?.uid === uid);
       list.push({
         point, reach: 0.5 * this.layout.scale,
         tap: () => {
-          if (cell >= 0 && this.selected !== null && this.selected !== uid) return place(this.selected, cell);
-          if (cell >= 0 && die.special === 'mirror' && mirror(cell)) return undefined;
-          if (cell >= 0) return pickUp(uid);
+          if (cell !== undefined && this.selected !== null && this.selected !== uid) return place(this.selected, cell);
+          if (cell !== undefined) return pickUp(uid);
           const again = this.selected === uid;
           this.select(again ? null : uid);
           if (die.special && !again) showSpecial(uid, point);
@@ -303,7 +341,7 @@ export class Table {
             this.carried = null;
             this.select(null);
             if (to >= 0) place(uid, to);
-            else if (cell >= 0) pickUp(uid);
+            else if (cell !== undefined) pickUp(uid);
             else this.settle(run);
           },
         },
@@ -314,14 +352,15 @@ export class Table {
       list.push({
         point: this.cellPoint(i), reach: 0.5 * this.layout.scale,
         tap: () => {
-          if (c) return chisel(i);
+          if (c) return isGrey(c) ? chisel(i) : explain('eternal');
           if (this.selected !== null) return place(this.selected, i);
-          return this.disarm();
+          this.disarm();
+          return run.board.mods[i] && showCell(run.board.mods[i], this.cellPoint(i));
         },
       });
     });
     if (this.chisel.visible && this.armed === null) {
-      list.push({ point: this.chiselPoint().add(V(-0.7, 0, 0)), reach: 0.75, tap: () => this.actions.explainChisel(this.chiselPoint().add(V(-0.7, 0, 0))) });
+      list.push({ point: this.chiselPoint().add(V(-0.7, 0, 0)), reach: 0.75, tap: () => explain('chisel') });
     }
     run.tiles.forEach((t, i) => list.push(plaqueTarget(this, run, t, i, showTile, moveTile)));
     return list;
@@ -335,10 +374,7 @@ export class Table {
     this.chisel.visible = true;
     await moveTo(this.chisel, { position: V(at.x + 0.1, 1.5, at.z), quaternion: STRIKE_POSE }, 0.14);
     await moveTo(this.chisel, { position: V(at.x, 0.62, at.z) }, 0.09, { curve: ease.in });
-    this.sound.crack?.();
-    const [uid, die] = [...this.dice].find(([, d]) => d.position.distanceTo(at) < 0.2) ?? [];
-    if (die) { die.removeFromParent(); this.dice.delete(uid); }
-    shatter(this.root, at);
+    this.crush([cell]);
     await moveTo(this.chisel, { position: V(at.x + 0.2, 1.3, at.z) }, 0.18);
     await this.restChisel();
     this.syncChisel(run);
@@ -346,39 +382,38 @@ export class Table {
 
   dieAt(cell) {
     const at = this.cellPoint(cell);
-    return [...this.dice.values()].find((d) => Math.hypot(d.position.x - at.x, d.position.z - at.z) < 0.25);
+    return this.ghosts.get(cell) ?? [...this.dice.values()].find((d) => Math.hypot(d.position.x - at.x, d.position.z - at.z) < 0.25);
   }
 
-  liftDice(cells, seconds = 0.34) {
-    const dice = cells.map((c) => this.dieAt(c)).filter(Boolean);
+  liftDice(cells, seconds = 0.34, height = 0.26) {
+    const dice = [...new Set(cells)].map((c) => this.dieAt(c)).filter(Boolean);
     const y = this.layout.dieY;
     return tween(seconds, (k) => {
       const s = Math.sin(k * Math.PI);
       for (const die of dice) {
-        die.position.y = y + s * 0.26;
+        die.position.y = y + s * height;
         die.setGlow(s * 0.14);
       }
     }, ease.linear);
   }
 
-  async erupt(cells) {
+  crush(cells) {
+    if (!cells.length) return null;
     this.sound.crack?.();
-    await Promise.all(cells.map((c) => {
+    return Promise.all(cells.map((c) => {
       const die = this.dieAt(c);
       if (!die) return null;
       this.dice.delete(die.uid);
-      die.removeFromParent();
-      return shatter(this.root, this.cellPoint(c), ['#8d8880', '#3a2c26', '#d9622b']);
+      die.remove();
+      return shatter(this.root, this.cellPoint(c));
     }));
   }
 
+  // After scoring: the dice are fired, and some may have left a special cell behind
   fire(run) {
-    this.revived = new Set();
-    run.board.cells.forEach((c) => {
-      const die = c && this.dice.get(c.uid);
-      if (!die || !c.used) return;
-      die.setUsed(true);
-    });
+    this.counted = null;
+    this.syncCells(run);
+    run.board.cells.forEach((c, i) => { if (c) this.dress(run, this.ensureDie(c), c, i); });
   }
 }
 

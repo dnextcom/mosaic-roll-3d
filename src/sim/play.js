@@ -1,110 +1,119 @@
-import { MAX_FACE, STOKE } from '../core/catalog.js';
+// Whole runs played by a bot, with a record of what happened
+import { FINAL_ROUND, levelRules, tileRules } from '../core/catalog.js';
 import * as game from '../core/run.js';
-import { GOOD, newMemory, playGoodTurn, playWeakTurn } from './placement.js';
-import { goodShop, weakShop } from './shopping.js';
+import { newMemory, playGoodTurn, playRandomTurn, playWeakTurn, remember } from './placement.js';
+import { SHOP, goodShop, weakShop } from './shopping.js';
 
+// The good player searches a while where to put its dice, imagines a couple of rounds for each offer and is often
+// wrong about what a piece is worth. The expert does the same without mistakes and with more time: it is the ceiling
+const HUMAN = { settings: { kicks: 3, samples: 0 }, shopping: { rounds: 2, error: 0.7 } };
+const good = (shop) => ({ player: 'good', shop, ...HUMAN });
 export const BOTS = {
-  balanced: { skill: 'good', shop: 'balanced' },
-  pairs: { skill: 'good', shop: 'pairs' },
-  trios: { skill: 'good', shop: 'trios' },
-  straights: { skill: 'good', shop: 'straights' },
-  colour: { skill: 'good', shop: 'colour' },
-  kiln: { skill: 'good', shop: 'kiln' },
-  tiles: { skill: 'good', shop: 'tiles' },
-  none: { skill: 'good', shop: 'none' },
-  weak: { skill: 'weak', shop: 'naive' },
-  weakSmart: { skill: 'weak', shop: 'balanced' },
-  goodNaive: { skill: 'good', shop: 'naive' },
-  weakNone: { skill: 'weak', shop: 'none' },
+  balanced: good('balanced'),
+  pairs: good('pairs'),
+  straights: good('straights'),
+  colour: good('colour'),
+  uniques: good('uniques'),
+  kiln: good('kiln'),
+  none: good('none'),
+  expert: { player: 'good', shop: 'balanced' },
+  weak: { player: 'weak', shop: 'weak' },
+  random: { player: 'random', shop: 'weak' },
+  // Half and half, to tell what matters more, placing or buying
+  buyer: { player: 'weak', shop: 'balanced', shopping: HUMAN.shopping },
+  placer: { player: 'good', shop: 'weak', settings: HUMAN.settings },
 };
-export const ALL_ARCHETYPES = ['balanced', 'pairs', 'trios', 'straights', 'colour', 'kiln', 'tiles'];
+export const SHOPPERS = ['balanced', 'pairs', 'straights', 'colour', 'uniques', 'kiln', 'expert'];
 
-function remember(run, memory, snap, result) {
-  memory.points += 0.3 * (Math.max(5, result.points) - memory.points);
-  memory.mult += 0.3 * (result.mult - memory.mult);
-  memory.lines = (memory.lines ?? 3) * 0.7 + 0.9 * result.combos.filter((c) => c.id === 'line').length;
-  if (result.total) memory.turns.push(snap);
-  while (memory.turns.length > 5) memory.turns.shift();
-}
+const PLAYERS = { good: playGoodTurn, weak: playWeakTurn, random: playRandomTurn };
 
-const typicalOf = (memory) => ({ points: memory.points, mult: memory.mult });
-
-export function playTurn(run, bot, memory, rng) {
-  const at = { board: { ...run.board }, round: run.round, turn: run.turn, maxTurns: run.maxTurns, gold: run.gold };
-  const played = bot.skill === 'weak' ? playWeakTurn(run, memory, rng) : playGoodTurn(run, Object.assign(memory, { typical: typicalOf(memory) }), rng, bot.settings ?? GOOD);
+// before: called when the dice are on the board, just before scoring them
+export function playTurn(run, bot, memory, rng, settings, before = () => {}) {
+  const { expected } = PLAYERS[bot.player](run, memory, rng, settings);
   const { total } = game.preview(run);
-  if (total !== played.expected && !run.tiles.some((t) => t.id === 'mason')) throw new Error(`fast scorer ${played.expected} != ${total}`);
-  const { turn } = played;
-  const snap = { ...at, base: turn.base, dice: turn.dice, at: [...played.at], charges: turn.charges };
+  if (total !== expected) throw new Error(`the fast scorer says ${expected} and the game ${total}: ${JSON.stringify(run)}`);
+  before();
   const result = game.endTurn(run);
-  remember(run, memory, snap, result);
+  remember(memory, result);
   return result;
 }
 
-// Infinity is only used by the simulator to keep a round going and does not survive JSON
-const reloaded = (run) => ({ ...JSON.parse(JSON.stringify(run)), target: run.target });
-const sum = (list) => list.reduce((a, b) => a + b, 0);
-
-// Free gift at the start, to measure what one thing is worth on its own
-function give(run, { tile, special, level, chisel, bake, times = 1 }) {
-  if (tile) run.tiles.push({ uid: run.nextUid++, id: tile, n: 0 });
-  if (special) run.specials.push({ uid: run.nextUid++, id: special, value: 1 + (run.nextUid % 6), used: false });
-  if (chisel) { run.chisel += chisel; run.chiselLeft += chisel; }
-  if (level) run.levels[level] += 2;
-  for (let i = 0; bake && i < times; i++) {
-    const [a] = [...run.bag].sort((x, y) => sum(x.faces) - sum(y.faces));
-    if (bake === 'stoke') a.faces = a.faces.map((f) => Math.min(MAX_FACE, f + STOKE));
-    if (bake === 'stamp') a.faces = [...a.faces.slice(1), a.faces[5]];
-  }
-  // The first pile was dealt before the gift
-  if (bake) { run.pile = run.bag.map((d) => d.uid); run.hand = run.pile.splice(0, run.handSize).map((uid) => { const d = run.bag.find((o) => o.uid === uid); return { uid, face: 0, value: d.faces[uid % 6], faces: d.faces, colors: d.colors }; }); }
+// Same sum as the game, with other numbers to try them out without touching the catalogue
+function targetFrom({ targets, ease = {}, growth }, run) {
+  const past = run.round - targets.length;
+  const base = past <= 0 ? targets[run.round - 1] : Math.round((targets.at(-1) * growth ** past) / 10) * 10;
+  return Math.round((base * (ease[run.boss] ?? 1) * levelRules(run.difficulty).target) / 5) * 5;
 }
 
-// measure: never stops at the target, plays the three turns and keeps the total of every round
-export function playRun(seed, botName, { measure = false, grant = null, check = null, reload = false, settings = null, targets = null } = {}) {
-  const bot = { ...BOTS[botName], ...(settings && BOTS[botName].skill === 'good' ? { settings: { ...GOOD, ...settings } } : {}) };
-  let run = game.createRun(seed);
-  const rng = { rng: seed * 7919 + 13 };
-  const memory = newMemory();
-  const stats = { seed, bot: botName, won: false, round: 0, totals: [], turns: [], bosses: [], idle: [], buys: [], offered: [], refreshes: 0, perShop: [], uses: null, earned: 0 };
-  let count = 0;
-  const log = {
-    offers: (list) => list.forEach((o) => stats.offered.push([run.round, o.kind, o.id, o.price <= run.gold ? 1 : 0])),
-    bought: (o) => { count++; stats.buys.push([run.round, o.kind, o.id, o.price]); },
-    sold: () => {},
-    refreshed: () => { stats.refreshes++; },
+// numbers: targets, ease and growth instead of the ones of the catalogue. endless: rounds to play after winning.
+// measure: nobody loses, every round is played to its last turn and pays as if it had stopped at its target.
+// check(run): called after every step. reload: saves and restores the run at every step
+export function playRun(seed, name, { bag = 'classic', difficulty = 0, numbers = null, endless = 0, measure = false, settings, shopping, check = () => {}, reload = false } = {}) {
+  const bot = BOTS[name];
+  const rng = { rng: (seed * 7919 + 13) | 0 };
+  const memory = { ...newMemory(), unused: 0.5 };
+  let run = game.createRun(seed, { bag, difficulty });
+  const stats = {
+    seed, bot: name, bag, difficulty, won: false, round: 0, last: 0, lostTo: null,
+    scores: [], targets: [], turns: [], bosses: [], idle: [], spent: 0, earned: 0, refreshes: 0, shops: [], buys: [], offers: [], gains: [], bakes: [],
   };
-  if (grant) give(run, grant);
-  const setTarget = () => { if (targets) run.target = targets[run.round - 1]; if (measure) { stats.real = run.target; run.target = Infinity; } };
-  setTarget();
+  const offers = new Map();
+  const log = {
+    // Each offer counts once per shop, and as payable if it was at any moment
+    offer: (kind, id, payable) => { const key = `${run.round}:${kind}:${id}`; offers.set(key, offers.get(key) || payable); },
+    bought: (kind, id, cost) => { stats.buys.push([run.round, kind, id, cost]); stats.spent += cost; stats.shops[stats.shops.length - 1]++; },
+    gain: (kind, id, gain) => { stats.gains.push([run.round, kind, id, Math.round(gain * 1000) / 1000]); },
+    refreshed: (price) => { stats.refreshes++; stats.spent += price; },
+    baked: (recipe, price) => { stats.buys.push([run.round, 'recipe', recipe, price]); stats.bakes.push([run.round, recipe]); stats.spent += price; },
+  };
+  const step = () => { check(run); if (reload) run = JSON.parse(JSON.stringify(run)); };
+  const begin = () => { if (numbers) run.target = targetFrom(numbers, run); };
+  begin();
+  step();
   for (;;) {
+    const { target } = run;
+    let reached = 0;
     while (run.phase === 'play') {
-      if (measure && run.turn === run.maxTurns) run.target = -1;
-      playTurn(run, bot, memory, rng);
-      check?.(run);
-      if (reload) run = reloaded(run);
+      if (measure) run.target = Infinity;
+      playTurn(run, bot, memory, rng, { ...bot.settings, ...settings }, () => { if (measure && run.turn === run.maxTurns) run.target = -1; });
+      if (!reached && run.score >= target) reached = run.turn - (run.phase === 'play' ? 1 : 0);
+      if (!measure) step();
     }
-    stats.totals.push(run.score);
-    stats.turns.push(run.turn);
-    if (run.boss) stats.bosses.push(run.boss);
-    if (run.phase === 'lost') break;
+    if (measure && reached) {
+      const saved = run.maxTurns - reached;
+      const { patience = 0 } = tileRules(run.tiles);
+      const { lean } = levelRules(difficulty);
+      const extra = lean && !patience ? Math.floor(saved / 2) : saved * (lean ? patience : 1 + patience);
+      run.gold += extra;
+      run.income.total += extra;
+    }
+    stats.scores.push(run.score);
+    stats.targets.push(target);
+    stats.turns.push(measure ? reached : run.turn);
+    stats.bosses.push(run.boss);
+    stats.last = run.round;
+    if (run.phase === 'lost') { stats.lostTo = run.boss; break; }
     stats.round = run.round;
-    if (run.phase === 'won') { stats.won = true; break; }
-    stats.earned += run.income.base + run.income.extra.reduce((n, e) => n + e.gold, 0);
-    count = 0;
-    if (bot.shop === 'naive') weakShop(run, memory, rng, log);
-    else goodShop(run, memory, bot.shop, log);
-    check?.(run);
-    stats.perShop.push(count);
+    memory.unused += 0.3 * ((measure ? run.maxTurns - (reached || run.maxTurns) : run.maxTurns - run.turn) - memory.unused);
+    if (run.phase === 'won') {
+      stats.won = true;
+      if (!endless) break;
+      game.keepPlaying(run);
+    }
+    if (run.round >= FINAL_ROUND + endless) break;
+    stats.shops.push(0);
+    if (bot.shop === 'weak') weakShop(run, memory, rng, log, shopping?.looks); else goodShop(run, memory, bot.shop, rng, log, { ...SHOP, ...bot.shopping, ...shopping });
     stats.idle.push(run.gold);
+    step();
     game.nextRound(run);
-    setTarget();
+    begin();
+    step();
   }
-  stats.uses = { ...run.uses };
-  stats.tiles = run.tiles.map((t) => t.id);
-  stats.specials = run.specials.map((s) => s.id);
-  stats.levels = { ...run.levels };
-  stats.bag = run.bag.length;
-  stats.last = run.round;
+  // Runs start without gold, so whatever is not there was spent
+  stats.earned = run.gold + stats.spent;
+  stats.offers = [...offers].map(([key, payable]) => [...key.split(':'), payable ? 1 : 0]);
+  Object.assign(stats, {
+    uses: { ...run.uses }, levels: { ...run.levels }, chisel: run.chisel, tiles: run.tiles.map((t) => t.id), uniques: run.specials.map((s) => s.id),
+  });
   return stats;
 }

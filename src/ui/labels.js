@@ -27,8 +27,8 @@ export class Labels {
 
   tags(list) {
     this.fixed.forEach((l) => l.node.remove());
-    this.fixed = list.map(({ point, text, dim, hang }) => {
-      const node = h(`div.tag${dim ? '.dim' : ''}`, {}, text);
+    this.fixed = list.map(({ point, text, kind, hang }) => {
+      const node = h(`div.tag${kind ? `.${kind}` : ''}`, {}, text);
       this.layer.append(node);
       return { node, point, hang };
     });

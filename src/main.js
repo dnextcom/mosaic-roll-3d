@@ -1,42 +1,45 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import * as game from './core/run.js';
-import { BOSSES, COMBOS, ROUNDS_PER_STAGE, SPECIALS, STOKE, TILES, comboValue } from './core/catalog.js';
+import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS, ROUNDS_PER_STAGE, SPECIALS, TILES, comboValue, levelRules } from './core/catalog.js';
+import { openLevel, isBagOpen, readProgress, recordWin } from './core/progress.js';
 import { audioState, isMuted, setMuted, sound, unlock } from './audio.js';
 import { loadModels } from './scene/assets.js';
-import { paintFace } from './scene/glaze.js';
 import { Kiln } from './scene/kiln.js';
+import { Menu } from './scene/menu.js';
 import { Pointer } from './scene/pointer.js';
 import { Shop } from './scene/shop.js';
 import { Stage } from './scene/stage.js';
 import { Table } from './scene/table.js';
 import { buildPatio } from './scene/props.js';
 import { clock, wait } from './scene/tween.js';
+import { loadProgress, loadRun, saveProgress, saveRun } from './storage.js';
+import { openCatalogue } from './ui/catalogue.js';
 import { h, icon, num } from './ui/dom.js';
 import { Hud, comboText } from './ui/hud.js';
+import { colorsFor, kilnPanel } from './ui/kilnPanel.js';
 import { Labels } from './ui/labels.js';
 
-// The number changes when older saved games no longer fit the rules
-const SAVE = 'biscuit.run.2';
-const corner = (x, y, z) => new THREE.Vector3(x, y, z);
+const at = (x, y, z) => new THREE.Vector3(x, y, z);
 // The patio, with the kiln burning
-const TITLE_VIEW = { corners: [corner(0.5, 0, -6.6), corner(5.9, 0, -6.6), corner(1.2, 4.4, -11), corner(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
+const TITLE_VIEW = { corners: [at(0.5, 0, -6.6), at(5.9, 0, -6.6), at(1.2, 4.4, -11), at(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
 const params = new URLSearchParams(location.search);
 
 const stage = new Stage(document.getElementById('scene'));
 const hud = new Hud(document.getElementById('ui'));
 const labels = new Labels(stage);
 const pointer = new Pointer(stage);
+// With ?todo every bag and level is open, to try them. Nothing won that way is kept
+const trying = params.has('todo');
+let progress = trying ? readProgress(JSON.stringify({ won: Object.fromEntries(Object.keys(BAGS).map((id) => [id, LEVELS.length - 1])) })) : loadProgress();
 let run = null;
 let table;
 let shop;
 let kiln;
+let bags;
 let place = 'title';
 
-const save = () => (run && run.phase !== 'lost' ? localStorage.setItem(SAVE, JSON.stringify(run)) : localStorage.removeItem(SAVE));
-function load() {
-  try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; }
-}
+const save = () => saveRun(run);
 
 // Nothing can be touched while the scene is telling something. A tap speeds it up
 async function busy(work) {
@@ -50,12 +53,104 @@ async function busy(work) {
 }
 const locked = () => !pointer.enabled;
 
+// ---- Title, bags and levels ----
+
+function leave(next) {
+  place = next;
+  labels.tags([]);
+  hud.clear();
+  hud.close();
+  if (next !== 'table') { table.select(null); table.clear(true); }
+  if (next !== 'shop') shop.clear(true);
+  if (next !== 'kiln') kiln.bag.visible = false;
+  if (next !== 'bags') bags.hide();
+}
+
+async function title(seconds = 1) {
+  leave('title');
+  const saved = run && run.phase !== 'lost';
+  hud.screen({
+    title: 'Biscuit', big: true,
+    actions: [
+      saved && { label: `Continuar, ronda ${run.round}`, run: resume },
+      { label: saved ? 'Partida nueva' : 'Jugar', quiet: Boolean(saved), run: openBags },
+      { label: 'Catálogo', quiet: true, stay: true, run: catalogue },
+    ].filter(Boolean),
+  });
+  await stage.show(TITLE_VIEW, seconds);
+}
+
+const catalogue = () => openCatalogue(document.getElementById('ui'));
+
+async function openBags() {
+  leave('bags');
+  bags.showBags(progress);
+  hud.station(null, 'Elige tu bolsa', [h('button.quiet', { onclick: () => title() }, 'Volver')], null);
+  await busy(() => stage.show(bags.view, 1));
+  labels.tags(bags.tags().map(({ point, name, text, level, open }) => ({
+    point, hang: true, kind: open ? 'bag' : 'bag.shut',
+    text: [h('b', {}, name), h('small', {}, text), level && h('small.won', {}, `Nivel ${level} superado`)],
+  })));
+}
+
+let chosen = { bag: 'classic', level: 0 };
+
+async function pickBag(bag) {
+  if (locked()) return;
+  if (!isBagOpen(progress, bag)) { sound.no(); return; }
+  sound.place();
+  chosen = { bag, level: openLevel(progress, bag) };
+  labels.tags([]);
+  bags.showLevels(bag, chosen.level);
+  levelHud();
+  await busy(() => stage.show(bags.view, 0.8));
+}
+
+function pickLevel(level, open) {
+  if (!open) { sound.no(); return hud.hint(`Gana el nivel ${level} para abrirlo`); }
+  hud.hint(null);
+  sound.lift();
+  chosen.level = level;
+  bags.pick(level);
+  return levelHud();
+}
+
+function levelHud() {
+  const { bag, level } = chosen;
+  // The fifth level replaces the target of the second one
+  const changes = LEVELS.slice(0, level + 1).filter((_, i) => (level ? i > 0 : true) && !(level >= 4 && i === 1));
+  hud.station(null, BAGS[bag].name, [
+    h('button.round-button', { onclick: openBags, 'aria-label': 'Volver a las bolsas' }, icon('left')),
+    h('button.main', { onclick: askStart }, 'Empezar'),
+  ], null, h('div.levels', {}, h('h2', {}, `Nivel ${level + 1}. ${LEVELS[level].name}`), h('ul', {}, changes.map((l) => h('li', {}, l.text)))));
+}
+
+function askStart() {
+  if (locked()) return;
+  if (!run || run.phase === 'lost') { newGame(); return; }
+  hud.sheet({ title: '¿Empezar otra partida?', text: `Perderás la que tienes en la ronda ${run.round}.`, actions: [{ label: 'Empezar', run: newGame }] });
+}
+
+function newGame() {
+  run = game.createRun(Number(params.get('seed')) || (Date.now() & 0x7fffffff), { bag: chosen.bag, difficulty: chosen.level });
+  Object.assign(hud.shown, { score: 0, gold: run.gold });
+  save();
+  startTable();
+}
+
+function resume() {
+  chosen = { bag: run.bagId, level: run.difficulty };
+  Object.assign(hud.shown, { score: run.score, gold: run.gold });
+  if (run.phase === 'shop') return openShop();
+  if (run.phase === 'won') return roundWon();
+  return startTable();
+}
+
 // ---- Table ----
 
 function refreshSum() {
   const result = game.preview(run);
-  table.previewValues = result.values;
-  table.revived = new Set(result.revived);
+  table.counted = result.view;
   hud.setSum(result.points, result.mult);
 }
 
@@ -71,34 +166,20 @@ function afterMove(ok) {
 }
 
 function showTable() {
-  place = 'table';
-  hud.play(run, { onEnd: endTurn, onCombos: () => hud.combos(run), onMenu: menu, onReroll: rerollHand });
+  hud.play(run, { onEnd: endTurn, onCombos: () => hud.combos(run), onMenu: menu });
   refreshSum();
 }
 
-async function rerollHand() {
-  if (locked() || !game.reroll(run)) return;
-  save();
-  await busy(async () => {
-    showTable();
-    hud.lock(true);
-    const placed = new Set(run.board.cells.filter(Boolean).map((c) => c.uid));
-    await table.deal({ ...run, hand: run.hand.filter((d) => !placed.has(d.uid)) });
-    await table.settle(run);
-  });
-}
-
-async function startTable({ animate = true } = {}) {
-  kiln.bag.visible = false;
-  shop.clear(true);
+async function startTable() {
+  leave('table');
+  table.counted = null;
   await table.enter(run);
-  labels.tags([]);
   showTable();
   await busy(async () => {
-    const travel = stage.show(table.view, animate ? 1 : 0);
+    const travel = stage.show(table.view, 1);
     if (run.boss) {
       await travel;
-      labels.float(BOSSES[run.boss].name, new THREE.Vector3(0, 0.4, table.layout.boardZ), 'total');
+      labels.float(BOSSES[run.boss].name, at(0, 0.4, table.layout.boardZ), 'total');
       await wait(0.7);
     }
     await wait(0.35);
@@ -113,48 +194,70 @@ async function startTable({ animate = true } = {}) {
 
 function pointOver(cells) {
   const points = cells.map((c) => table.cellPoint(c));
-  return points.reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(points.length).add(new THREE.Vector3(0, 0.7, 0));
+  return points.reduce((a, b) => a.add(b), at(0, 0, 0)).divideScalar(points.length).add(at(0, 0.7, 0));
+}
+
+const gain = ({ points, mult, times, gold }) => [points && `+${num(points)}`, mult && `+${num(mult)}×`, times && `×${num(times)}`, gold && `+${num(gold)} de oro`].filter(Boolean).join('  ');
+
+// Combos of the same line are told together
+function moments(steps) {
+  const list = [];
+  for (const step of steps) {
+    const last = list[list.length - 1]?.[0];
+    if (step.type === 'combo' && last?.type === 'combo' && last.line === step.line) list[list.length - 1].push(step);
+    else list.push([step]);
+  }
+  return list;
 }
 
 async function tellResult(result) {
   let points = 0;
   let mult = 1;
-  let step = 0;
-  const middle = new THREE.Vector3(0, 0.8, table.layout.boardZ);
+  let note = 0;
+  const middle = at(0, 0.8, table.layout.boardZ);
+  // Long turns pick up speed as they go
+  const pace = (seconds) => seconds * Math.max(0.5, 1 - note * 0.035);
+  const count = (step) => {
+    points += step.points ?? 0;
+    mult = (mult + (step.mult ?? 0)) * (step.times ?? 1);
+    hud.setSum(points, mult);
+  };
   hud.setSum(0, 1);
-  for (const line of result.lines) {
-    points += line.points;
-    mult += line.mult;
-    sound.combo(step++);
-    const names = line.combos.filter((c) => c.id !== 'line' || line.combos.length === 1);
-    for (const [i, c] of names.entries()) {
-      labels.float(`${COMBOS[c.id].name} ${comboText(c.id, c.value)}`, pointOver(line.cells).add(new THREE.Vector3(0, 0, i * 0.55 - 0.2)), COMBOS[c.id].kind === 'mult' ? 'mult' : '');
+  for (const group of moments(result.steps)) {
+    const [step] = group;
+    if (step.type === 'dice') {
+      for (const { cell, points: own } of step.dice) {
+        points += own;
+        hud.setSum(points, mult);
+        sound.lift();
+        labels.float(`+${num(own)}`, pointOver([cell]), 'small');
+        table.liftDice([cell], 0.3, 0.2);
+        await wait(0.1);
+      }
+      await wait(0.2);
+      continue;
     }
-    hud.setSum(points, mult);
-    await table.liftDice(line.cells, 0.5);
+    group.forEach(count);
+    if (step.type === 'tile') {
+      const plaque = table.plaques.get(step.uid);
+      sound.combo(note++);
+      labels.float(gain(step), plaque.position.clone().add(at(0, 0.5, 0.75)), step.points ? '' : 'mult');
+      await plaque.pulse(pace(0.34));
+      continue;
+    }
+    const cells = group.flatMap((s) => s.cells);
+    if (step.line === 'panel') sound.chime(); else sound.combo(note++);
+    const named = group.filter((s) => s.id !== 'line' || group.length === 1);
+    named.forEach((s, i) => {
+      const name = step.type === 'special' ? SPECIALS[s.id].name : `${COMBOS[s.id].name}${s.echo ? ', eco' : ''}`;
+      labels.float(`${name} ${gain(s)}`, pointOver(s.cells).add(at(0, 0, i * 0.5 - 0.2)), s.mult && !s.points ? 'mult' : '');
+    });
+    await table.liftDice(cells, pace(0.5));
   }
-  if (result.panel) {
-    points += result.panelValue;
-    sound.chime();
-    labels.float(`Panel completo +${num(result.panelValue)}`, middle.clone());
-    hud.setSum(points, mult);
-    await table.liftDice(run.board.cells.map((_, i) => i), 0.55);
-  }
-  if (result.destroyed.length) {
-    points += result.eruption;
-    labels.float(`Volcán +${num(result.eruption)}`, middle.clone());
-    hud.setSum(points, mult);
-    await table.erupt(result.destroyed);
-  }
-  for (const effect of result.tileEvents) {
-    const plaque = table.plaques.get(effect.uid);
-    points += effect.points ?? 0;
-    mult = (mult + (effect.mult ?? 0)) * (effect.times ?? 1);
-    sound.combo(step++);
-    const text = effect.times ? `×${num(effect.times)}` : effect.mult ? `+${num(effect.mult)}×` : `+${num(effect.points)}`;
-    labels.float(text, plaque.position.clone().add(new THREE.Vector3(0, 0.5, 0.75)), effect.points ? '' : 'mult');
-    hud.setSum(points, mult);
-    await plaque.pulse();
+  if (result.gold) {
+    sound.coin();
+    labels.float(`+${num(result.gold)} de oro`, middle.clone().add(at(0, 0, 0.8)), 'mult');
+    hud.setGold(run);
   }
   if (result.total) {
     labels.float(num(result.total), middle.clone(), 'total');
@@ -167,10 +270,16 @@ async function endTurn() {
   hud.hint(null);
   table.select(null);
   const result = game.endTurn(run);
+  // Winning a run opens bags and levels at once, even if the game is closed on this screen
+  if (run.phase === 'won') {
+    run.opened = recordWin(progress, run.bagId, run.difficulty);
+    if (!trying) saveProgress(progress);
+  }
   save();
   await busy(async () => {
     await tellResult(result);
     hud.setScore(run);
+    await table.crush(result.broken);
     table.fire(run);
     await wait(0.45);
     if (run.phase === 'play') {
@@ -202,38 +311,44 @@ async function useChisel(cell) {
   save();
   hud.hint(null);
   await busy(() => table.strike(run, cell));
+  hud.setGold(run);
   refreshSum();
   return table.settle(run);
 }
 
 function lost() {
   sound.lose();
+  chosen = { bag: run.bagId, level: run.difficulty };
   hud.screen({
     title: 'Fin de la partida',
     lines: [`Ronda ${run.round}. ${num(run.score)} de ${num(run.target)}`, `Mejor turno: ${num(run.best)}`],
-    actions: [{ label: 'Otra partida', run: newGame }],
+    actions: [{ label: 'Otra partida', run: newGame }, { label: 'Cambiar de bolsa', quiet: true, run: openBags }],
   });
   save();
 }
 
 function roundWon() {
   sound.win();
-  const { base, extra } = run.income;
-  const gained = base + extra.reduce((n, e) => n + e.gold, 0);
   if (run.phase === 'won') {
+    const { bag, level } = run.opened ?? {};
     return hud.screen({
       title: 'Has completado Biscuit',
-      lines: [`Mejor turno: ${num(run.best)}`],
+      lines: [
+        `Mejor turno: ${num(run.best)}`,
+        bag && `Nueva bolsa: ${BAGS[bag].name}`,
+        level && `Nuevo nivel: ${level + 1}, ${LEVELS[level].name}`,
+      ].filter(Boolean),
       actions: [
         { label: 'Seguir jugando', run: () => { game.keepPlaying(run); save(); openShop(); } },
-        { label: 'Otra partida', quiet: true, run: newGame },
+        { label: 'Otra partida', quiet: true, run: openBags },
       ],
     });
   }
+  const { base, turns, boss, total } = run.income;
   return hud.sheet({
     title: 'Ronda superada',
-    text: `+${num(gained)} de oro`,
-    note: extra.length ? `${extra.map((e) => `${TILES[run.tiles.find((t) => t.uid === e.uid).id].name} +${e.gold}`).join(', ')}` : null,
+    text: `+${num(total)} de oro`,
+    note: turns || boss ? [`Ronda ${base}`, turns && `turnos sin usar ${turns}`, boss && `ronda especial ${boss}`].filter(Boolean).join(', ') : null,
     actions: [{ label: 'Ir a la tienda', run: openShop }],
     onClose: openShop,
   });
@@ -242,6 +357,7 @@ function roundWon() {
 // ---- Shop ----
 
 const price = (n) => h('span.price', {}, num(n));
+const missingGold = (cost) => `Te ${cost - run.gold === 1 ? 'falta' : 'faltan'} ${num(cost - run.gold)} de oro`;
 
 function shopHud() {
   hud.station(run, 'Tienda', [
@@ -249,7 +365,7 @@ function shopHud() {
     h('button.main', { onclick: openKiln }, 'Siguiente'),
   ], menu, nextNotice());
   // Named tags hang below their card, so that a long name does not hide it
-  labels.tags(shop.tags(run).map((t) => ({ point: t.point, text: [t.name && h('b', {}, t.name), price(t.price)], dim: t.poor, hang: Boolean(t.name) })));
+  labels.tags(shop.tags(run).map((t) => ({ point: t.point, text: [t.name && h('b', {}, t.name), price(t.price)], kind: t.poor ? 'dim' : '', hang: Boolean(t.name) })));
 }
 
 function nextNotice() {
@@ -259,11 +375,11 @@ function nextNotice() {
 }
 
 async function openShop() {
-  place = 'shop';
-  table.select(null);
+  // The table stays in sight while the camera leaves it
+  const fromTable = place === 'table';
+  leave('shop');
+  if (fromTable) table.clear(false);
   shop.stock(run);
-  labels.tags([]);
-  hud.clear();
   await busy(() => stage.show(shop.view, 1.1));
   table.clear(true);
   shopHud();
@@ -296,13 +412,14 @@ function buy(offer) {
 const near = (point) => stage.toScreen(point);
 
 function showOffer(offer, point) {
+  const room = levelRules(run.difficulty);
   const info = {
-    tile: () => ({ title: TILES[offer.id].name, text: TILES[offer.id].text, full: run.tiles.length >= 5 }),
+    tile: () => ({ title: TILES[offer.id].name, text: TILES[offer.id].text, full: run.tiles.length >= room.tiles }),
     combo: () => {
       const level = run.levels[offer.id];
       return { title: COMBOS[offer.id].name, text: `${comboText(offer.id, comboValue(offer.id, level))} pasa a ${comboText(offer.id, comboValue(offer.id, level + 1))}` };
     },
-    special: () => ({ title: SPECIALS[offer.id].name, text: SPECIALS[offer.id].text, note: 'Un uso por ronda', full: run.specials.length >= 3 }),
+    special: () => ({ title: SPECIALS[offer.id].name, text: SPECIALS[offer.id].text, note: 'Un uso por ronda', full: run.specials.length >= room.specials }),
     chisel: () => ({ title: 'Cincel', text: 'Un uso más por ronda' }),
   }[offer.kind]();
   hud.tip(near(point), {
@@ -319,17 +436,17 @@ function sale(amount, sell) {
 
 function showTile(uid, point) {
   const tile = run.tiles.find((t) => t.uid === uid);
-  const def = TILES[tile.id];
-  hud.tip(near(point), {
-    title: def.name, text: def.text,
-    note: def.grows && `Ahora: +${num(tile.n)}${def.grows === 'mult' ? '×' : ''}`,
-    action: sale(game.tileResale(tile), () => game.sellTile(run, uid)),
-  });
+  const { name, text } = TILES[tile.id];
+  hud.tip(near(point), { title: name, text, action: sale(game.tileResale(tile), () => game.sellTile(run, uid)) });
 }
 
 function showSpecial(uid, point) {
-  const def = SPECIALS[run.specials.find((s) => s.uid === uid).id];
-  hud.tip(near(point), { title: def.name, text: def.text, note: 'Un uso por ronda', action: sale(Math.floor(def.price / 2), () => game.sellSpecial(run, uid)) });
+  const { name, text } = SPECIALS[run.specials.find((s) => s.uid === uid).id];
+  hud.tip(near(point), { title: name, text, note: 'Un uso por ronda', action: sale(game.SPECIAL_RESALE, () => game.sellSpecial(run, uid)) });
+}
+
+function showCell({ id, color }, point) {
+  hud.tip(near(point), { title: CELLS[id].name, text: color ? `Tiñe de ${COLOR_NAMES[color]} el dado nuevo` : CELLS[id].text });
 }
 
 function moveTile(uid, to) {
@@ -345,70 +462,37 @@ async function startNext() {
   hud.shown.score = 0;
   save();
   await startTable();
-  if (run.grew) labels.float('El tablero crece', new THREE.Vector3(0, 0.6, table.layout.boardZ), 'total');
+  if (run.grew) labels.float('El tablero crece', at(0, 0.6, table.layout.boardZ), 'total');
 }
 
 // ---- Kiln ----
 
-function faceCanvas(value, colors, size, marked = false) {
-  const canvas = h(`canvas${marked ? '.marked' : ''}`, { width: 72, height: 72, style: `width:${size}px;height:${size}px` });
-  paintFace(canvas.getContext('2d'), 0, 0, 72, value, colors);
-  return canvas;
-}
+let recipe = null;
+let color = null;
 
-const RECIPES = {
-  stoke: { name: 'Subir', text: `Todas las caras suben +${STOKE}, hasta 6`, act: (r) => game.stoke(r, kiln.inside) },
-  stamp: { name: 'Repetir', text: 'La cara más baja copia a la que elijas', act: (r) => game.stamp(r, kiln.inside, copied) },
-};
-
-const missingGold = (cost) => `Te ${cost - run.gold === 1 ? 'falta' : 'faltan'} ${num(cost - run.gold)} de oro`;
-
-let recipe = 'stoke';
-let copied = 6;
 function kilnHud() {
-  const die = run.bag.find((d) => d.uid === kiln.inside);
-  const faces = die && [...die.faces].sort((a, b) => a - b);
-  const stamping = recipe === 'stamp';
-  if (die && !faces.includes(copied)) copied = faces[5];
-
-  // Recipes are tried on a copy, so what you see is exactly what you get
-  const trial = structuredClone(run);
-  trial.gold = 9999;
-  const result = die && RECIPES[recipe].act(trial);
-  const cost = game.kilnPrice(run, recipe);
-
-  let change;
-  if (!die) change = h('p.ask', {}, 'Toca un dado');
-  else if (!result) change = h('p.ask', {}, 'Este dado ya no puede cambiar más');
-  else {
-    const before = stamping
-      ? faces.map((f) => h('button', { 'aria-label': `Copiar el ${f}`, onclick: () => { copied = f; kilnHud(); } }, faceCanvas(f, die.colors, 36, f === copied)))
-      : faces.map((f) => faceCanvas(f, die.colors, 36));
-    change = h('div.change', {},
-      h('span', {}, stamping ? 'Elige' : 'Antes'), h('div.faces', {}, before),
-      h('span', {}, 'Después'), h('div.faces', {}, result.faces.map((f) => faceCanvas(f, die.colors, 36))));
-  }
-
-  const panel = h('div.kiln', {},
-    h('div.tabs', {}, Object.keys(RECIPES).map((id) => h(`button${id === recipe ? '.on' : ''}`, {
-      'aria-pressed': String(id === recipe), onclick: () => { recipe = id; kilnHud(); },
-    }, RECIPES[id].name, ' ', price(game.kilnPrice(run, id))))),
-    h('p', {}, RECIPES[recipe].text),
-    h('div.stagebox', {}, change));
+  const die = run.bag.find((d) => d.uid === kiln.inside) ?? null;
+  if (!run.shop.recipes.includes(recipe)) [recipe] = run.shop.recipes;
+  if (die && !colorsFor(die).includes(color)) [color] = colorsFor(die);
+  const result = die && !run.shop.baked ? game.tryBake(run, die.uid, recipe, color) : null;
+  const cost = game.bakePrice(run);
   const poor = run.gold < cost;
+  const panel = kilnPanel({
+    run, die, recipe, color, result,
+    onRecipe: (id) => { recipe = id; kilnHud(); },
+    onColor: (c) => { color = c; kilnHud(); },
+  });
   hud.station(run, 'Horno', [
     h('button.round-button', { onclick: openShop, 'aria-label': 'Volver a la tienda' }, icon('left')),
-    h('button.quiet', { disabled: !result || poor, onclick: bake }, ...(poor ? [missingGold(cost)] : ['Hornear ', price(cost)])),
+    h('button.quiet', { disabled: !result || poor, onclick: bake }, ...(poor ? [missingGold(cost)] : cost ? ['Hornear ', price(cost)] : ['Hornear'])),
     h('button.main', { onclick: startNext }, 'Siguiente'),
   ], menu, panel);
 }
 
 async function openKiln() {
   if (locked()) return;
-  place = 'kiln';
-  labels.tags([]);
+  leave('kiln');
   kiln.enter(run);
-  hud.clear();
   await busy(() => stage.show(kiln.view, 1));
   kilnHud();
 }
@@ -418,7 +502,7 @@ async function bake() {
   hud.clear();
   await busy(async () => {
     await kiln.bake(run, () => {
-      const die = RECIPES[recipe].act(run);
+      const die = game.bake(run, kiln.inside, recipe, color);
       save();
       return die;
     });
@@ -426,78 +510,61 @@ async function bake() {
   kilnHud();
 }
 
-// ---- Menu ----
+// ---- Pause ----
 
 function menu() {
   if (locked()) return;
-  const rows = [
-    { label: isMuted() ? 'Activar sonido' : 'Quitar sonido', quiet: true, run: () => { setMuted(!isMuted()); } },
-    { label: 'Empezar de nuevo', quiet: true, run: () => hud.sheet({ title: '¿Empezar de nuevo?', text: 'Perderás esta partida.', actions: [{ label: 'Empezar', run: newGame }] }) },
-  ];
-  hud.sheet({ title: 'Pausa', actions: rows.map((r) => ({ ...r, stay: r.label.startsWith('Empezar') })) });
-}
-
-function newGame() {
-  hud.close();
-  run = game.createRun(Number(params.get('seed')) || (Date.now() & 0x7fffffff));
-  Object.assign(hud.shown, { score: 0, gold: run.gold });
-  save();
-  startTable();
-}
-
-function resume() {
-  Object.assign(hud.shown, { score: run.score, gold: run.gold });
-  if (run.phase === 'shop') return openShop();
-  if (run.phase === 'won') return roundWon();
-  return startTable();
+  hud.sheet({
+    title: 'Pausa', text: `${BAGS[run.bagId].name}. Nivel ${run.difficulty + 1}, ${LEVELS[run.difficulty].name}`, column: true,
+    actions: [
+      { label: 'Catálogo', quiet: true, stay: true, run: catalogue },
+      { label: isMuted() ? 'Activar sonido' : 'Quitar sonido', quiet: true, run: () => setMuted(!isMuted()) },
+      { label: 'Guardar y salir', quiet: true, run: () => title() },
+    ],
+  });
 }
 
 async function boot() {
   const ui = document.getElementById('ui');
-  const progress = h('div.hint', {}, 'Cargando');
-  ui.append(progress);
-  // The figures of the special dice are painted with this font
+  const loading = h('div.hint', {}, 'Cargando');
+  ui.append(loading);
+  // The figures of the unique dice are painted with this font
   await Promise.all([loadModels(), document.fonts.load('600 100px "Source Serif 4"', '123456')]);
-  progress.remove();
+  loading.remove();
 
   buildPatio(stage.scene);
   table = new Table(stage);
   shop = new Shop(stage);
   kiln = new Kiln(stage);
+  bags = new Menu(stage);
   table.sound = kiln.sound = sound;
   table.actions = {
     run: () => run,
     place: (uid, cell) => afterMove(game.place(run, uid, cell)),
     pickUp: (uid) => afterMove(game.pickUp(run, uid)),
-    mirror: (cell) => { const ok = game.turnMirror(run, cell); if (ok) afterMove(true); return ok; },
-    chisel: useChisel, explainChisel: () => hud.hint('Toca un dado gris para romperlo'), showTile, showSpecial, moveTile,
+    chisel: useChisel,
+    explain: (what) => hud.hint({ chisel: 'Toca un dado gris para romperlo', eternal: 'Esmalte eterno: sigue puntuando' }[what]),
+    showCell, showTile, showSpecial, moveTile,
   };
   shop.actions = { run: () => run, showOffer, showTile, showSpecial, moveTile, comboGain: (id) => comboText(id, COMBOS[id].step), chiselPrice: (r) => (r.chisel >= game.CHISEL_MAX ? null : game.chiselPrice(r)) };
   kiln.actions = { run: () => run, changed: kilnHud };
-  pointer.targets = () => ({ table, shop, kiln }[place]?.targets() ?? []);
+  bags.actions = { pickBag, pickLevel };
+  pointer.targets = () => ({ table, shop, kiln, bags }[place]?.targets() ?? []);
   pointer.onDown = () => hud.closeTip();
   pointer.onIdleTap = () => { if (locked()) clock.speed = 3.5; else if (place === 'table') { table.select(null); hud.hint(null); } };
   // Phones only allow sound from the end of a touch, and may cut it when the app goes to the background
   for (const type of ['pointerup', 'click']) addEventListener(type, unlock);
 
-  run = load();
-  const saved = run && run.phase !== 'lost';
+  run = loadRun();
   // A game saved before a change of balance keeps up with it
   if (run?.phase === 'play') game.setTarget(run);
-  if (!run) run = game.createRun(5);
-  await table.enter(run);
-  await table.settle(run, 0);
-  kiln.bag.visible = false;
-  table.clear(true);
-  stage.show(TITLE_VIEW, 0);
-  if (params.has('debug')) window.biscuit = { get run() { return run; }, set run(r) { run = r; }, game, stage, table, shop, kiln, pointer, clock, hud, resume, audioState, get place() { return place; } };
-  hud.screen({
-    title: 'Biscuit', big: true,
-    actions: [
-      saved && { label: 'Continuar', run: resume },
-      { label: saved ? 'Partida nueva' : 'Jugar', quiet: Boolean(saved), run: newGame },
-    ].filter(Boolean),
-  });
+  if (params.has('debug')) {
+    window.biscuit = {
+      get run() { return run; }, set run(r) { run = r; }, get place() { return place; }, get progress() { return progress; }, set progress(p) { progress = p; },
+      game, stage, table, shop, kiln, bags, pointer, clock, hud, labels, resume, title, openBags, audioState,
+    };
+  }
+  title(0);
 }
 
 boot();

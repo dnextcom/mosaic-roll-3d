@@ -1,119 +1,163 @@
-// npm run sim -- [--runs 100] [--bots balanced,weak] [--seed 1] [--workers 2] [--json file]
+// npm run sim -- [--runs 200] [--bots balanced,weak] [--bags classic] [--levels 1] [--seed 1] [--workers 3]
+//                [--endless 0] [--targets 45,60,...] [--json file]
+// Levels go from 1 to 6. With several bags or levels it prints a table of win rates first
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { COMBOS, FINAL_ROUND, SPECIALS, TARGETS, TILES } from '../core/catalog.js';
-import { ALL_ARCHETYPES, BOTS } from './play.js';
+import { BAGS, BOSSES, COMBOS, ENDLESS_GROWTH, FINAL_ROUND, LEVELS, RECIPES, SPECIALS, TILES } from '../core/catalog.js';
+import { BOTS, SHOPPERS } from './play.js';
 import { runJobs } from './pool.js';
 
 const { values: args } = parseArgs({
   options: {
-    runs: { type: 'string', default: '100' },
-    bots: { type: 'string', default: Object.keys(BOTS).join() },
+    runs: { type: 'string', default: '200' },
+    bots: { type: 'string', default: 'balanced,weak' },
+    bags: { type: 'string', default: 'classic' },
+    levels: { type: 'string', default: '1' },
     seed: { type: 'string', default: '1' },
-    workers: { type: 'string', default: '2' },
+    workers: { type: 'string', default: '3' },
+    endless: { type: 'string', default: '0' },
+    targets: { type: 'string' },
     json: { type: 'string' },
   },
 });
+const list = (text, valid) => {
+  const chosen = text === 'all' ? valid : text.split(',');
+  const wrong = chosen.filter((c) => !valid.includes(c));
+  if (wrong.length) throw new Error(`unknown ${wrong}: choose among ${valid}`);
+  return chosen;
+};
 const runs = Number(args.runs);
-const bots = args.bots.split(',');
-const rounds = Array.from({ length: FINAL_ROUND }, (_, i) => i + 1);
+const seed = Number(args.seed);
+const endless = Number(args.endless);
+const bots = list(args.bots, Object.keys(BOTS));
+const bags = list(args.bags, Object.keys(BAGS));
+const levels = list(args.levels, LEVELS.map((_, i) => String(i + 1))).map((n) => n - 1);
+const ease = Object.fromEntries(Object.entries(BOSSES).map(([id, b]) => [id, b.ease ?? 1]));
+const numbers = args.targets ? { targets: args.targets.split(',').map(Number), ease, growth: ENDLESS_GROWTH } : null;
 
-const average = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+const average = (values) => (values.length ? sum(values) / values.length : 0);
 const percent = (x, digits = 0) => `${(100 * x).toFixed(digits)}%`;
-const error = (p, n) => 1.96 * Math.sqrt(Math.max(p * (1 - p), 1 / (4 * n)) / n);
-const row = (name, cells, width = 7) => console.log(name.padEnd(22) + cells.map((c) => String(c).padStart(width)).join(''));
+// 95% interval of a rate
+const margin = (p, n) => 1.96 * Math.sqrt(Math.max(p * (1 - p), 1 / (4 * n)) / n);
+const rate = (won) => `${percent(average(won))}±${percent(margin(average(won), won.length))}`;
+const row = (name, cells, width = 7) => console.log(name.padEnd(24) + cells.map((c) => String(c).padStart(width)).join(''));
 const title = (text) => console.log(`\n== ${text}`);
+const rounds = Array.from({ length: FINAL_ROUND + endless }, (_, i) => i + 1);
 
-const jobs = bots.flatMap((bot) => Array.from({ length: runs }, (_, i) => ({ bot, seed: Number(args.seed) + i })));
+const jobs = [];
+for (const bag of bags) for (const difficulty of levels) for (const bot of bots) for (let i = 0; i < runs; i++) jobs.push({ bot, seed: seed + i, options: { bag, difficulty, endless, numbers } });
 const started = Date.now();
 const results = await runJobs(jobs, {
   workers: Number(args.workers),
   onProgress: (done, all) => { if (process.stderr.isTTY && done % 10 === 0) process.stderr.write(`\r${done}/${all}`); },
 });
 if (args.json) writeFileSync(args.json, JSON.stringify(results));
-const of = (bot) => results.filter((r) => r.bot === bot);
+const of = (bot, bag, difficulty) => results.filter((r) => r.bot === bot && (!bag || (r.bag === bag && r.difficulty === difficulty)));
+console.log(`${runs} runs of each kind, seeds ${seed} to ${seed + runs - 1}, ${Math.round((Date.now() - started) / 1000)} s`);
 
-console.log(`${runs} runs per bot, seeds ${args.seed}-${Number(args.seed) + runs - 1}, ${Math.round((Date.now() - started) / 1000)} s`);
-
-title('Win rate (95% interval) and share of runs that beat a round');
-row('bot', ['win', '+-', 'R1', 'R4', 'R8', 'R12', 'buys', 'idle', '>15', 'rolls']);
-for (const bot of bots) {
-  const list = of(bot);
-  const win = average(list.map((r) => r.won));
-  const beat = (n) => percent(average(list.map((r) => r.round >= n)));
-  const idle = list.flatMap((r) => r.idle);
-  row(bot, [
-    percent(win), percent(error(win, runs)), beat(1), beat(4), beat(8), beat(12),
-    average(list.flatMap((r) => r.perShop)).toFixed(2), average(idle).toFixed(1), percent(average(idle.map((g) => g > 15))),
-    average(list.map((r) => r.refreshes)).toFixed(1),
-  ]);
-}
-
-title('Runs lost in each round, % of all runs');
-row('bot', rounds, 5);
-for (const bot of bots) row(bot, rounds.map((n) => Math.round(100 * average(of(bot).map((r) => !r.won && r.last === n)))), 5);
-
-title('Average score over target when a round ends (1 = just enough)');
-row('target', TARGETS, 6);
-for (const bot of bots) {
-  row(bot, rounds.map((n) => {
-    const list = of(bot).filter((r) => r.totals.length >= n);
-    return list.length ? average(list.map((r) => r.totals[n - 1] / TARGETS[n - 1])).toFixed(2) : '-';
-  }), 6);
-}
-
-title('Average turns used per round');
-for (const bot of bots) {
-  row(bot, rounds.map((n) => {
-    const list = of(bot).filter((r) => r.turns.length >= n);
-    return list.length ? average(list.map((r) => r.turns[n - 1])).toFixed(1) : '-';
-  }), 6);
-}
-
-// Late purchases belong to runs that were going well, so each one is compared with the runs of the same bot
-// that also got as far as that shop
-const shoppers = results.filter((r) => ALL_ARCHETYPES.includes(r.bot));
-const expected = new Map();
-for (const bot of ALL_ARCHETYPES) {
-  for (const n of rounds) expected.set(`${bot}${n}`, average(shoppers.filter((r) => r.bot === bot && r.round >= n).map((r) => r.won)));
-}
-const items = new Map();
-const item = (kind, id) => {
-  const key = `${kind}:${id}`;
-  if (!items.has(key)) items.set(key, { offered: 0, buys: 0, runs: new Set(), won: [], expected: [], round: [] });
-  return items.get(key);
-};
-for (const id of Object.keys(TILES)) item('tile', id);
-for (const id of Object.keys(SPECIALS)) item('special', id);
-for (const id of Object.keys(COMBOS)) item('combo', id);
-shoppers.forEach((r, index) => {
-  for (const [, kind, id, payable] of r.offered) if (payable) item(kind, id).offered++;
-  for (const [n, kind, id] of r.buys) {
-    const it = item(kind, id);
-    it.buys++;
-    it.round.push(n);
-    if (it.runs.has(index)) continue;
-    it.runs.add(index);
-    it.won.push(r.won);
-    it.expected.push(expected.get(`${r.bot}${n}`));
+if (bags.length * levels.length > 1) {
+  for (const bot of bots) {
+    title(`Win rate of ${bot} by bag and level (95% interval)`);
+    row('', levels.map((l) => `level ${l + 1}`), 11);
+    for (const bag of bags) row(bag, levels.map((l) => rate(of(bot, bag, l).map((r) => r.won))), 11);
   }
-});
+}
 
+for (const bag of bags) {
+  for (const difficulty of levels) {
+    console.log(`\n######## ${BAGS[bag].name}, level ${difficulty + 1}`);
+    title('Win rate, runs that beat rounds 1, 4, 8 and 12, purchases per shop, and gold');
+    row('', ['win', '±', 'R1', 'R4', 'R8', 'R12', 'buys', 'rolls', 'bakes', 'earned', 'spent', 'idle', '>15']);
+    for (const bot of bots) {
+      const all = of(bot, bag, difficulty);
+      const win = average(all.map((r) => r.won));
+      const beat = (n) => percent(average(all.map((r) => r.round >= n)));
+      const idle = all.flatMap((r) => r.idle);
+      const shops = Math.max(1, sum(all.map((r) => r.shops.length)));
+      row(bot, [
+        percent(win), percent(margin(win, runs)), beat(1), beat(4), beat(8), beat(12), (sum(all.flatMap((r) => r.shops)) / shops).toFixed(2),
+        (sum(all.map((r) => r.refreshes)) / shops).toFixed(2), (sum(all.map((r) => r.bakes.length)) / shops).toFixed(2),
+        average(all.map((r) => r.earned)).toFixed(0), average(all.map((r) => r.spent)).toFixed(0), average(idle).toFixed(1), percent(average(idle.map((g) => g > 15))),
+      ]);
+    }
+
+    title('Runs lost in each round, % of all runs');
+    row('', rounds, 5);
+    for (const bot of bots) row(bot, rounds.map((n) => Math.round(100 * average(of(bot, bag, difficulty).map((r) => r.last === n && r.scores.at(-1) < r.targets.at(-1))))), 5);
+
+    title('Runs lost in each kind of round, % of those that got there');
+    row('', ['plain', ...Object.keys(BOSSES)], 9);
+    for (const bot of bots) {
+      const all = of(bot, bag, difficulty);
+      const share = (boss) => {
+        const faced = all.flatMap((r) => r.bosses.map((b, i) => (b === boss ? [r.scores[i] < r.targets[i] ? 1 : 0] : []))).flat();
+        return faced.length ? percent(average(faced), 1) : '-';
+      };
+      row(bot, [share(null), ...Object.keys(BOSSES).map(share)], 9);
+    }
+
+    title('Turns used and gold left after each shop');
+    row('', rounds, 6);
+    for (const bot of bots) {
+      const all = of(bot, bag, difficulty);
+      const at = (key, n) => { const values = all.map((r) => r[key][n - 1]).filter((v) => v !== undefined); return values.length ? average(values).toFixed(1) : '-'; };
+      row(`${bot} turns`, rounds.map((n) => at('turns', n)), 6);
+      row(`${bot} gold`, rounds.map((n) => at('idle', n)), 6);
+    }
+
+    if (endless) {
+      title(`Rounds beaten after round ${FINAL_ROUND}, by the runs that won`);
+      row('', ['runs', 'p10', 'p25', 'median', 'p75', 'p90'], 8);
+      for (const bot of bots) {
+        const extra = of(bot, bag, difficulty).filter((r) => r.won).map((r) => r.round - FINAL_ROUND).sort((a, b) => a - b);
+        if (extra.length) row(bot, [extra.length, ...[0.1, 0.25, 0.5, 0.75, 0.9].map((p) => extra[Math.floor(p * (extra.length - 1))])], 8);
+      }
+    }
+  }
+}
+
+// Late purchases belong to runs that were going well, so each one is compared with the runs of the same kind that
+// also got as far as that shop
+const shoppers = results.filter((r) => SHOPPERS.includes(r.bot));
 if (shoppers.length) {
-  title(`Purchases by the ${shoppers.length} runs of the buying bots (win rate against runs that reached the same shop)`);
-  row('item', ['offered', 'buys', 'rate', 'runs', 'round', 'win', 'expect', 'diff', '+-'], 8);
-  for (const [key, it] of [...items].sort((a, b) => a[0].split(':')[0].localeCompare(b[0].split(':')[0]) || b[1].buys / (b[1].offered || 1) - a[1].buys / (a[1].offered || 1))) {
-    const win = average(it.won); const expect = average(it.expected);
-    row(key, [
-      it.offered, it.buys, it.offered ? percent(it.buys / it.offered) : '-', percent(it.runs.size / shoppers.length),
-      it.buys ? average(it.round).toFixed(1) : '-', ...(it.buys ? [percent(win), percent(expect), percent(win - expect), percent(error(win, it.runs.size))] : ['-', '-', '-', '-']),
-    ], 8);
+  const kindOf = (r) => `${r.bot}|${r.bag}|${r.difficulty}`;
+  const known = new Map();
+  const expected = (r, n) => {
+    const key = `${kindOf(r)}|${n}`;
+    if (!known.has(key)) known.set(key, average(shoppers.filter((o) => kindOf(o) === kindOf(r) && o.round >= n).map((o) => o.won)));
+    return known.get(key);
+  };
+  const items = new Map();
+  const names = { tile: TILES, unique: SPECIALS, recipe: RECIPES, combo: COMBOS, chisel: { chisel: {} } };
+  for (const [kind, ids] of Object.entries(names)) for (const id of Object.keys(ids)) items.set(`${kind}:${id}`, { kind, id, offered: 0, buys: 0, gains: [], rounds: [], won: [], expected: [] });
+  for (const r of shoppers) {
+    const seen = new Set();
+    for (const [, kind, id, payable] of r.offers) if (payable) items.get(`${kind}:${id}`).offered++;
+    for (const [, kind, id, gain] of r.gains) items.get(`${kind}:${id}`).gains.push(gain);
+    for (const [n, kind, id] of r.buys) {
+      const item = items.get(`${kind}:${id}`);
+      item.buys++;
+      item.rounds.push(n);
+      if (seen.has(item)) continue;
+      seen.add(item);
+      item.won.push(r.won);
+      item.expected.push(expected(r, n));
+    }
   }
-  title('Combos scored per run and win rate of the runs that used them most (top third) and least (bottom third)');
-  row('combo', ['per run', 'top', 'bottom'], 9);
-  for (const id of Object.keys(COMBOS)) {
-    const perRound = shoppers.map((r) => ({ won: r.won, n: r.uses[id] / r.totals.length })).sort((a, b) => b.n - a.n);
-    const third = Math.ceil(perRound.length / 3);
-    row(id, [average(shoppers.map((r) => r.uses[id])).toFixed(1), percent(average(perRound.slice(0, third).map((r) => r.won))), percent(average(perRound.slice(-third).map((r) => r.won)))], 9);
+  for (const kind of Object.keys(names)) {
+    title(`${kind}: ${shoppers.length} runs of the bots that buy. gain: points it adds to a rehearsed round when offered. win against runs that reached the same shop`);
+    row('', ['offered', 'bought', 'rate', 'gain', 'round', 'runs', 'win', 'expect', 'diff', '±'], 9);
+    for (const item of [...items.values()].filter((i) => i.kind === kind).sort((a, b) => average(b.gains) - average(a.gains))) {
+      const win = average(item.won);
+      const wait = average(item.expected);
+      row(item.id, [
+        item.offered, item.buys, item.offered ? percent(item.buys / item.offered) : '-', item.gains.length ? percent(average(item.gains), 1) : '-',
+        ...(item.buys ? [average(item.rounds).toFixed(1), item.won.length, percent(win), percent(wait), percent(win - wait, 1), percent(margin(win, item.won.length), 1)] : ['-', '-', '-', '-', '-', '-']),
+      ], 9);
+    }
   }
+  title('Combos scored per run, and level they end with');
+  row('', ['per run', 'level'], 9);
+  for (const id of Object.keys(COMBOS)) row(id, [average(shoppers.map((r) => r.uses[id])).toFixed(1), average(shoppers.map((r) => r.levels[id])).toFixed(2)], 9);
 }

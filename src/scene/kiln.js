@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS } from '../core/catalog.js';
+import { KILN_DICE } from '../core/catalog.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
 import { box } from './props.js';
@@ -7,11 +7,9 @@ import { ease, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const AT = V(3.2, 0, -10.6);
-const PER_ROW = 6;
-const STEP = 0.88;
-const ROW = 1.04;
-const SIZE = 0.66;
-const BAG_Z = -6.35;
+const STEP = 1.3;
+const SIZE = 0.98;
+const ROW_Z = -6.2;
 
 export class Kiln {
   constructor(stage) {
@@ -61,43 +59,33 @@ export class Kiln {
 
   slotPoint() { return this.slot('slot_out').add(V(0, SIZE / 2 + 0.02, 0)); }
 
-  sorted(run) {
-    return [...run.bag].sort((a, b) => COLORS.indexOf(a.colors[0]) - COLORS.indexOf(b.colors[0]) || b.faces[5] - a.faces[5] || a.uid - b.uid);
-  }
+  // The dice on offer in this visit
+  offered(run) { return run.shop.dice.map((uid) => run.bag.find((d) => d.uid === uid)); }
 
-  bagPoint(index) {
-    return V(AT.x + ((index % PER_ROW) - (PER_ROW - 1) / 2) * STEP, SIZE / 2, BAG_Z + Math.floor(index / PER_ROW) * ROW);
-  }
-
-  frameView(run) {
-    const rows = Math.ceil(run.bag.length / PER_ROW);
-    const z = BAG_Z + (rows - 1) * ROW + 0.5;
-    this.view = {
-      corners: [V(AT.x - 2.7, 0, z), V(AT.x + 2.7, 0, z), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
-      pitch: 0.6, top: 70, bottom: 280, side: 8,
-    };
-  }
+  dicePoint(index) { return V(AT.x + (index - (KILN_DICE - 1) / 2) * STEP, SIZE / 2, ROW_Z); }
 
   enter(run) {
     this.bag.visible = true;
     this.inside = null;
-    this.frameView(run);
+    this.view = {
+      corners: [V(AT.x - 2.6, 0, ROW_Z + 0.7), V(AT.x + 2.6, 0, ROW_Z + 0.7), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
+      pitch: 0.6, top: 70, bottom: 318, side: 8,
+    };
+    for (const die of this.dice.values()) die.remove();
+    this.dice.clear();
     this.settle(run, 0);
   }
 
   settle(run, seconds = 0.3) {
-    const alive = new Set(run.bag.map((d) => d.uid));
-    for (const [uid, die] of this.dice) if (!alive.has(uid)) { die.removeFromParent(); this.dice.delete(uid); }
-    return Promise.all(this.sorted(run).map((source, i) => {
+    return Promise.all(this.offered(run).map((source, i) => {
       let die = this.dice.get(source.uid);
       if (!die) {
         die = new Die(source);
         this.dice.set(source.uid, die);
         this.bag.add(die);
-      } else if (`${die.faces}${die.colors}` !== `${source.faces}${source.colors}`) die.setLook([...source.faces], [...source.colors]);
-      const position = this.inside === source.uid ? this.slotPoint() : this.bagPoint(i);
-      // The highest face looks up and a side shows, so a good die is easy to spot
-      return moveTo(die, { position, quaternion: die.poseFor(5), scale: SIZE }, seconds, { arc: position.distanceTo(die.position) > 1 ? 0.7 : 0 });
+      } else die.wear(source);
+      const position = this.inside === source.uid ? this.slotPoint() : this.dicePoint(i);
+      return moveTo(die, { position, quaternion: die.poseFor(), scale: SIZE }, seconds, { arc: position.distanceTo(die.position) > 1 ? 0.7 : 0 });
     }));
   }
 
@@ -110,11 +98,11 @@ export class Kiln {
 
   targets() {
     const run = this.actions.run();
-    return this.sorted(run).map(({ uid }, i) => {
+    return this.offered(run).map(({ uid }, i) => {
       const die = this.dice.get(uid);
       const inside = this.inside === uid;
       return {
-        point: inside ? this.slotPoint() : this.bagPoint(i), reach: 0.36,
+        point: inside ? this.slotPoint() : this.dicePoint(i), reach: 0.55,
         tap: () => this.toggle(uid),
         drag: {
           start: () => { die.userData.move = null; this.sound.lift?.(); },
@@ -159,9 +147,9 @@ export class Kiln {
     }, ease.linear);
 
     const result = apply();
-    die.setLook([...result.faces], [...result.colors]);
+    die.wear(result);
     await this.swing(true);
-    await moveTo(die, { position: this.slotPoint(), quaternion: die.poseFor(5) }, 0.5);
+    await moveTo(die, { position: this.slotPoint(), quaternion: die.poseFor() }, 0.5);
     this.sound.chime?.();
     await tween(1, (k) => {
       this.heat = 1.6 - 0.6 * k;

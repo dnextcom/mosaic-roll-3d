@@ -14,8 +14,8 @@ export function h(tag, props = {}, ...children) {
 const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   list: 'M4 6h10M4 12h10M4 18h10M18 6h2M18 12h2M18 18h2',
-  redo: 'M5 12a7 7 0 1 1 2 5M5 12V7M5 12h5',
   left: 'M14 6l-6 6 6 6',
+  close: 'M6 6l12 12M18 6L6 18',
 };
 
 export function icon(name) {

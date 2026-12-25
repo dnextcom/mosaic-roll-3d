@@ -4,7 +4,7 @@ import { ease, tween, updateTweens } from './tween.js';
 const FOV = 32;
 
 // A tiny late-afternoon patio, only used to light and reflect on the glazes
-function buildEnvironment(renderer) {
+export function buildEnvironment(renderer) {
   const scene = new THREE.Scene();
   const box = (color, power, [x, y, z], [w, h, d]) => {
     const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide });

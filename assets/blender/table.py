@@ -32,7 +32,7 @@ def table():
     under = np.array([[-5.98, -.05, -6.98], [-5.98, -.05, 6.98], [5.98, -.05, 6.98], [5.98, -.05, -6.98]])
     b.add((under, [(0, 1, 2, 3)], [np.zeros((4, 2))]), tint=.12)
     b.make()
-    c.export('table', quality=84)
+    c.export('table')
 
 
 if __name__ == '__main__':

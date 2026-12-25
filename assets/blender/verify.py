@@ -1,10 +1,12 @@
 """Checks the exported .glb files against assets/README.md, in glTF axes. Usage: python3 verify.py [name ...]"""
+import io
 import json
 import os
 import struct
 import sys
 
 import numpy as np
+from PIL import Image
 
 MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models')
 DTYPES = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -68,6 +70,55 @@ class Glb:
         return sum(self.json['accessors'][p['indices']]['count'] // 3
                    for n in self.meshes() for p in self.json['meshes'][self.nodes[n]['mesh']]['primitives'])
 
+    def picture(self, material):
+        """Base colour of a material as linear RGB rows, its factor included."""
+        pbr = self.json['materials'][material].get('pbrMetallicRoughness', {})
+        factor = np.array(pbr.get('baseColorFactor', [1, 1, 1, 1])[:3])
+        if 'baseColorTexture' not in pbr:
+            return factor[None, None]
+        source = self.json['images'][self.json['textures'][pbr['baseColorTexture']['index']]['source']]
+        view = self.json['bufferViews'][source['bufferView']]
+        start = view.get('byteOffset', 0)
+        px = np.asarray(Image.open(io.BytesIO(self.bin[start:start + view['byteLength']])).convert('RGB')) / 255
+        return np.where(px <= .04045, px / 12.92, ((px + .055) / 1.055) ** 2.4) * factor
+
+    def probe(self, axis, sign, a, b):
+        """First surface met from outside along an axis, at (a, b) of the other two: height, linear colour."""
+        others = [k for k in range(3) if k != axis]
+        q = np.stack([a, b], -1)
+        height, color = np.full(len(q), -np.inf), np.zeros((len(q), 3))
+        for n in self.meshes():
+            m = self.world[n]
+            for prim in self.json['meshes'][self.nodes[n]['mesh']]['primitives']:
+                ids = self.accessor(prim['indices']).ravel().reshape(-1, 3)
+                p = self.accessor(prim['attributes']['POSITION']) @ m[:3, :3].T + m[:3, 3]
+                t = p[ids]
+                x, y, z = (t[:, k][:, others] for k in range(3))
+                e, f = y - x, z - x
+                area = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
+                keep = np.abs(area) > 1e-10
+                t, x, e, f, area, ids = t[keep], x[keep], e[keep], f[keep], area[keep], ids[keep]
+                d = q[:, None] - x[None]
+                v = (d[..., 0] * f[:, 1] - d[..., 1] * f[:, 0]) / area
+                w = (e[:, 0] * d[..., 1] - e[:, 1] * d[..., 0]) / area
+                u = 1 - v - w
+                deep = u * t[:, 0, axis] + v * t[:, 1, axis] + w * t[:, 2, axis]
+                deep = np.where(np.minimum(np.minimum(u, v), w) >= -1e-6, deep * sign, -np.inf)
+                best = deep.argmax(1)
+                row = np.arange(len(q))
+                nearer = deep[row, best] > height
+                height = np.maximum(height, deep[row, best])
+                weight = np.stack([u, v, w], -1)[row, best]
+                px = self.picture(prim['material'])
+                uv = (self.accessor(prim['attributes']['TEXCOORD_0'])[ids[best]] * weight[..., None]).sum(1) % 1
+                shade = px[(uv[:, 1] * px.shape[0]).astype(int), (uv[:, 0] * px.shape[1]).astype(int)]
+                if 'COLOR_0' in prim['attributes']:
+                    tint = self.accessor(prim['attributes']['COLOR_0'])
+                    tint = tint[:, :3] / (np.iinfo(tint.dtype).max if tint.dtype.kind == 'u' else 1)
+                    shade = shade * (tint[ids[best]] * weight[..., None]).sum(1)
+                color = np.where(nearer[:, None], shade, color)
+        return height * sign, color
+
 
 results = []
 
@@ -105,10 +156,28 @@ def outward(g, skip=()):
     check('faces outwards', not bad, str(bad) if bad else '')
 
 
-def flat_patch(g):
-    p = np.concatenate([g.points(n) for n in g.meshes()])
-    patch = p[(np.abs(p[:, 0]) < 0.29) & (np.abs(p[:, 2]) < 0.29) & (p[:, 1] > 0.3)]
-    check('flat +Y patch', len(patch) > 0 and np.ptp(patch[:, 1]) < 0.012, f'spread {np.ptp(patch[:, 1]):.4f}')
+# The two inks the game writes figures with, linear luminance
+INK = {'light': 0.90, 'dark': 0.008}
+
+
+def square(half, n):
+    a = np.linspace(-half, half, n)
+    return [q.ravel() for q in np.meshgrid(a, a)]
+
+
+def figure(g, sides, a, b):
+    """The ink named by the root node has to stand out everywhere it may be painted."""
+    roots = g.json['scenes'][0]['nodes']
+    ink = g.json['nodes'][roots[0]].get('extras', {}).get('figure')
+    check('one root node with figure light or dark', len(roots) == 1 and ink in INK, f'{ink}')
+    if ink in INK:
+        worst = {}
+        for axis, sign in sides:
+            under = g.probe(axis, sign, a, b)[1] @ [.2126, .7152, .0722]
+            ratio = (np.maximum(under, INK[ink]) + .05) / (np.minimum(under, INK[ink]) + .05)
+            worst['+-'[sign < 0] + 'XYZ'[axis]] = np.percentile(ratio, 4)
+        side = min(worst, key=worst.get)
+        check('figure stands out', worst[side] >= 3, f'worst contrast {worst[side]:.1f} on {side}')
 
 
 def die(g):
@@ -128,9 +197,19 @@ def die(g):
                   near(u, .5 + q[:, right[i][0]] * right[i][1], .02) and near(v, .5 + q[:, down[i][0]] * down[i][1], .02))
 
 
+SIDES = [(0, 1), (0, -1), (1, 1), (1, -1), (2, 1), (2, -1)]
+
+
 def special(g):
     box(g, [-.5] * 3, [.5] * 3, tol=0.03)
-    flat_patch(g)
+    bad = []
+    for axis, sign in SIDES:
+        h = g.probe(axis, sign, *square(.3, 21))[0] * sign
+        # Figures float at 0.512: a plate above it would swallow them, one far below would leave them hanging
+        if np.ptp(h) > .012 or h.max() > .511 or h.min() < .465:
+            bad.append(f"{'+-'[sign < 0]}{'XYZ'[axis]} {h.min():.3f} to {h.max():.3f}")
+    check('six flat plates 0.6 wide', not bad, ', '.join(bad))
+    figure(g, SIDES, *square(.25, 26))
 
 
 def cell(g):
@@ -142,6 +221,52 @@ def cell(g):
         check('recess 0.84 wide, floor at -0.12', near(hi[[0, 2]] - lo[[0, 2]], [.84, .84], .03) and near(hi[1], -.12), f'{lo.round(3)} {hi.round(3)}')
         uv = g.attribute('floor', 'TEXCOORD_0')
         check('floor uv 0-1', near(uv.min(0), [0, 0]) and near(uv.max(0), [1, 1]))
+
+
+def outline(g):
+    """Height of the rim along the four outer sides, sorted: neighbours have to share it."""
+    p = g.points('rim')
+    p = p[np.abs(p[:, [0, 2]]).max(1) > .4995].round(4)
+    return np.unique(p, axis=0)
+
+
+def special_cell(g):
+    cell(g)
+    if has(g, ['rim', 'floor']):
+        a, b = outline(g), outline(Glb('cell'))
+        check('rim joins the plain cell', a.shape == b.shape and near(a, b, .001), f'{len(a)} and {len(b)} points on the border')
+        above = g.probe(1, 1, *square(.36, 15))[0]
+        check('floor level, nothing in the way of a die', near(above, -.12, .014), f'{above.min():.3f} to {above.max():.3f}')
+
+
+def cell_glaze(g):
+    special_cell(g)
+    c = np.sqrt(g.probe(1, 1, *square(.4, 40))[1])
+    check('floor neutral white', np.ptp(c.mean(0)) < .02 and c.mean() > .85, f'{c.mean(0).round(3)}')
+
+
+def bag(g):
+    a, b = g.bounds()
+    check('about 1.7 wide and 1.7 tall', 1.5 < b[0] - a[0] < 1.9 and 1.5 < b[1] < 1.9, f'{a.round(2)} {b.round(2)}')
+    check('standing at 0, centred', near(a[1], 0, .02) and near((a + b)[[0, 2]] / 2, [0, 0], .08))
+    hole = g.probe(1, 1, *square(.12, 5))[0]
+    check('mouth open at the top', hole.max() < b[1] - .25, f'{b[1] - hole.max():.2f} deep')
+
+
+def lock(g):
+    a, b = g.bounds()
+    check('0.6 tall, centred', near([a[1], b[1]], [-.3, .3]) and near((a + b)[[0, 2]] / 2, [0, 0], .02), f'{a.round(3)} {b.round(3)}')
+    check('facing +Z', b[0] - a[0] > 1.5 * (b[2] - a[2]))
+
+
+def level(g):
+    a, b = g.bounds()
+    check('disc 0.8 wide lying at 0', near(a, [-.4, 0, -.4]) and near(b[[0, 2]], [.4, .4]) and .1 < b[1] < .15, f'{a.round(3)} {b.round(3)}')
+    x, z = square(.22, 23)
+    keep = np.hypot(x, z) <= .22
+    h = g.probe(1, 1, x[keep], z[keep])[0]
+    check('flat centre 0.44 wide at 0.1', near(h, .1, .005) and np.ptp(h) < .004, f'{h.min():.4f} to {h.max():.4f}')
+    figure(g, [(1, 1)], x[keep], z[keep])
 
 
 def cell_broken(g):
@@ -222,7 +347,11 @@ def stall(g):
 CHECKS = {
     'die': (die, 1500), 'cell': (cell, 800), 'cell_broken': (cell_broken, 2000), 'frame_edge': (frame_edge, 600),
     'frame_corner': (frame_corner, 600), 'plaque': (plaque, 1000), 'chisel': (chisel, 1500),
-    **{f'special_{k}': (special, 3500) for k in ('mirror', 'glass', 'tide', 'volcano', 'sun', 'wild')},
+    'cell_fragile': (special_cell, 800), 'cell_double': (special_cell, 800), 'cell_gold': (special_cell, 800), 'cell_glaze': (cell_glaze, 800),
+    **{f'special_{k}': (special, 3500) for k in ('bud', 'matrix', 'glass', 'twin', 'steps', 'kiln', 'compass', 'invert', 'bridge', 'imprint',
+                                                 'colossus', 'mult', 'pick', 'merchant', 'brush')},
+    **{f'bag_{k}': (bag, 6000) for k in ('classic', 'saffron', 'even', 'relics')},
+    'lock': (lock, 1200), **{f'level_{k}': (level, 900) for k in range(6)},
     'kiln': (kiln, 15000), 'stall': (stall, 15000), 'table': (table, 5000), 'patio': (patio, 20000),
 }
 
@@ -240,7 +369,10 @@ for name in sys.argv[1:] or CHECKS:
     check('triangle budget', g.triangles() <= limit, f'<= {limit}')
     outward(g, ('kiln_embers', 'patio', 'sea', 'sky'))  # open sheets, checked by eye
     rule(g)
-print(f'total {total / 1048576:.2f} MB, {results.count(False)} failed of {len(results)}')
 if not sys.argv[1:]:
-    check('whole set under 8 MB', total < 8 * 1048576)
+    print('models')
+    strays = sorted({f[:-4] for f in os.listdir(MODELS) if f.endswith('.glb')} - set(CHECKS))
+    check('nothing outside the contract', not strays, ' '.join(strays))
+    check('whole set under 10 MB', total < 10 * 1048576)
+print(f'total {total / 1048576:.2f} MB, {results.count(False)} failed of {len(results)}')
 sys.exit(results.count(False) > 0)

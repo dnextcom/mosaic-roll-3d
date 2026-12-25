@@ -33,7 +33,7 @@ export class Hud {
     return h('div.gold', { 'aria-label': 'Oro' }, h('i.coin'), amount);
   }
 
-  play(run, { onEnd, onCombos, onMenu, onReroll }) {
+  play(run, { onEnd, onCombos, onMenu }) {
     const score = h('b.score');
     this.count(score, 'score', run.score);
     const boss = run.boss && BOSSES[run.boss];
@@ -53,8 +53,7 @@ export class Hud {
       h('div.row', {},
         h('button.round-button', { onclick: onCombos, 'aria-label': 'Combos' }, icon('list')),
         this.button,
-        run.rerolls ? h('button.round-button', { onclick: onReroll, 'aria-label': 'Volver a tirar' }, icon('redo'))
-          : h('div.turns', { 'aria-label': `Turno ${run.turn} de ${run.maxTurns}` }, Array.from({ length: run.maxTurns }, (_, i) => h(`i${i < run.turn - 1 ? '.gone' : i === run.turn - 1 ? '.now' : ''}`)))),
+        h('div.turns', { 'aria-label': `Turno ${run.turn} de ${run.maxTurns}` }, Array.from({ length: run.maxTurns }, (_, i) => h(`i${i < run.turn - 1 ? '.gone' : i === run.turn - 1 ? '.now' : ''}`)))),
     );
   }
 
@@ -70,14 +69,20 @@ export class Hud {
     this.top.querySelector('.bar i').style.width = `${Math.min(100, (run.score / run.target) * 100)}%`;
   }
 
+  setGold(run) {
+    const node = this.top.querySelector('.gold b');
+    if (node) this.count(node, 'gold', run.gold);
+  }
+
   lock(locked) {
     if (this.button) this.button.disabled = locked;
   }
 
+  // Any place that is not the board. Without a run there is no gold nor pause
   station(run, title, buttons, onMenu, extra = null) {
     this.closeTip();
     this.sum = this.button = null;
-    this.top.replaceChildren(h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')), h('h1', {}, title), this.gold(run));
+    this.top.replaceChildren(onMenu ? h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')) : h('span'), h('h1', {}, title), run ? this.gold(run) : h('span'));
     this.bottom.replaceChildren(...[extra, h('div.row', {}, buttons)].filter(Boolean));
   }
 
@@ -89,7 +94,7 @@ export class Hud {
 
   close() { this.over.replaceChildren(); }
 
-  sheet({ title, text, note, actions = [], body = null, onClose }) {
+  sheet({ title, text, note, actions = [], body = null, column = false, onClose }) {
     const close = () => { this.close(); onClose?.(); };
     this.over.replaceChildren(
       h('div.veil', { onclick: close }),
@@ -98,7 +103,7 @@ export class Hud {
         text && h('p', {}, text),
         note && h('p.note', {}, note),
         body,
-        actions.length > 0 && h('div.row', {}, actions.map((a) => h(`button${a.quiet ? '.quiet' : '.main'}`, { disabled: Boolean(a.disabled), onclick: () => { if (!a.stay) this.close(); a.run(); } }, a.label)))),
+        actions.length > 0 && h(column ? 'div.stack' : 'div.row', {}, actions.map((a) => h(`button${a.quiet ? '.quiet' : '.main'}`, { disabled: Boolean(a.disabled), onclick: () => { if (!a.stay) this.close(); a.run(); } }, a.label)))),
     );
   }
 
@@ -133,7 +138,7 @@ export class Hud {
       h(`section.screen${big ? '.big' : ''}`, {},
         h('h1', {}, title),
         lines.map((l) => h('p', {}, l)),
-        h('div.stack', {}, actions.map((a) => h(`button${a.quiet ? '.quiet' : '.main'}`, { onclick: () => { this.close(); a.run(); } }, a.label)))),
+        h('div.stack', {}, actions.map((a) => h(`button${a.quiet ? '.quiet' : '.main'}`, { onclick: () => { if (!a.stay) this.close(); a.run(); } }, a.label)))),
     );
   }
 

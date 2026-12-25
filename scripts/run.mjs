@@ -5,13 +5,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 const page = await browser.newPage({ viewport: { width: 240, height: 520 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack));
-page.setDefaultTimeout(120000);
-const url = `${process.env.URL ?? 'http://localhost:8090/'}?debug&seed=${process.env.SEED ?? 21}`;
+page.setDefaultTimeout(240000);
+const url = `${process.env.URL ?? 'http://localhost:8090/'}?debug&todo`;
 const goal = Number(process.env.ROUNDS ?? 6);
+const options = { bag: process.env.BAG ?? 'classic', difficulty: Number(process.env.LEVEL ?? 0) };
 
 const ready = async () => {
   await page.waitForTimeout(150);
-  await page.evaluate(() => { window.biscuit.clock.speed = 6; });
   await page.waitForFunction(() => { const b = window.biscuit; if (!b.pointer.enabled) b.clock.speed = 6; return b.pointer.enabled; }, null, { polling: 100 });
 };
 const sceneMatches = () => page.evaluate(async () => {
@@ -23,12 +23,13 @@ const sceneMatches = () => page.evaluate(async () => {
 });
 
 await page.goto(url);
-await page.click('.screen .main');
+await page.waitForSelector('.screen button');
+await page.evaluate(([o, seed]) => { const b = window.biscuit; b.run = b.game.createRun(seed, o); b.hud.close(); b.resume(); }, [options, Number(process.env.SEED ?? 21)]);
 await ready();
 let reloaded = false;
-for (let guard = 0; guard < 80; guard++) {
+for (let guard = 0; guard < 90; guard++) {
   const { phase, round, turn } = await page.evaluate(() => window.biscuit.run);
-  if (phase === 'lost' || round > goal) { console.log(`end: ${phase}, round ${round}`); break; }
+  if (phase === 'lost' || phase === 'won' || round > goal) { console.log(`end: ${phase}, round ${round}`); break; }
   if (phase === 'play') {
     await page.evaluate(() => {
       const { run, game, table } = window.biscuit;
@@ -52,7 +53,7 @@ for (let guard = 0; guard < 80; guard++) {
       reloaded = true;
       const before = await page.evaluate(() => JSON.stringify(window.biscuit.run.board));
       await page.goto(url);
-      await page.click('text=Continuar');
+      await page.click('.screen .main');
       await ready();
       const after = await page.evaluate(() => JSON.stringify(window.biscuit.run.board));
       console.log('reload keeps the board:', before === after);
@@ -63,19 +64,30 @@ for (let guard = 0; guard < 80; guard++) {
     if (await page.$('.sheet .main')) await page.click('.sheet .main');
     await ready();
     await page.waitForSelector('text=Siguiente');
-    const buys = await page.evaluate(() => {
-      const { shop, run } = window.biscuit;
-      return [...shop.items.values()].filter(({ offer }) => offer.price <= run.gold).map(({ object }) => window.biscuit.stage.toScreen(object.position));
-    });
-    if (buys.length) {
-      await page.mouse.click(buys[0].x, buys[0].y);
+    // Buys what it can pay, the most expensive first
+    for (let k = 0; k < 3; k++) {
+      const at = await page.evaluate(() => {
+        const { shop, run, stage } = window.biscuit;
+        const able = [...shop.items.values()].filter(({ offer }) => offer.price <= run.gold && (offer.kind !== 'special' || run.specials.length < 2)).sort((a, b) => b.offer.price - a.offer.price)[0];
+        return able && stage.toScreen(able.object.position);
+      });
+      if (!at) break;
+      await page.mouse.click(at.x, at.y);
       const buy = await page.$('.tip .main:not([disabled])');
-      if (buy) await buy.click(); else await page.evaluate(() => window.biscuit.hud.closeTip());
+      if (buy) await buy.click(); else { await page.evaluate(() => window.biscuit.hud.closeTip()); break; }
+      await page.waitForTimeout(200);
     }
-    const state = await page.evaluate(() => { const { run } = window.biscuit; return `gold ${run.gold}, tiles ${run.tiles.map((t) => t.id)}, specials ${run.specials.map((s) => s.id)}`; });
-    console.log(`round ${round} done: ${state}`);
     await page.click('.bottom .main');
     await ready();
+    // Bakes the first die that accepts the first recipe
+    await page.evaluate(() => { const { kiln, run } = window.biscuit; kiln.toggle(run.shop.dice[0]); });
+    const oven = await page.$('.bottom .quiet:not([disabled])');
+    if (oven) { await oven.click(); await ready(); }
+    const news = await page.evaluate(() => {
+      const { run } = window.biscuit;
+      return `gold ${run.gold}, tiles ${run.tiles.map((t) => t.id)}, unique ${run.specials.map((s) => s.id)}, baked ${run.bag.flatMap((d) => Object.keys(d.baked))}`;
+    });
+    console.log(`round ${round} done: ${news}`);
     await page.click('.bottom .main');
     await ready();
   }

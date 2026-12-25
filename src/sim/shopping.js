@@ -1,225 +1,343 @@
-import { FINAL_ROUND, MAX_FACE, STOKE, SPECIAL_SLOTS, STAGES, ROUNDS_PER_STAGE, TILES, TILE_SLOTS } from '../core/catalog.js';
+// Bots that spend: what to buy, what to bake and how to order the tiles
+import {
+  ALL_COLORS, CELLS, COLORS, COMBOS, FINAL_ROUND, RECIPES, ROUNDS_PER_STAGE, SPECIALS, STAGES, TILES, TURNS, levelRules, tileRules,
+} from '../core/catalog.js';
 import * as game from '../core/run.js';
-import { pick, pickWeighted, random } from '../core/rng.js';
-import { Scorer, pieceOf } from './fast.js';
-import { Turn } from './placement.js';
+import { pick, pickWeighted, random, shuffle } from '../core/rng.js';
+import { Scorer, pieceOf, specialPiece } from './fast.js';
+import { Turn, withHammers } from './placement.js';
+
+const stageAt = (round) => STAGES[Math.min(STAGES.length - 1, Math.floor((round - 1) / ROUNDS_PER_STAGE))];
+
+// ---- Rehearsals ----
+
+// A few rounds played quickly, always with the same dice, to see what a purchase would add to them
+export class Rehearsal {
+  constructor(run, rng, rounds) {
+    this.run = run;
+    const cellCount = levelRules(run.difficulty).cells;
+    this.deals = Array.from({ length: rounds }, (_, i) => {
+      // The next round, with its special rule if it has one, and one in four further on
+      const next = run.round + 1;
+      const round = i % 4 === 1 ? Math.max(next, Math.min(next + ROUNDS_PER_STAGE, FINAL_ROUND)) : next;
+      const special = round === next && round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null;
+      const { cols, rows, hand } = stageAt(round);
+      const size = cols * rows;
+      const broken = special === 'broken' ? [Math.floor(random(rng) * size)] : [];
+      const mods = Array(size).fill(null);
+      const places = shuffle(rng, [...mods.keys()].filter((c) => !broken.includes(c)));
+      shuffle(rng, Object.keys(CELLS)).slice(0, cellCount).forEach((id, k) => { mods[places[k]] = id === 'glaze' ? { id, color: pick(rng, COLORS) } : { id }; });
+      const order = shuffle(rng, run.bag.map((d) => d.uid));
+      const turns = Array.from({ length: TURNS - (special === 'short' ? 1 : 0) }, (_, t) => ({
+        dice: order.slice(t * hand, (t + 1) * hand).map((uid) => ({ uid, face: Math.floor(random(rng) * 6), die: null, piece: null })),
+        uniques: Object.fromEntries(Object.keys(SPECIALS).map((id) => [id, pick(rng, SPECIALS[id].faces)])),
+      }));
+      return { board: { cols, rows, broken, mods }, special, turns, dice: new Set(order.slice(0, turns.length * hand)), plan: null, now: null, usual: 0 };
+    });
+    this.refresh();
+  }
+
+  build() {
+    const { tiles, levels, specials, bag, chisel } = this.run;
+    return { tiles, levels, specials, bag, chisel };
+  }
+
+  // Plays the deals again with what the run has now
+  refresh() {
+    const build = this.build();
+    for (const deal of this.deals) {
+      deal.now = this.play(deal, build, 1);
+      deal.plan = deal.now.plan;
+      // Every deal weighs the same, whatever its board
+      deal.usual = Math.max(1, deal.now.points);
+    }
+  }
+
+  // One deal played turn after turn, each one starting from its known plan and polished as many times as kicks
+  play(deal, build, kicks) {
+    const { board, special: boss } = deal;
+    const { levels, tiles } = build;
+    const dice = new Map(build.bag.map((d) => [d.uid, d]));
+    const rules = tileRules(tiles);
+    let charges = boss === 'stuck' ? 0 : build.chisel + (rules.chisel ?? 0);
+    let scorer = new Scorer({ board, levels, tiles, boss });
+    let base = Array(board.cols * board.rows).fill(null);
+    let left = build.specials;
+    let chiselled = 0;
+    let points = 0;
+    let gold = 0;
+    const plan = deal.turns.map((rolls, t) => {
+      const pieces = rolls.dice.map((roll) => {
+        const die = dice.get(roll.uid);
+        // Only the die that a recipe changes has to be made again
+        if (die !== roll.die) { roll.die = die; roll.piece = pieceOf({ ...die, face: roll.face, value: die.faces[roll.face], used: false }); }
+        return roll.piece;
+      });
+      for (const s of left) pieces.push(specialPiece({ uid: s.uid, id: s.id, value: rolls.uniques[s.id] }));
+      const hand = withHammers(pieces, build, charges);
+      const coin = deal.usual * goldWorth(this.run, 1);
+      const turn = new Turn({ scorer, base, dice: hand, charges, chiselled, coin });
+      const known = deal.plan?.[t];
+      turn.solve(kicks, { rng: 1 }, known && hand.map((p) => known.get(p.uid) ?? -1));
+      points += scorer.score(turn.cells, chiselled + turn.used);
+      gold += scorer.gold + (rules.chiselGold ?? 0) * turn.used;
+      const after = scorer.settle(turn.cells);
+      charges -= turn.used;
+      chiselled += turn.used;
+      base = after.cells;
+      if (after.mods !== scorer.mods) scorer = new Scorer({ board: { ...board, mods: after.mods }, levels, tiles, boss });
+      const placed = new Map();
+      hand.forEach((p, d) => { if (turn.at[d] >= 0) placed.set(p.uid, turn.at[d]); });
+      left = left.filter((s) => !placed.has(s.uid));
+      return placed;
+    });
+    return { points, gold, plan };
+  }
+
+  // Relative gain of a change of the build, and the gold it brings every round. worth joins both.
+  // It gives up halfway when it is far from being enough. changed: the only die that is different
+  gain(change, worth, enough = -Infinity, changed = null) {
+    const build = { ...this.build(), ...change };
+    let points = 0;
+    let gold = 0;
+    let count = 0;
+    for (const deal of this.deals) {
+      count++;
+      if (!changed || deal.dice.has(changed)) {
+        const then = this.play(deal, build, 0);
+        points += (then.points - deal.now.points) / deal.usual;
+        gold += then.gold - deal.now.gold;
+      }
+      if (count === 2 && worth(points / count, gold / count) < enough / 3) break;
+    }
+    return worth(points / count, gold / count);
+  }
+}
+
+// ---- Good shopper ----
 
 const only = (liked, others) => (kind, id) => liked[id] ?? liked[kind] ?? others;
 
-// How much each archetype likes a purchase over its measured worth
-export const ARCHETYPES = {
+// How much each strategy likes a purchase over what it adds in the rehearsals
+export const STRATEGIES = {
   balanced: () => 1,
-  pairs: only({ pair: 3, twoPair: 3, full: 2, twins: 3, mirror: 1.5, wild: 1.5 }, 0.7),
-  trios: only({ trio: 3, poker: 3, full: 2.5, five: 3, graces: 3, mirror: 1.5, wild: 1.5, stamp: 2 }, 0.7),
-  straights: only({ straight: 3, longStraight: 3, stairs: 3, leap: 2.5, wheel: 2.5, wild: 1.5 }, 0.7),
-  colour: only({ mono: 3, rainbow: 3, cobalt: 1.8, clay: 1.8, olive: 1.8, saffron: 1.8, enamel: 3, harlequin: 3, glass: 2.5 }, 0.7),
-  kiln: only({ stoke: 2.5, stamp: 2.5, ember: 2, sixes: 3 }, 0.7),
-  tiles: only({ tile: 2.5, combo: 0.5, special: 0.5, stoke: 0.3, stamp: 0.3 }, 0.5),
-  none: () => 0,
+  pairs: only({
+    pair: 3, trio: 1.5, quartet: 1.5, doublePair: 3, symmetry: 3, bridge: 2, matrix: 2, mortar: 1.5, numberEcho: 2,
+  }, 0.6),
+  straights: only({
+    straight: 3, longStraight: 3, acanthus: 3, glazedSteps: 3, steps: 2.5, twin: 2, wild: 2, numberEcho: 2,
+  }, 0.6),
+  colour: only({
+    mono: 3, rainbow: 3, frieze: 3, prism: 3, stainedGlass: 2.5, lattice: 2.5, livingGlaze: 2.5, nasridStar: 2, glass: 2.5, brush: 2.5,
+    saffron: 2, emerald: 2, terracotta: 2, dye: 3, colorEcho: 3,
+  }, 0.6),
+  uniques: only({ unique: 4 }, 0.5),
+  kiln: only({ recipe: 3 }, 0.8),
+  none: null,
 };
 
-// ---- Worth of a purchase, as a fraction of what the bot scores per round ----
-
+// What a piece of gold would add if spent later, as a share of the points of a round
+const GOLD_WORTH = 0.008;
 const roundsLeft = (run) => Math.max(1, FINAL_ROUND - run.round);
-const TYPE_ORDER = { gold: 0, rules: 0, points: 1, mult: 2, times: 3 };
+const goldWorth = (run, perRound) => perRound * GOLD_WORTH * roundsLeft(run) / 2;
 
-function tileType(id) {
-  const t = TILES[id];
-  if (id === 'echo') return 'echo';
-  if (t.gold) return 'gold';
-  if (t.rules) return 'rules';
-  return /×1,|× ?1,/.test(t.text) ? 'times' : t.text.includes('×') ? 'mult' : 'points';
+// Tiles act from left to right, so the ones that multiply go last
+const multiplies = (id) => /×\d/.test(TILES[id].text);
+function sortTiles(run) {
+  const order = [...run.tiles].sort((a, b) => multiplies(a.id) - multiplies(b.id));
+  order.forEach((t, i) => game.moveTile(run, t.uid, i));
 }
 
-// Best order: points, then multipliers, then the tiles that multiply everything, with Eco behind the best one
-export function ordered(tiles, worth) {
-  const sorted = tiles.filter((t) => t.id !== 'echo').sort((a, b) => TYPE_ORDER[tileType(a.id)] - TYPE_ORDER[tileType(b.id)]);
-  const echo = tiles.find((t) => t.id === 'echo');
-  if (!echo || !sorted.length) return echo ? [echo] : sorted;
-  let best = null;
-  for (let i = 1; i <= sorted.length; i++) {
-    const option = [...sorted.slice(0, i), echo, ...sorted.slice(i)];
-    const value = worth(option);
-    if (!best || value > best.value) best = { value, option };
+const withTile = (tiles, id) => [...tiles, { uid: -1, id }].sort((a, b) => multiplies(a.id) - multiplies(b.id));
+
+// Nobody knows exactly what a piece is worth: each player has an opinion of its own for every one, that lasts the whole run
+function opinion(memory, rng, error, key) {
+  memory.opinions ??= new Map();
+  if (!memory.opinions.has(key)) {
+    const bell = Math.sqrt(-2 * Math.log(1 - random(rng))) * Math.cos(2 * Math.PI * random(rng));
+    memory.opinions.set(key, Math.exp(error * bell));
   }
-  return best.option;
+  return memory.opinions.get(key);
 }
 
-function replay(snap, { levels, tiles, extra = null, charges = 0 }) {
-  const scorer = new Scorer({ ...snap, boss: null, levels, tiles });
-  const dice = extra ? [...snap.dice, extra] : snap.dice;
-  const turn = new Turn({ scorer, base: snap.base, dice, charges: snap.charges + charges, need: Infinity, settings: { future: 0 } });
-  turn.climb(extra ? [...snap.at, -1] : snap.at, 1);
-  return turn.best.value;
-}
-
-// How much better the bag plays: higher faces, fewer different faces, enough dice
-export const KILN_WORTH = { mean: 0.1, focus: 1.2, short: 0.12, high: 0.5 };
-export function bagQuality(bag, cells, highPays = false) {
-  const counts = Array(MAX_FACE + 1).fill(0);
-  let sum = 0;
-  for (const d of bag) for (const f of d.faces) { counts[f]++; sum += f; }
-  const faces = bag.length * 6;
-  const focus = counts.reduce((n, c) => n + (c / faces) ** 2, 0);
-  const high = highPays ? counts.slice(6).reduce((a, b) => a + b, 0) / faces : 0;
-  return KILN_WORTH.high * high + KILN_WORTH.mean * (sum / faces) + KILN_WORTH.focus * focus
-    - KILN_WORTH.short * Math.max(0, cells + 1 - bag.length);
-}
-
-const without = (bag, ...dice) => bag.filter((d) => !dice.includes(d));
-
-function kilnOffers(run, cells) {
-  const highPays = run.tiles.some((t) => t.id === 'sixes');
-  const quality = (bag) => bagQuality(bag, cells, highPays);
-  const base = quality(run.bag);
-  const offers = [];
-  const consider = (kind, options) => {
-    const best = options.reduce((a, b) => (b.gain > a.gain ? b : a), { gain: 0 });
-    if (best.d) offers.push({ kind, id: kind, worth: best.gain, price: game.kilnPrice(run, kind), buy: () => game[kind](run, best.d.uid, best.value) });
-  };
-  const gain = (d, faces) => quality([...without(run.bag, d), { ...d, faces }]) - base;
-  consider('stoke', run.bag.map((d) => ({ d, gain: gain(d, d.faces.map((f) => Math.min(MAX_FACE, f + STOKE))) })));
-  consider('stamp', run.bag.flatMap((d) => [...new Set(d.faces)].map((value) => {
-    const faces = [...d.faces].sort((a, b) => a - b);
-    const lowest = faces.findIndex((f) => f !== value);
-    if (lowest < 0) return { gain: 0 };
-    faces[lowest] = value;
-    return { d, value, gain: gain(d, faces) };
-  })));
-  return offers;
-}
-
-function appraise(run, memory) {
-  const snaps = memory.turns;
-  const base = { levels: run.levels, tiles: run.tiles };
-  const now = snaps.map((s) => replay(s, base));
-  const total = Math.max(1, now.reduce((a, b) => a + b, 0));
-  const passive = (change) => snaps.reduce((n, s, i) => n + replay(s, { ...base, ...change }) - now[i], 0) / total;
-  // Once per round: only the best turn of each round counts
-  const active = (change) => {
-    const best = new Map();
-    snaps.forEach((s, i) => best.set(s.round, Math.max(best.get(s.round) ?? 0, replay(s, { ...base, ...change }) - now[i])));
-    return [...best.values()].reduce((a, b) => a + b, 0) / total;
-  };
-  return { passive, active, horizon: Math.min(10, roundsLeft(run)), lines: memory.lines ?? 3 };
-}
-
-const GOLD_WORTH = 0.015;
-const RULE_WORTH = { breeze: 0.13 };
-// The replays only see full boards and dice placed without the tile
-const ADAPT = { gaps: 1.2, leap: 1.4, wheel: 1.4 };
-
-function grownTile(id, n, run, { horizon, lines }) {
-  const t = { uid: -1, id, n: 0 };
-  const def = TILES[id];
-  def.onRound?.(t);
-  for (let i = 0; i < run.chisel * 0.6; i++) def.onChisel?.(t);
-  def.onScore?.({ combos: Array.from({ length: Math.round(lines) }, () => ({ id: 'line' })) }, t);
-  return { uid: -1, id, n: n + (t.n * horizon) / 2 };
-}
-
-function tileWorth(run, info, id, n, others, like) {
-  const def = TILES[id];
-  if (id === 'amphora') return 1.2 * GOLD_WORTH * Math.max(0, roundsLeft(run) - 3);
-  if (def.gold) {
-    const example = { ...run, turn: 2, maxTurns: 3, gold: Math.max(run.gold - 5, 4) };
-    return def.gold(example) * GOLD_WORTH * roundsLeft(run);
+class Shopper {
+  constructor(run, memory, taste, rng, settings, log) {
+    const like = (kind, id) => taste(kind, id) * (settings.error && id ? opinion(memory, rng, settings.error, `${kind}:${id}`) : 1);
+    Object.assign(this, { run, memory, like, log });
+    this.rehearsal = new Rehearsal(run, rng, settings.rounds);
+    this.rates = new Map();
+    this.losses = {};
   }
-  if (id === 'ember') return (like('stoke', 'stoke') > 2 ? 3 : 1) * GOLD_WORTH * roundsLeft(run);
-  if (RULE_WORTH[id]) return RULE_WORTH[id];
-  const grown = def.grows ? grownTile(id, n, run, info) : { uid: -1, id, n };
-  const put = (tiles) => ordered(tiles, (option) => info.passive({ tiles: option }));
-  return (ADAPT[id] ?? 1) * info.passive({ tiles: put([...others, grown]) }) - (others.length === run.tiles.length ? 0 : info.passive({ tiles: put(others) }));
-}
 
-export function sortTiles(run, memory) {
-  if (run.tiles.length < 2) return;
-  const { passive } = appraise(run, memory);
-  ordered(run.tiles, (option) => passive({ tiles: option })).forEach((t, i) => game.moveTile(run, t.uid, i));
-}
+  worth(kind, id, change, enough, changed) {
+    const { run, memory, like, rehearsal } = this;
+    // The rehearsals play the three turns, so they can not see what the unused ones pay
+    const saved = id === 'patience' ? memory.unused : 0;
+    const liking = like(kind, id);
+    return liking * rehearsal.gain(change, (points, gold) => points + goldWorth(run, gold + saved), enough / liking, changed);
+  }
 
-export function goodShop(run, memory, archetype, log) {
-  const like = ARCHETYPES[archetype];
-  if (archetype === 'none') return;
-  const { cols, rows } = STAGES[Math.min(STAGES.length - 1, Math.floor(run.round / ROUNDS_PER_STAGE))];
-  const cells = cols * rows;
-  for (let step = 0; step < 14; step++) {
-    const info = appraise(run, memory);
+  // The same for something on sale, leaving a note of what it adds before opinions
+  appraise(kind, id, change, enough, changed) {
+    const worth = this.worth(kind, id, change, enough, changed);
+    this.log.gain(kind, id, worth / this.like(kind, id));
+    return worth;
+  }
+
+  // What adds the least of what already fills every place
+  weakest(kind) {
+    const list = kind === 'tile' ? this.run.tiles : this.run.specials;
+    const change = (item) => ({ [kind === 'tile' ? 'tiles' : 'specials']: list.filter((o) => o !== item) });
+    this.losses[kind] ??= list.map((item) => ({ item, loss: -this.worth(kind, item.id, change(item)) })).sort((a, b) => a.loss - b.loss);
+    return this.losses[kind][0];
+  }
+
+  offers() {
+    const { run } = this;
+    const { shop } = run;
+    const rules = levelRules(run.difficulty);
     const offers = [];
-    const mine = run.tiles.length >= TILE_SLOTS
-      ? run.tiles.map((t) => ({ t, worth: tileWorth(run, info, t.id, t.n, run.tiles.filter((o) => o !== t), like) * like('tile', t.id) })).sort((a, b) => a.worth - b.worth)[0]
-      : null;
-    run.shop.tiles.forEach((o, i) => {
+    const fullTiles = run.tiles.length >= rules.tiles;
+    shop.tiles.forEach((o, i) => {
       if (o.sold) return;
-      const others = mine ? run.tiles.filter((t) => t !== mine.t) : run.tiles;
-      const worth = tileWorth(run, info, o.id, 0, others, like) * like('tile', o.id);
-      const price = o.price - (mine ? game.tileResale(mine.t) : 0);
       offers.push({
-        kind: 'tile', id: o.id, worth: worth - (mine ? mine.worth * 1.15 : 0), price: Math.max(1, price), gold: price,
-        buy: () => { if (mine) { game.sellTile(run, mine.t.uid); log.sold(mine.t.id); } return game.buyTile(run, i); },
+        kind: 'tile', id: o.id, price: o.price, swap: fullTiles, change: (old) => ({ tiles: withTile(run.tiles.filter((t) => t !== old), o.id) }),
+        buy: (old) => { if (old) game.sellTile(run, old.uid); return game.buyTile(run, i); }, back: game.tileResale,
       });
     });
-    run.shop.combos.forEach((o, i) => {
-      if (o.sold) return;
-      const worth = info.passive({ levels: { ...run.levels, [o.id]: run.levels[o.id] + 1 } }) * like('combo', o.id);
-      offers.push({ kind: 'combo', id: o.id, worth, price: o.price, buy: () => game.buyCombo(run, i) });
+    shop.combos.forEach((o, i) => {
+      if (!o.sold) offers.push({ kind: 'combo', id: o.id, price: o.price, change: () => ({ levels: { ...run.levels, [o.id]: run.levels[o.id] + 1 } }), buy: () => game.buyCombo(run, i) });
     });
-    const { special } = run.shop;
-    if (!special.sold && run.specials.length < SPECIAL_SLOTS) {
-      const extra = pieceOf({ uid: run.nextUid, id: special.id, value: 4 }, true);
-      offers.push({ kind: 'special', id: special.id, worth: info.active({ extra }) * like('special', special.id), price: special.price, buy: () => game.buySpecial(run) });
+    if (!shop.special.sold) {
+      const { id, price } = shop.special;
+      offers.push({
+        kind: 'unique', id, price, swap: run.specials.length >= rules.specials, change: (old) => ({ specials: [...run.specials.filter((s) => s !== old), { uid: -2, id }] }),
+        buy: (old) => { if (old) game.sellSpecial(run, old.uid); return game.buySpecial(run); }, back: () => game.SPECIAL_RESALE,
+      });
     }
-    if (run.chisel < game.CHISEL_MAX) {
-      offers.push({ kind: 'chisel', id: 'chisel', worth: info.active({ charges: 1 }) * like('chisel', 'chisel'), price: game.chiselPrice(run), buy: () => game.buyChisel(run) });
-    }
-    for (const o of kilnOffers(run, cells)) offers.push({ ...o, worth: o.worth * like(o.kind, o.id) });
+    if (run.chisel < game.CHISEL_MAX) offers.push({ kind: 'chisel', id: 'chisel', price: game.chiselPrice(run), change: () => ({ chisel: run.chisel + 1 }), buy: () => game.buyChisel(run) });
+    return offers;
+  }
 
-    if (step === 0) log.offers(offers);
-    const rate = (o) => o.worth / (o.price + 1);
-    const floor = roundsLeft(run) <= 2 ? 0.0005 : 0.006;
-    offers.sort((a, b) => rate(b) - rate(a));
-    const good = offers.filter((o) => rate(o) > floor);
-    // Ánfora pays for gold kept in hand, so with it the bot only spends what is over its reserve
-    const reserve = run.tiles.some((t) => t.id === 'amphora') && roundsLeft(run) > 3 ? Math.min(6, 2 * run.round) : 0;
-    const next = good.find((o) => (o.gold ?? o.price) <= run.gold - reserve);
-    const dream = good[0];
-    // Save for something clearly better when it is within reach of the next payday
-    if (dream && next && dream !== next && roundsLeft(run) > 2 && rate(dream) > 2 * rate(next) && run.gold + 5 >= dream.price && run.gold - next.price + 5 < dream.price) break;
-    if (next) {
-      if (!next.buy()) throw new Error(`refused ${next.kind} ${next.id}`);
-      log.bought(next);
-      sortTiles(run, memory);
-      continue;
+  // The offer that adds most for its price among those that can be paid now
+  best(floor) {
+    const { run, rates } = this;
+    let best = null;
+    let top = floor;
+    // What looked good before the last purchase goes first, and what looked far from it is not tried again
+    const key = (o) => `${o.kind}:${o.id}`;
+    const offers = this.offers().sort((a, b) => (rates.get(key(b)) ?? 1) - (rates.get(key(a)) ?? 1));
+    for (const offer of offers) {
+      const { kind, id, price, swap } = offer;
+      const cheapest = swap ? price - Math.max(...(kind === 'tile' ? run.tiles : run.specials).map(offer.back)) : price;
+      this.log.offer(kind, id, cheapest <= run.gold);
+      if (cheapest > run.gold || (rates.get(key(offer)) ?? Infinity) * 1.5 < top) continue;
+      let old = null;
+      let worth;
+      let cost = price;
+      if (swap) {
+        // With every place taken, it is only worth it if it adds clearly more than the one that adds the least
+        const alone = this.appraise(kind, id, offer.change(null), top * price / 2);
+        rates.set(key(offer), alone / price);
+        if (alone / price < top) continue;
+        const weak = this.weakest(kind);
+        if (weak.loss > alone) continue;
+        old = weak.item;
+        cost = Math.max(1, price - offer.back(old));
+        worth = this.worth(kind, id, offer.change(old), top * cost);
+      } else worth = this.appraise(kind, id, offer.change(null), top * price);
+      rates.set(key(offer), worth / cost);
+      if (cost <= run.gold && worth / cost > top) { top = worth / cost; best = { kind, id, cost, buy: () => offer.buy(old) }; }
     }
-    if (run.gold - reserve >= run.shop.refreshPrice + 5 && !dream) { game.refreshShop(run); log.refreshed(); continue; }
-    if (run.gold - reserve >= run.shop.refreshPrice + 9) { game.refreshShop(run); log.refreshed(); continue; }
-    break;
+    return best;
+  }
+
+  buy(offer) {
+    if (!offer.buy()) throw new Error(`could not buy ${offer.kind} ${offer.id}`);
+    this.log.bought(offer.kind, offer.id, offer.cost);
+    if (offer.kind === 'tile' || offer.kind === 'unique') this.losses[offer.kind] = null;
+    if (this.sorts && offer.kind === 'tile') sortTiles(this.run);
+    this.rehearsal.refresh();
+  }
+
+  bake(stack) {
+    const { run } = this;
+    const price = game.bakePrice(run);
+    for (const recipe of run.shop.recipes) this.log.offer('recipe', recipe, run.gold >= price);
+    if (run.gold < price) return;
+    let best = null;
+    let top = price * GOLD_WORTH / 2;
+    for (const uid of run.shop.dice) {
+      const die = run.bag.find((d) => d.uid === uid);
+      for (const recipe of run.shop.recipes) {
+        for (const color of recipe === 'dye' && !die.baked.dye ? COLORS : [undefined]) {
+          const result = game.tryBake(run, uid, recipe, color);
+          if (!result) continue;
+          // Recipes on the same die make each other better, and that only shows in the long run
+          const extra = stack * Object.keys(die.baked).length;
+          const worth = extra + this.appraise('recipe', recipe, { bag: run.bag.map((d) => (d.uid === uid ? result : d)) }, top - extra, uid);
+          if (worth > top) { top = worth; best = { uid, recipe, color }; }
+        }
+      }
+    }
+    if (!best) return;
+    game.bake(run, best.uid, best.recipe, best.color);
+    this.log.baked(best.recipe, price);
   }
 }
 
-// New player: never plans or compares the whole stall. It looks at two things it can pay and takes the one
-// that would have scored more on its last boards; dice for the kiln are picked at random
-export function weakShop(run, memory, rng, log) {
+// rounds: deals of every rehearsal. floor: least gain per piece of gold worth paying.
+// error: how wrong the opinions are, as the deviation of a logarithm: with 0.7 most are between half and double
+export const SHOP = { rounds: 4, floor: 0.004, refreshes: 2, error: 0 };
+
+export function goodShop(run, memory, strategy, rng, log, settings = SHOP) {
+  const like = STRATEGIES[strategy];
+  if (!like) return;
+  const shopper = new Shopper(run, memory, like, rng, settings, log);
+  shopper.sorts = true;
+  const floor = roundsLeft(run) === 1 ? 0 : settings.floor;
+  for (let refreshes = 0; ;) {
+    const offer = shopper.best(floor);
+    if (offer) { shopper.buy(offer); continue; }
+    const price = run.shop.refreshPrice;
+    if (refreshes++ >= settings.refreshes || run.gold < price + 5 || !game.refreshShop(run)) break;
+    log.refreshed(price);
+    shopper.rates.clear();
+  }
+  shopper.bake(strategy === 'kiln' ? 0.03 : 0.004);
+  // Dice left in the hand go into the next kiln for sure
+  memory.wish = new Map(run.bag.map((d) => [d.uid, (strategy === 'kiln' ? 3 : 1) * Object.keys(d.baked).length]));
+}
+
+// ---- New player ----
+
+// Never compares the whole stall: it looks at a couple of things it can pay and takes the one that seems to add more.
+// The recipe and its die are any
+export function weakShop(run, memory, rng, log, looks = 2) {
+  const shopper = new Shopper(run, memory, () => 1, rng, { rounds: 2 }, log);
+  const weights = { tile: 3, combo: 2, unique: 3, chisel: 1 };
   for (let step = 0; step < 12; step++) {
-    const info = appraise(run, memory);
-    const die = () => pick(rng, run.bag);
-    // With every slot taken it only trades its worst tile for one that looks better
-    const value = (id, owned) => tileWorth(run, info, id, owned?.n ?? 0, owned ? run.tiles.filter((t) => t !== owned) : run.tiles, () => 1);
-    const worst = run.tiles.length < TILE_SLOTS ? null : run.tiles.map((t) => [value(t.id, t), t]).sort((a, b) => a[0] - b[0])[0][1];
-    const { special } = run.shop;
-    const extra = () => pieceOf({ uid: run.nextUid, id: special.id, value: 4 }, true);
-    const offers = [
-      ...run.shop.tiles.map((o, i) => ({ kind: 'tile', id: o.id, price: o.price, weight: 4, ok: !o.sold && (!worst || value(o.id) > value(worst.id, worst)), worth: () => value(o.id), buy: () => { if (worst) game.sellTile(run, worst.uid); return game.buyTile(run, i); } })),
-      ...run.shop.combos.map((o, i) => ({ kind: 'combo', id: o.id, price: o.price, weight: 3, ok: !o.sold, worth: () => info.passive({ levels: { ...run.levels, [o.id]: run.levels[o.id] + 1 } }), buy: () => game.buyCombo(run, i) })),
-      { kind: 'special', id: special.id, price: special.price, weight: 4, ok: !special.sold && run.specials.length < SPECIAL_SLOTS, worth: () => info.active({ extra: extra() }), buy: () => game.buySpecial(run) },
-      { kind: 'chisel', id: 'chisel', price: game.chiselPrice(run), weight: 1, ok: run.chisel < game.CHISEL_MAX, worth: () => info.active({ charges: 1 }), buy: () => game.buyChisel(run) },
-      ...['stoke', 'stamp'].map((r) => ({ kind: r, id: r, price: game.kilnPrice(run, r), weight: 1, ok: true, worth: () => 0.01, buy: () => { const { uid, faces } = die(); return game[r](run, uid, faces[5]); } })),
-    ].filter((o) => o.ok);
-    if (step === 0) log.offers(offers);
-    const payable = offers.filter((o) => o.price <= run.gold);
-    if (!payable.length || random(rng) < 0.1) break;
-    const looked = [0, 1].map(() => pickWeighted(rng, payable, (o) => o.weight));
-    const choice = looked[0] === looked[1] || looked[0].worth() >= looked[1].worth() ? looked[0] : looked[1];
-    if (choice.buy()) log.bought(choice);
+    const cheapest = [...run.tiles].sort((a, b) => TILES[a.id].price - TILES[b.id].price)[0];
+    const offers = shopper.offers();
+    for (const o of offers) log.offer(o.kind, o.id, o.price <= run.gold);
+    // With every place taken it only changes its cheapest tile for a dearer one
+    const payable = offers.filter((o) => o.price <= run.gold && (!o.swap || (o.kind === 'tile' && o.price > TILES[cheapest.id].price)));
+    if (!payable.length || random(rng) < 0.15) break;
+    const seen = [];
+    while (seen.length < Math.min(looks, payable.length)) {
+      const o = pickWeighted(rng, payable.filter((p) => !seen.includes(p)), (p) => weights[p.kind]);
+      seen.push(o);
+    }
+    const old = (o) => (o.swap ? cheapest : null);
+    const worth = new Map(seen.map((o) => [o, looks > 1 ? shopper.worth(o.kind, o.id, o.change(old(o))) : 0]));
+    const choice = seen.sort((a, b) => worth.get(b) - worth.get(a))[0];
+    shopper.buy({ kind: choice.kind, id: choice.id, cost: choice.price, buy: () => choice.buy(old(choice)) });
+  }
+  const price = game.bakePrice(run);
+  for (const recipe of run.shop.recipes) log.offer('recipe', recipe, run.gold >= price);
+  if (random(rng) < 0.8 && run.gold >= price) {
+    const uid = pick(rng, run.shop.dice);
+    const recipe = pick(rng, run.shop.recipes);
+    if (game.bake(run, uid, recipe, pick(rng, COLORS))) log.baked(recipe, price);
   }
 }

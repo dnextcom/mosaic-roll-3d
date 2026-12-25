@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMBOS, TILE_SLOTS } from '../core/catalog.js';
+import { COMBOS } from '../core/catalog.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
 import { Plaque, box, buildChisel } from './props.js';

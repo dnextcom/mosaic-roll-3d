@@ -508,11 +508,16 @@ def occlusion(verts, faces, normals, trees, reach, floor, rays, strength):
         for i, v in zip(f, n):
             normal[i] += v
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+    return shade(verts, normal, trees, reach, floor, rays, strength)
+
+
+def shade(points, normal, trees, reach, floor=None, rays=48, strength=1.):
+    """Light left at every point after casting a hemisphere of rays."""
     i = np.arange(rays) + .5
     r, a = np.sqrt(i / rays), i * 2.399963
     local = np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - r * r)], -1)
-    out = np.ones(len(verts))
-    for k, (p, n) in enumerate(zip(verts, normal)):
+    out = np.ones(len(points))
+    for k, (p, n) in enumerate(zip(points, normal)):
         t = np.cross(n, [0, 0, 1] if abs(n[2]) < .9 else [1, 0, 0])
         t /= np.linalg.norm(t)
         dirs = local @ np.stack([t, np.cross(n, t), n])
@@ -739,9 +744,9 @@ def empty(name, x, y, z, rx=0, ry=0):
     return ob
 
 
-def export(name, quality=82, extras=False):
+def export(name, quality=75, extras=False):
     path = os.path.join(MODELS, name + '.glb')
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_image_format='JPEG', export_jpeg_quality=quality,
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_image_format='JPEG', export_image_quality=quality,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False,
                               export_apply=False, export_yup=True, export_extras=extras)
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == 'MESH' for p in o.data.polygons)

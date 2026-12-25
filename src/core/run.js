@@ -1,31 +1,38 @@
 import {
-  BOSSES, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, FINAL_ROUND, GOLD, MAX_FACE, RARITY, ROUNDS_PER_STAGE,
-  SPECIALS, SPECIAL_SLOTS, STAGES, STOKE, TARGETS, TILES, TILE_SLOTS, TURNS, comboPrice, comboRound, tileRules,
+  ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, FACES, FINAL_ROUND, GOLD,
+  KILN_DICE, LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
+  comboPrice, comboRound, levelRules, tileRules,
 } from './catalog.js';
+import { enchant } from './kiln.js';
 import { pick, pickWeighted, random, shuffle } from './rng.js';
-import { neighbors, scoreBoard } from './scoring.js';
+import { scoreBoard } from './scoring.js';
 
-const newDie = (run, color, faces = [1, 2, 3, 4, 5, 6]) => ({ uid: run.nextUid++, faces, colors: [color] });
 const stageOf = (round) => Math.min(STAGES.length - 1, Math.floor((round - 1) / ROUNDS_PER_STAGE));
 export const targetFor = (round) => TARGETS[round - 1]
-  ?? Math.round((TARGETS[TARGETS.length - 1] * ENDLESS_GROWTH ** (round - TARGETS.length)) / 50) * 50;
+  ?? Math.round((TARGETS[TARGETS.length - 1] * ENDLESS_GROWTH ** (round - TARGETS.length)) / 10) * 10;
 
-const bossTarget = (round, boss) => Math.round((targetFor(round) * (BOSSES[boss]?.ease ?? 1)) / 5) * 5;
+const bossTarget = (run, round, boss) =>
+  Math.round((targetFor(round) * (BOSSES[boss]?.ease ?? 1) * levelRules(run.difficulty).target) / 5) * 5;
 export function nextTarget(run) {
   const round = run.round + 1;
-  return bossTarget(round, round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null);
+  return bossTarget(run, round, round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null);
+}
+export function setTarget(run) { run.target = bossTarget(run, run.round, run.boss); }
+
+function addDie(run, color) {
+  run.bag.push({ uid: run.nextUid++, faces: [...(BAGS[run.bagId].faces ?? FACES[color])], colors: [color], baked: {}, wild: [] });
 }
 
-export function setTarget(run) { run.target = bossTarget(run.round, run.boss); }
-
-export function createRun(seed) {
+export function createRun(seed, { bag = 'classic', difficulty = 0 } = {}) {
   const run = {
-    seed, rng: seed | 0, nextUid: 1, phase: 'play', round: 0, best: 0,
-    gold: GOLD.start, bag: [], specials: [], tiles: [], levels: {}, uses: {}, chisel: 1,
+    seed, rng: seed | 0, nextUid: 1, bagId: bag, difficulty, phase: 'play', round: 0, best: 0,
+    gold: 0, bag: [], specials: [], tiles: [], levels: {}, uses: {}, chisel: 1,
     boss: null, nextBoss: null, shop: null, grew: false,
   };
   for (const id of Object.keys(COMBOS)) { run.levels[id] = 1; run.uses[id] = 0; }
-  for (let i = 0; i < 3; i++) for (const color of COLORS) run.bag.push(newDie(run, color));
+  const { colors, relics } = BAGS[bag];
+  for (let i = 0; i < BAG_SIZE; i++) addDie(run, colors[i % colors.length]);
+  if (relics) for (const id of shuffle(run, Object.keys(SPECIALS)).slice(0, levelRules(difficulty).specials)) addSpecial(run, id);
   startRound(run);
   return run;
 }
@@ -35,22 +42,23 @@ function startRound(run) {
   const stage = stageOf(run.round);
   const { cols, rows, hand } = STAGES[stage];
   run.grew = run.round > 1 && stage !== stageOf(run.round - 1);
-  // A bigger panel needs more dice to fill it
-  if (run.grew) for (const color of COLORS) run.bag.push(newDie(run, color));
+  if (run.round > 1) addDie(run, pick(run, BAGS[run.bagId].colors));
 
   if ((run.round - 1) % ROUNDS_PER_STAGE === 0) {
     run.nextBoss = pick(run, Object.keys(BOSSES).filter((id) => id !== run.nextBoss));
   }
   run.boss = run.round % ROUNDS_PER_STAGE === 0 ? run.nextBoss : null;
 
-  run.board = { cols, rows, cells: Array(cols * rows).fill(null), broken: [] };
-  if (run.boss === 'broken') run.board.broken = [Math.floor(random(run) * cols * rows)];
+  const size = cols * rows;
+  const broken = run.boss === 'broken' ? [Math.floor(random(run) * size)] : [];
+  run.board = { cols, rows, cells: Array(size).fill(null), broken, mods: specialCells(run, size, broken) };
   run.phase = 'play';
   run.score = 0;
   run.turn = 1;
   setTarget(run);
   run.maxTurns = TURNS - (run.boss === 'short' ? 1 : 0);
-  run.chiselLeft = run.chisel;
+  run.chiselLeft = run.chisel + (tileRules(run.tiles).chisel ?? 0);
+  run.chiselled = 0;
   run.handSize = hand;
   run.shop = null;
   run.specials.forEach((s) => { s.used = false; });
@@ -58,10 +66,27 @@ function startRound(run) {
   deal(run);
 }
 
+function specialCells(run, size, broken) {
+  const mods = Array(size).fill(null);
+  const most = levelRules(run.difficulty).cells;
+  if (!most) return mods;
+  const count = most > 1 && random(run) < 0.25 ? most - 1 : most;
+  const places = shuffle(run, [...mods.keys()].filter((i) => !broken.includes(i)));
+  shuffle(run, Object.keys(CELLS)).slice(0, count).forEach((id, i) => {
+    mods[places[i]] = id === 'glaze' ? { id, color: pick(run, COLORS) } : { id };
+  });
+  return mods;
+}
+
 function roll(run, uid) {
-  const { faces, colors } = run.bag.find((d) => d.uid === uid);
+  const die = run.bag.find((d) => d.uid === uid);
   const face = Math.floor(random(run) * 6);
-  return { uid, face, value: faces[face], faces: [...faces], colors: [...colors] };
+  return { ...structuredClone(die), face, value: die.faces[face], used: false };
+}
+
+function rollSpecial(run, special) {
+  special.face = Math.floor(random(run) * 6);
+  special.value = SPECIALS[special.id].faces[special.face];
 }
 
 function deal(run) {
@@ -72,26 +97,23 @@ function deal(run) {
     drawn.push(...run.pile.splice(0, run.handSize - drawn.length));
   }
   run.hand = drawn.map((uid) => roll(run, uid));
-  run.specials.forEach((s) => { s.value = 1 + Math.floor(random(run) * 6); });
-  run.rerolls = tileRules(run.tiles).reroll ?? 0;
+  run.specials.forEach((s) => rollSpecial(run, s));
 }
 
-export function reroll(run) {
-  if (run.phase !== 'play' || !run.rerolls) return false;
-  run.rerolls--;
-  const placed = new Set(run.board.cells.filter(Boolean).map((c) => c.uid));
-  run.hand = run.hand.map((d) => (placed.has(d.uid) ? d : roll(run, d.uid)));
-  return true;
-}
+// ---- Turn ----
+
+// Dice already scored stay on the board. They are grey, unless their glaze is eternal
+export const isGrey = (die) => Boolean(die?.used && !die.baked?.eternal);
 
 const cellOf = (run, uid) => run.board.cells.findIndex((c) => c && !c.used && c.uid === uid);
 
 function toCell(run, uid) {
   const die = run.hand.find((d) => d.uid === uid);
-  if (die) return { ...die, used: false };
+  if (die) return die;
   const special = run.specials.find((s) => s.uid === uid && !s.used);
   if (!special) return null;
-  return { uid, special: special.id, value: special.value, colors: special.id === 'glass' ? [...COLORS] : [COLORS[uid % 4]], used: false };
+  const { id, face, value } = special;
+  return { uid, special: id, face, value, colors: id === 'imprint' ? [] : [...ALL_COLORS], used: false };
 }
 
 export function place(run, uid, cell) {
@@ -101,8 +123,7 @@ export function place(run, uid, cell) {
   const die = from >= 0 ? cells[from] : toCell(run, uid);
   if (!die) return false;
   if (from >= 0) cells[from] = cells[cell];
-  cells[cell] = die;
-  aimMirrors(run);
+  cells[cell] = { ...die };
   return true;
 }
 
@@ -110,58 +131,43 @@ export function pickUp(run, uid) {
   const from = cellOf(run, uid);
   if (run.phase !== 'play' || from < 0) return false;
   run.board.cells[from] = null;
-  aimMirrors(run);
   return true;
 }
 
-const mirrorTargets = (run, cell) => neighbors(run.board, cell)
-  .filter((n) => run.board.cells[n] && run.board.cells[n].special !== 'mirror');
-
-function aimMirrors(run) {
-  run.board.cells.forEach((c, i) => {
-    if (c?.special !== 'mirror' || c.used) return;
-    const targets = mirrorTargets(run, i);
-    if (!targets.includes(c.aim)) c.aim = targets[0] ?? null;
-  });
-}
-
-export function turnMirror(run, cell) {
-  const die = run.board.cells[cell];
-  if (die?.special !== 'mirror' || die.used) return false;
-  const targets = mirrorTargets(run, cell);
-  if (targets.length < 2) return false;
-  die.aim = targets[(targets.indexOf(die.aim) + 1) % targets.length];
-  return true;
-}
-
-export function preview(run) {
-  const { board, levels, tiles, boss, turn, maxTurns, gold } = run;
-  return scoreBoard(board, { levels, tiles, boss, turn, maxTurns, gold });
+export function preview({ board, levels, tiles, boss, chiselled }) {
+  return scoreBoard(board, { levels, tiles, boss, chiselled });
 }
 
 export function endTurn(run) {
   if (run.phase !== 'play') return null;
   const result = preview(run);
-  const { cells } = run.board;
+  const { cells, mods } = run.board;
+  const kept = run.hand.map((d) => d.uid).filter((uid) => cellOf(run, uid) < 0);
 
   run.score += result.total;
+  run.gold += result.gold;
   run.best = Math.max(run.best, result.total);
   result.combos.forEach((c) => { run.uses[c.id]++; });
-  if (result.panel) run.uses.panel++;
-  run.tiles.forEach((t) => TILES[t.id].onScore?.(result.context, t));
 
   cells.forEach((c, i) => {
-    if (!c || c.used) return;
-    c.value = result.values[i];
-    const copied = c.special === 'mirror' && cells[c.aim];
-    if (copied && copied.special !== 'mirror') c.colors = [...copied.colors];
+    if (!c) return;
+    // The numbers written by unique dice stay
+    const { value, extra, changed } = result.view[i];
+    if (changed) Object.assign(c, { value, changed });
+    if (extra !== undefined) c.extra = extra;
+    if (c.used) return;
     c.used = true;
     const special = run.specials.find((s) => s.uid === c.uid);
     if (special) special.used = true;
+    if (c.special === 'imprint') {
+      const [id, color] = c.value.split(':');
+      mods[i] = color ? { id, color } : { id };
+      cells[i] = null;
+    } else if (mods[i]?.id === 'fragile' && isGrey(c)) cells[i] = null;
   });
-  result.destroyed.forEach((i) => { cells[i] = null; });
+  result.broken.forEach((i) => { cells[i] = null; });
 
-  if (run.score >= run.target) winRound(run);
+  if (run.score >= run.target) winRound(run, kept);
   else if (run.turn >= run.maxTurns) run.phase = 'lost';
   else {
     run.turn++;
@@ -170,14 +176,18 @@ export function endTurn(run) {
   return result;
 }
 
-function winRound(run) {
-  const base = run.boss ? GOLD.boss : GOLD.round;
-  const extra = run.tiles.map((t) => ({ uid: t.uid, gold: TILES[t.id].gold?.(run) ?? 0 })).filter((e) => e.gold);
-  run.income = { base, extra };
-  run.gold += base + extra.reduce((n, e) => n + e.gold, 0);
-  run.tiles.forEach((t) => TILES[t.id].onRound?.(t));
+function winRound(run, kept) {
+  const { lean } = levelRules(run.difficulty);
+  const pay = lean ? LEAN_GOLD : GOLD;
+  const patience = tileRules(run.tiles).patience ?? 0;
+  const unused = run.maxTurns - run.turn;
+  const base = pay.round + Math.min(pay.growth, Math.floor((run.round - 1) / ROUNDS_PER_STAGE));
+  const turns = lean && !patience ? Math.floor(unused / 2) : unused * (lean ? patience : 1 + patience);
+  const boss = run.boss ? pay.boss : 0;
+  run.income = { base, turns, boss, total: base + turns + boss };
+  run.gold += run.income.total;
   run.phase = run.round === FINAL_ROUND ? 'won' : 'shop';
-  openShop(run);
+  openShop(run, kept);
 }
 
 export function keepPlaying(run) {
@@ -193,34 +203,47 @@ export function nextRound(run) {
 }
 
 export function chisel(run, cell) {
-  if (run.phase !== 'play' || run.boss === 'stuck' || !run.chiselLeft || !run.board.cells[cell]?.used) return false;
+  if (run.phase !== 'play' || run.boss === 'stuck' || !run.chiselLeft || !isGrey(run.board.cells[cell])) return false;
   run.chiselLeft--;
+  run.chiselled++;
   run.board.cells[cell] = null;
-  aimMirrors(run);
-  run.tiles.forEach((t) => TILES[t.id].onChisel?.(t));
+  run.gold += tileRules(run.tiles).chiselGold ?? 0;
   return true;
 }
 
 // ---- Shop ----
 
-function openShop(run) {
-  run.shop = { refreshPrice: 2, baked: 0 };
+function openShop(run, kept) {
+  // Dice left in the hand go to the kiln for sure, and the rest of its table comes from the bag
+  const others = shuffle(run, run.bag.map((d) => d.uid).filter((uid) => !kept.includes(uid)));
+  run.shop = {
+    refreshPrice: 2,
+    recipes: shuffle(run, Object.keys(RECIPES)).slice(0, levelRules(run.difficulty).recipes),
+    dice: [...kept, ...others].slice(0, KILN_DICE),
+    baked: false,
+  };
   stockShop(run);
 }
 
+// Better tiles come later, and the last of the three is never a common one
+function stockTiles(run) {
+  const order = Object.keys(RARITY);
+  const best = Math.min(order.length - 1, 2 + Math.floor(run.round / ROUNDS_PER_STAGE));
+  const taken = new Set(run.tiles.map((t) => t.id));
+  return [0, 0, 1].map((worst) => {
+    const free = Object.keys(TILES).filter((id) => !taken.has(id));
+    const fits = free.filter((id) => { const r = order.indexOf(TILES[id].rarity); return r >= worst && r <= best; });
+    const id = pickWeighted(run, fits.length ? fits : free, (t) => RARITY[TILES[t].rarity].weight);
+    taken.add(id);
+    return { id, price: TILES[id].price, sold: false };
+  });
+}
+
 function stockShop(run) {
-  const owned = new Set(run.tiles.map((t) => t.id));
-  const tiles = [];
-  for (let i = 0; i < 3; i++) {
-    const free = Object.keys(TILES).filter((id) => !owned.has(id));
-    const id = pickWeighted(run, free, (t) => RARITY[TILES[t].rarity].weight);
-    owned.add(id);
-    tiles.push({ id, price: RARITY[TILES[id].rarity].price, sold: false });
-  }
   const useful = Object.keys(COMBOS).filter((id) => comboRound(id) <= run.round + 1);
-  const combos = shuffle(run, useful).slice(0, COMBO_OFFERS).map((id) => ({ id, price: comboPrice(run.levels[id]), sold: false }));
+  const combos = shuffle(run, useful).slice(0, COMBO_OFFERS).map((id) => ({ id, price: comboPrice(id, run.levels[id]), sold: false }));
   const special = pick(run, Object.keys(SPECIALS).filter((id) => !run.specials.some((s) => s.id === id)));
-  Object.assign(run.shop, { tiles, combos, special: { id: special, price: SPECIALS[special].price, sold: false } });
+  Object.assign(run.shop, { tiles: stockTiles(run), combos, special: { id: special, price: SPECIAL_PRICE, sold: false } });
 }
 
 function pay(run, price) {
@@ -238,13 +261,13 @@ export function refreshShop(run) {
 
 export function buyTile(run, index) {
   const offer = run.shop?.tiles[index];
-  if (!offer || offer.sold || run.tiles.length >= TILE_SLOTS || !pay(run, offer.price)) return false;
+  if (!offer || offer.sold || run.tiles.length >= levelRules(run.difficulty).tiles || !pay(run, offer.price)) return false;
   offer.sold = true;
-  run.tiles.push({ uid: run.nextUid++, id: offer.id, n: 0 });
+  run.tiles.push({ uid: run.nextUid++, id: offer.id });
   return true;
 }
 
-export const tileResale = (tile) => Math.floor(RARITY[TILES[tile.id].rarity].price / 2);
+export const tileResale = (tile) => Math.floor(TILES[tile.id].price / 2);
 
 export function sellTile(run, uid) {
   const index = run.tiles.findIndex((t) => t.uid === uid);
@@ -269,18 +292,24 @@ export function buyCombo(run, index) {
   return true;
 }
 
+function addSpecial(run, id) {
+  run.specials.push({ uid: run.nextUid++, id, face: 0, value: SPECIALS[id].faces[0], used: false });
+}
+
 export function buySpecial(run) {
   const offer = run.shop?.special;
-  if (!offer || offer.sold || run.specials.length >= SPECIAL_SLOTS || !pay(run, offer.price)) return false;
+  if (!offer || offer.sold || run.specials.length >= levelRules(run.difficulty).specials || !pay(run, offer.price)) return false;
   offer.sold = true;
-  run.specials.push({ uid: run.nextUid++, id: offer.id, value: 1, used: false });
+  addSpecial(run, offer.id);
   return true;
 }
+
+export const SPECIAL_RESALE = Math.floor(SPECIAL_PRICE / 2);
 
 export function sellSpecial(run, uid) {
   const index = run.specials.findIndex((s) => s.uid === uid);
   if (index < 0 || run.phase !== 'shop') return false;
-  run.gold += Math.floor(SPECIALS[run.specials[index].id].price / 2);
+  run.gold += SPECIAL_RESALE;
   run.specials.splice(index, 1);
   return true;
 }
@@ -296,34 +325,19 @@ export function buyChisel(run) {
 
 // ---- Kiln ----
 
-const KILN = { stoke: 3, stamp: 2, step: 1 };
+export const bakePrice = (run) => levelRules(run.difficulty).bakePrice;
 
-export function kilnPrice(run, recipe) {
-  return Math.max(1, KILN[recipe] + KILN.step * (run.shop?.baked ?? 0) - (tileRules(run.tiles).kilnDiscount ?? 0));
-}
-
-const ascending = (faces) => [...faces].sort((a, b) => a - b);
-
-function bake(run, recipe) {
-  if (!pay(run, kilnPrice(run, recipe))) return false;
-  run.shop.baked++;
-  return true;
-}
-
-export function stoke(run, uid) {
+// The die as it would come out, or null if that recipe does nothing for it
+export function tryBake(run, uid, recipe, color) {
+  if (!run.shop?.recipes.includes(recipe) || !run.shop.dice.includes(uid)) return null;
   const die = run.bag.find((d) => d.uid === uid);
-  if (!die || die.faces.every((f) => f >= MAX_FACE) || !bake(run, 'stoke')) return null;
-  die.faces = die.faces.map((f) => Math.min(MAX_FACE, f + STOKE));
-  return die;
+  return enchant(die, recipe, color, run.seed ^ (run.round * 7919) ^ (uid * 104729));
 }
 
-// The lowest face becomes a copy of the chosen one
-export function stamp(run, uid, value) {
-  const die = run.bag.find((d) => d.uid === uid);
-  const lowest = die && ascending(die.faces).find((f) => f !== value);
-  if (!lowest || !die.faces.includes(value) || !bake(run, 'stamp')) return null;
-  const faces = [...die.faces];
-  faces[faces.indexOf(lowest)] = value;
-  die.faces = ascending(faces);
-  return die;
+export function bake(run, uid, recipe, color) {
+  const result = run.phase === 'shop' && !run.shop.baked && tryBake(run, uid, recipe, color);
+  if (!result || !pay(run, bakePrice(run))) return null;
+  run.shop.baked = true;
+  Object.assign(run.bag.find((d) => d.uid === uid), result);
+  return result;
 }

@@ -1,4 +1,4 @@
-"""die, cell, cell_broken, frame_edge, frame_corner, plaque, chisel."""
+"""die, cell, cell_broken, the four special cells, frame_edge, frame_corner, plaque, chisel."""
 import os
 import sys
 
@@ -43,9 +43,9 @@ def die():
 RIM = [(.5, .004, -.2), (.5, .004, -.012), (.491, .012, 0), (.434, .058, 0), (.4245, .054, -.0045), (.42, .05, -.016), (.42, .05, -.126)]
 
 
-def rim_rings(side=6):
+def rim_rings(side=6, section=RIM):
     out = []
-    for k, (half, radius, y) in enumerate(RIM):
+    for k, (half, radius, y) in enumerate(section):
         ring = c.square_ring(half, radius, y, 4, side)
         if k >= 3:
             # Hand-cut lip, never perfectly straight
@@ -79,6 +79,121 @@ def cell():
     rim.make(ao=.75, reach=.22, others=trees[1:])
     floor.make(ao=.95, reach=.2, others=trees[:1])
     c.export('cell')
+
+
+def special_cell(name, floor_mat, height, rim_section=RIM, rim_mats=(), gilt_from=None, side=6, ao=.95):
+    """A cell whose rim meets the plain one along its outline. height(u, v) lifts the floor a hair."""
+    rings = rim_rings(side, rim_section)
+    n = len(rings[0])
+    piece = rim_piece(rings)
+    mats = [0 if gilt_from is None or k // n < gilt_from else 1 for k in range(len(piece[1]))]
+    rim = Build('rim', clay(), *rim_mats).add(piece, mat=mats, sharp=60)
+    verts, faces, uvs = floor_piece()
+    u, v = (np.array([.5, .5]) + verts[:, [0, 2]] / .84 * [1, -1]).T
+    verts[:, 1] += np.clip(height(u, v), -.010, .010)
+    floor = Build('floor', floor_mat).add((verts, faces, uvs), sharp=80)
+    trees = [rim.tree(), floor.tree()]
+    rim.make(ao=.75, reach=.22, others=trees[1:])
+    floor.make(ao=ao, reach=.2, others=trees[:1])
+    c.export(name)
+
+
+def square_grid(n=256):
+    """Texel centres of a floor, v upwards, and their distance to the wall in texture widths."""
+    u, v = np.meshgrid((np.arange(n) + .5) / n, 1 - (np.arange(n) + .5) / n)
+    return u, v, np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+
+
+GILT = (0, '#9a652f'), (.5, '#e0a75f'), (1, '#f7d59c')
+
+
+def gilding(name, n=256, seed=71):
+    """Burnished gold over red bole, rubbed thin here and there."""
+    big, scratch = c.tile_noise(n, 3, 4, .6, seed), c.tile_noise(n, 26, 3, .7, seed + 1, (1, 6))
+    rub = c.smooth(.75, 1.25, c.tile_noise(n, 9, 4, .6, seed + 2)) * .75
+    base = c.mix(c.ramp(.6 + big * .2 + scratch * .1, *GILT), c.rgb('#7d3a26'), rub)
+    return c.material(name, base, c.normal_map(big * .003 + scratch * .0007, 1.), c.orm(.27 + rub * .4 + scratch * .04, .75 - rub * .65))
+
+
+def cell_fragile():
+    """Soft sand combed by the wind, a hollow already forming where the die will sink."""
+    c.reset()
+    n = 256
+    u, v, wall = square_grid(n)
+    p = np.stack([u, v, 0 * u], -1)
+
+    def hollow(u, v):
+        return c.smooth(.10, .44, np.hypot(u - .5, v - .5))
+
+    big = c.noise3(p, 3, 4, seed=5)
+    way = u * .42 + v * .91 + .060 * c.noise3(p, 2.6, 3, seed=2) + .016 * c.noise3(p, 8, 2, seed=3) - .05 * hollow(u, v)
+    wave = (way * 13) % 1
+    # Long windward slope, short lee
+    ripple = np.where(wave < .7, wave / .7, (1 - wave) / .3) * c.smooth(-.9, .1, c.noise3(p, 3.6, 2, seed=4)) * (.35 + .65 * hollow(u, v))
+    grain, coarse = c.tile_noise(n, 90, 2, .9, 81), c.tile_noise(n, 40, 2, .7, 82)
+    dark, light = c.smooth(1.2, 1.5, c.tile_noise(n, 46, 2, .5, 83)), c.smooth(1.2, 1.5, c.tile_noise(n, 46, 2, .5, 84))
+    base = c.ramp(.36 + ripple * .30 + big * .09 + grain * .15 + coarse * .07 + hollow(u, v) * .08, (0, '#85725a'), (.45, '#b8a483'), (.8, '#d6c6a8'), (1, '#efe5d0'))
+    base = c.mix(c.mix(base, c.rgb('#6a5743'), dark * .6), c.rgb('#f6eedb'), light * .6)
+    sand = c.material('sand', base, c.normal_map(ripple * .0105 + grain * .0011 + coarse * .0009 + big * .004, 1., wrap=False), rough=.97)
+    special_cell('cell_fragile', sand, lambda u, v: .016 * hollow(u, v) - .010)
+
+
+def cell_double():
+    """Gilded bevel, and a gilt line on the white floor."""
+    c.reset()
+    n = 256
+    u, v, wall = square_grid(n)
+    wear = c.tile_noise(n, 8, 4, .6, 91)
+    line = c.smooth(.0125, .008, np.abs(wall - .062 + .0015 * wear)) * c.smooth(1.3, .8, wear)
+    big, mid = c.tile_noise(n, 2, 4, .6, 52), c.tile_noise(n, 8, 3, .5, 53)
+    base = c.ramp(.55 + big * .28 + mid * .1, (0, '#d9cfb8'), (.5, '#ebe4d3'), (1, '#f5f0e4'))
+    base = c.mix(base, c.ramp(.6 + wear * .2, *GILT), line)
+    floor = c.material('gilt_floor', base, c.normal_map(glaze_height(n) + line * .0015, 1.), c.orm(.2 + line * .1, line * .5))
+    section = RIM[:3] + [(.470, .030, 0), (.463, .034, -.002), (.4245, .050, -.034), (.42, .05, -.042), (.42, .05, -.126)]
+    special_cell('cell_double', floor, lambda u, v: 0 * u, section, (gilding('gilt'),), 3)
+
+
+def cell_gold():
+    """Floor laid with leaves of beaten gold that overlap a little, a thread of red bole showing here and there."""
+    c.reset()
+    n = 256
+    u, v, wall = square_grid(n)
+    gen = np.random.default_rng(14)
+    p = np.stack([u, v, 0 * u], -1)
+    wob = .007 * c.noise3(p, 9, 3, seed=2)
+    tone, edge, gap, lean = np.zeros((n, n)), np.full((n, n), 9.), np.ones((n, n)), np.zeros((n, n))
+    for k in gen.permutation(9):
+        x0, y0, t = (k % 3 + .5) / 3 + gen.uniform(-.012, .012), (k // 3 + .5) / 3 + gen.uniform(-.012, .012), gen.uniform(-.06, .06)
+        x, y = (u - x0) * np.cos(t) - (v - y0) * np.sin(t), (u - x0) * np.sin(t) + (v - y0) * np.cos(t)
+        d = np.maximum(np.abs(x), np.abs(y)) + wob - .176
+        on = d < 0
+        tone, edge, gap = np.where(on, gen.uniform(-1, 1), tone), np.where(on, -d, np.minimum(edge, np.maximum(d, 0) + .004)), np.where(on, 0, gap)
+        lean = np.where(on, x * gen.normal(0, .07) + y * gen.normal(0, .07), lean)
+    big, fine = c.noise3(p, 4, 4, seed=3), c.tile_noise(n, 34, 3, .7, 95)
+    crease = c.smooth(.045, .0, np.abs(c.noise3(p, 6, 4, .6, seed=6))) * c.smooth(-.2, .6, c.noise3(p, 3, 2, seed=8))
+    crack = np.clip(gap * .8 + c.smooth(1.0, 1.25, c.noise3(p, 12, 4, .6, seed=7)), 0, 1)
+    base = c.ramp(.56 + tone * .10 + big * .13 + fine * .06 - crease * .10, (0, '#b26f30'), (.5, '#e6aa56'), (1, '#fde0a0'))
+    base = c.mix(base, base * .55, c.smooth(.008, .001, edge) * .9)
+    base = c.mix(base, c.rgb('#9a4c32'), crack * .75)
+    leaf = c.material('gold_leaf', base, c.normal_map(crease * -.0020 + big * .007 + fine * .0004 + lean, 1., wrap=False),
+                      c.orm(np.clip(.27 + tone * .05 + crease * .1 + crack * .4, 0, 1), .78 - crack * .7))
+    special_cell('cell_gold', leaf, lambda u, v: 0 * u)
+
+
+def cell_glaze():
+    """A pool of white enamel, thick against the walls. Neutral, because the game multiplies it by a colour."""
+    c.reset()
+    n = 256
+    u, v, wall = square_grid(n)
+    p = np.stack([u, v, 0 * u], -1)
+    round_ = 1 - (np.clip(np.abs(u - .5) * 2, 0, 1) ** 5 + np.clip(np.abs(v - .5) * 2, 0, 1) ** 5) ** .2
+    flow = c.noise3(p + .08 * c.noise3(p, 3, 2, seed=1)[..., None], 3.4, 3, seed=2)
+    deep = c.smooth(.30, .0, round_)
+    bubble = c.smooth(1.15, 1.4, c.tile_noise(n, 34, 2, .5, 97)) * c.smooth(.25, .05, round_)
+    tone = .965 - deep * .20 + flow * .035 * (1 - deep) - bubble * .10
+    pool = .020 * np.exp(-round_ / .10) + .006 * flow * c.smooth(0, .2, round_)
+    enamel = c.material('enamel', np.repeat(tone[..., None], 3, -1), c.normal_map(pool, 1., wrap=False), rough=.07)
+    special_cell('cell_glaze', enamel, lambda u, v: .010 * np.exp(-np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) / .03), ao=.8)
 
 
 def clip(poly, point, normal):
@@ -281,7 +396,7 @@ def chisel():
 
 
 if __name__ == '__main__':
-    models = (die, cell, cell_broken, frame_edge, frame_corner, plaque, chisel)
+    models = (die, cell, cell_broken, cell_fragile, cell_double, cell_gold, cell_glaze, frame_edge, frame_corner, plaque, chisel)
     wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for f in models:
         if not wanted or f.__name__ in wanted:

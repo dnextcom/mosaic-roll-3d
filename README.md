@@ -10,11 +10,14 @@ npm run sim       # simulaciones de equilibrio
 npm run build     # versión final en dist/
 ```
 
-- `src/core`: reglas puras, sin interfaz. Todos los números están en `catalog.js`.
-- `src/scene`: escena 3D (Three.js). `src/ui`: marcadores y menús.
-- `assets/blender`: scripts que generan los modelos. `BLENDER=blender assets/blender/build.sh` los rehace.
-- `assets/tiles`: dibujos de los azulejos. `node assets/tiles/build.mjs` los rehace.
-- `scripts/`: partidas automáticas en Chromium contra el puerto 8090.
+- `src/core`: reglas puras, sin interfaz. Todos los números están en `catalog.js`. `project.js` aplica los dados únicos y las casillas especiales, `scoring.js` puntúa, `kiln.js` es el horno, `run.js` la partida y `progress.js` lo que se desbloquea.
+- `src/scene`: escena 3D (Three.js). `src/ui`: marcadores, horno, catálogo y menús.
+- `src/sim`: bots y simulaciones para equilibrar bolsas y niveles.
+- `assets/README.md`: contrato de modelos y dibujos. `assets/blender` genera los modelos (`BLENDER=blender assets/blender/build.sh`) y `assets/tiles` los azulejos (`node assets/tiles/build.mjs`).
+- `scripts/`: partidas automáticas en Chromium contra el puerto 8090. `touch.mjs` recorre el juego con toques y `run.mjs` juega varias rondas (`BAG=relics LEVEL=5 ROUNDS=6`).
+- `test/fixtures/legacy-plays.json`: jugadas puntuadas por el juego original, del que vienen azulejos, dados únicos, recetas, bolsas y niveles. Si un cambio las rompe, esas piezas han dejado de hacer lo mismo.
+
+Con `?todo` en la dirección se abren todas las bolsas y niveles para probarlos, sin guardar lo que se gane.
 
 Android, con Java 21 y el SDK instalados: `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.
 

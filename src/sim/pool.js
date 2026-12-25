@@ -1,10 +1,11 @@
 import { Worker } from 'node:worker_threads';
 
 // Runs every job on a few workers and returns the results in the order of the jobs, so output is reproducible
-export function runJobs(jobs, { workers = 2, onProgress = () => {} } = {}) {
+export function runJobs(jobs, { workers = 3, onProgress = () => {} } = {}) {
   return new Promise((resolve, reject) => {
     const results = Array(jobs.length);
-    let next = 0; let done = 0;
+    let next = 0;
+    let done = 0;
     if (!jobs.length) resolve(results);
     for (let w = 0; w < Math.min(workers, jobs.length); w++) {
       const worker = new Worker(new URL('./worker.js', import.meta.url));
