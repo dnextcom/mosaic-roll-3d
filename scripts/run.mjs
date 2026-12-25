@@ -11,9 +11,11 @@ const goal = Number(process.env.ROUNDS ?? 6);
 const options = { bag: process.env.BAG ?? 'classic', difficulty: Number(process.env.LEVEL ?? 0) };
 
 const ready = async () => {
+  const duel = await page.$('.duel button');
+  if (duel) await duel.click();
   await page.waitForTimeout(150);
   await page.waitForFunction(() => window.bescuit.place !== 'title', null, { polling: 100 });
-  await page.waitForFunction(() => { const b = window.bescuit; if (!b.pointer.enabled) b.clock.speed = 6; return b.pointer.enabled; }, null, { polling: 100 });
+  await page.waitForFunction(() => { const b = window.bescuit; document.querySelector('.duel button')?.click(); if (!b.pointer.enabled) b.clock.speed = 6; return b.pointer.enabled; }, null, { polling: 100 });
 };
 const sceneMatches = () => page.evaluate(async () => {
   const { run, table } = window.bescuit;
@@ -29,6 +31,7 @@ await page.evaluate(([o, seed]) => { const b = window.bescuit; b.run = b.game.cr
 await ready();
 let reloaded = false;
 for (let guard = 0; guard < 90; guard++) {
+  if (await page.$('.duel')) await page.click('.duel button');
   const { phase, round, turn } = await page.evaluate(() => window.bescuit.run);
   if (phase === 'lost' || phase === 'won' || round > goal) { console.log(`end: ${phase}, round ${round}`); break; }
   if (phase === 'play') {

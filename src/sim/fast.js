@@ -456,8 +456,7 @@ export class Scorer {
         const down = cell >= cols && cell < size - cols && this.sameNumber(cell - cols, cell + cols);
         if (!across && !down) continue;
         this.write(cell, V[across ? cell - 1 : cell - cols]);
-        points += (across ? 12 : 0) + (down ? 12 : 0);
-        mult += (across ? 0.15 : 0) + (down ? 0.15 : 0);
+        points += (across ? 20 : 0) + (down ? 20 : 0);
       }
     }
     this.points = points;
@@ -527,7 +526,7 @@ export class Scorer {
       }
     }
     let mult = 1;
-    let numbers = 0; let columns = 0; let columnsTimes = 0; let pairs = 0; let straights = 0; let straightTimes = 0;
+    let numbers = 0; let columnsTimes = 0; let pairs = 0; let straights = 0; let straightTimes = 0;
     let colors = 0; let monoTimes = 0; let rainbowTimes = 0; let withStained = 0; let mended = 0;
     for (let l = 0; l < lines.length; l++) {
       const line = lines[l];
@@ -538,7 +537,7 @@ export class Scorer {
         const times = numberEchoes ? 1 + bitCount(numberEchoes & dice) : 1;
         points += worth[id] * times;
         numbers++;
-        if (!line.row) { columns++; columnsTimes += times; }
+        if (!line.row) columnsTimes += times;
         if (id === PAIR) pairs++;
         else if (id >= STRAIGHT) { straights++; straightTimes += times; }
         mended |= dice;
@@ -575,27 +574,27 @@ export class Scorer {
         case MIDAS: points += 6 * chiselled; break;
         case ACES: points += 5 * this.count(1, 1); break;
         case SIXES: points += 4 * this.count(6, 6); break;
-        case FOURFOLD: if (fresh >= 4) { points += 12; mult += 0.15; } break;
+        case FOURFOLD: if (fresh >= 4) points += 20; break;
         case LOW_RELIEF: mult += 0.1 * this.count(1, 3); break;
-        case COLONNADE: points += 6 * columnsTimes; mult += 0.08 * columns; break;
+        case COLONNADE: points += 12 * columnsTimes; break;
         case ACANTHUS: points += 18 * straightTimes; break;
         case DOUBLE_PAIR: if (pairs > 1) points += 10 * pairs; break;
         case CORNERS: {
           let n = 0;
           for (const i of layout.corners) if (S[i] && !(S[i] & GREY)) n++;
-          points += 5 * n; mult += 0.07 * n;
+          points += 10 * n;
           break;
         }
         case GLAZED_STEPS: mult += 0.15 * straights; break;
         case SUN: points += 4 * this.painted(SAFFRON); if (this.dice >= 3) gold += 2; break;
-        case GARDEN: { const n = this.painted(EMERALD); points += 2 * n; mult += 0.12 * n; break; }
+        case GARDEN: mult += 0.15 * this.painted(EMERALD); break;
         case LIVING_CLAY: {
           points += 6 * this.painted(CLAY);
           let n = 0;
           for (let i = 0; i < size; i++) {
             if (S[i] && !(S[i] & GREY) && M[i] & CLAY && greyBits & layout.nearBits[i]) n += X[i] ? 2 : 1;
           }
-          points += 4 * n; mult += 0.08 * n;
+          points += 8 * n;
           break;
         }
         case FRIEZE: mult += 0.25 * monoTimes; break;
@@ -604,7 +603,7 @@ export class Scorer {
         case BASALT: mult += 0.08 * bitCount(greyBits); break;
         case SYMMETRY: if (pairs > 1) mult += 0.15 + 0.15 * pairs; break;
         case CHISEL_DUST: mult += 0.22 * chiselled; break;
-        case ACE_SQUARE: { const n = this.aceSquares(); if (n) { points += 25 * n; mult *= 1.5 ** n; } break; }
+        case ACE_SQUARE: mult *= 1.75 ** this.aceSquares(); break;
         case ALHAMBRA: if (panel) mult *= 1.75; break;
         case FILIGREE: if (this.allLow()) mult *= 2; break;
         case STAINED_GLASS: mult += 0.2 * withStained; break;

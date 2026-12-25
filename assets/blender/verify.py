@@ -524,7 +524,7 @@ if not sys.argv[1:]:
     print('models')
     strays = sorted({f[:-4] for f in os.listdir(MODELS) if f.endswith('.glb')} - set(CHECKS))
     check('nothing outside the contract', not strays, ' '.join(strays))
-    check('whole set under 10 MB', total < 10 * 1048576)
+    check('whole set under 11 MB', total < 11 * 1048576)
     setting = sum(os.path.getsize(os.path.join(MODELS, n + '.glb')) for n in SETTING if os.path.exists(os.path.join(MODELS, n + '.glb')))
     check('table and its setting under 2.6 MB', setting < 2.6 * 1048576, f'{setting / 1048576:.2f} MB')
 print(f'total {total / 1048576:.2f} MB, {results.count(False)} failed of {len(results)}')

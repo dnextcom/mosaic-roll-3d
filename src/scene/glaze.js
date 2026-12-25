@@ -123,14 +123,55 @@ function border(ctx, tones) {
   ctx.restore();
 }
 
-// tones: one, or several that share the pip out
-function pip(ctx, x, y, r, tones, { crystal, rim }) {
-  if (crystal) {
-    // Bismuth grows in square steps
-    [['#7fc4bd', 1.02], ['#c9789a', 0.68], ['#ecd27a', 0.36]].forEach(([tone, k]) => {
+// Never grey: two loops without end, in the gap that no number uses
+function endless(ctx, y, scale = 1) {
+  const path = () => {
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      const k = (0.15 * scale) / (1 + Math.sin(a) ** 2);
+      ctx.lineTo(0.5 + k * Math.cos(a), y + k * 1.15 * Math.sin(a) * Math.cos(a));
+    }
+    ctx.closePath();
+  };
+  for (const [tone, width] of [[DARK, 0.07], ['#fffaf0', 0.04]]) {
+    path();
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = width * scale;
+    ctx.stroke();
+  }
+}
+
+// The corners of a joker, like the ones of a playing card
+function anyNumber(ctx, inner) {
+  ctx.font = '600 100px "Source Serif 4", Georgia, serif';
+  ctx.textAlign = ctx.textBaseline = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = CREAM;
+  const far = 0.4 - inner * 0.75;
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    ctx.save();
+    ctx.translate(0.5 + x * far, 0.5 + y * far);
+    ctx.scale(0.0029, 0.0029);
+    ctx.fillText('?', 0, 6);
+    ctx.restore();
+  }
+}
+
+// tones: one, or several that share the pip out. twice: its points count double, so there are two. coin: it gives gold
+function pip(ctx, x, y, r, tones, { twice, coin: gold, rim }) {
+  if (twice) {
+    const d = r * 0.52;
+    for (const side of [-1, 1]) pip(ctx, x + side * d, y + side * d, r * 0.84, tones, { coin: gold, rim: rim ?? DARK });
+    return;
+  }
+  if (gold) {
+    for (const [tone, k] of [['#7a4f12', 1.24], [GILT, 1.1], ['#a87820', 0.72], ['#f0c766', 0.58]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, r * k, 0, Math.PI * 2);
       ctx.fillStyle = tone;
-      ctx.fillRect(x - r * k, y - r * k, 2 * r * k, 2 * r * k);
-    });
+      ctx.fill();
+    }
     return;
   }
   const slice = (Math.PI * 2) / tones.length;
@@ -163,11 +204,11 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
   let rim = mixed ? DARK : null;
   if (grey) rim = '#5d5850';
   else {
-    if (baked.eternal) frame(ctx, 0.045 + inner, '#fffaf0', 0.034);
-    if (baked.gild) { frame(ctx, 0.09 + inner, GILT, 0.03); ink = GILT; rim = DARK; }
+    if (baked.gild) frame(ctx, 0.05 + inner, GILT, 0.034);
     if (wild) {
-      star(ctx, 0.47 - inner);
-      ctx.fillStyle = baked.gild ? GILT : CREAM;
+      anyNumber(ctx, inner);
+      star(ctx, 0.415 - inner);
+      ctx.fillStyle = CREAM;
       ctx.fill();
       ctx.strokeStyle = DARK;
       ctx.lineWidth = 0.016;
@@ -178,11 +219,12 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
   }
   if (baked.numberEcho) border(ctx, [DARK]);
   if (baked.colorEcho) border(ctx, COLORS.map((c) => GLAZE[c].body));
-  const r = pipRadius(value) * (wild && !grey ? 0.86 : 1);
+  if (baked.eternal && !grey) for (const y of [0.125, 0.875]) endless(ctx, y + Math.sign(0.5 - y) * inner * 0.8, inner ? 0.8 : 1);
+  const r = pipRadius(value) * (wild && !grey ? 0.8 : 1);
   const fired = grey && greyPips(colors, value);
   pipSpots(value).forEach(([px, py], i) => {
-    const near = (v) => (wild && !grey ? 0.5 + (v - 0.5) * 0.74 : v);
-    pip(ctx, near(px), near(py), r, fired ? fired[i] : [ink], { crystal: baked.double && !grey, rim });
+    const near = (v) => (wild && !grey ? 0.5 + (v - 0.5) * 0.66 : v);
+    pip(ctx, near(px), near(py), r, fired ? fired[i] : [ink], { twice: baked.double, coin: baked.gild && !grey, rim });
   });
   ctx.restore();
 }
@@ -344,8 +386,57 @@ function drawFigure(ctx, id, value, extra, ink) {
       ctx.closePath();
       outlined(GLAZE[color].body);
     }
+  } else if (AROUND[id]) {
+    letters(ctx, String(value), 104, ink, 64, 62);
+    AROUND[id](ctx, outlined);
   } else letters(ctx, String(value), String(value).length > 1 ? 98 : 140, ink);
 }
+
+const wedge = (ctx, x, y, angle, size = 15) => {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  polygon(ctx, [[size * 0.8, 0], [-size * 0.6, -size], [-size * 0.6, size]]);
+  ctx.restore();
+};
+const tablet = (ctx, x, y, size) => { ctx.beginPath(); ctx.roundRect(x - size / 2, y - size / 2, size, size, size / 5); };
+// What some of them do to the dice beside them, told around their number
+const AROUND = {
+  // Its number goes to the whole row, or up and down its column
+  matrix: (ctx, draw) => { for (const [x, a] of [[14, Math.PI], [114, 0]]) { wedge(ctx, x, 64, a, 19); draw('#e9b84c'); } },
+  steps: (ctx, draw) => { for (const [y, a] of [[11, -Math.PI / 2], [117, Math.PI / 2]]) { wedge(ctx, 64, y, a, 14); draw('#e9b84c'); } },
+  // Every colour, along the diagonals
+  glass: (ctx, draw) => COLORS.forEach((color, i) => { const [x, y] = [[16, 16], [112, 16], [112, 112], [16, 112]][i]; tablet(ctx, x, y, 25); draw(GLAZE[color].body); }),
+  // The grey copies it leaves
+  bud: (ctx, draw) => { for (const x of [13, 115]) { tablet(ctx, x, 64, 25); draw(BISCUIT); } },
+  // A flame at every side
+  kiln: (ctx, draw) => {
+    for (const [x, y] of [[64, 14], [116, 66], [64, 118], [12, 66]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 15);
+      ctx.bezierCurveTo(x + 14, y - 2, x + 11, y + 11, x, y + 11);
+      ctx.bezierCurveTo(x - 11, y + 11, x - 14, y - 2, x, y - 15);
+      draw('#f08a2c');
+    }
+  },
+  compass: (ctx, draw) => { for (const [x, y, a] of [[64, 13, -1], [115, 64, 0], [64, 115, 1], [13, 64, 2]]) { wedge(ctx, x, y, (a * Math.PI) / 2, 13); draw('#e9b84c'); } },
+  // Two arrows that go round
+  invert: (ctx) => {
+    for (const from of [-0.3, 0.7]) {
+      for (const [tone, width] of [['rgba(255,248,230,.85)', 15], ['#2f5f9e', 9]]) {
+        ctx.beginPath();
+        ctx.arc(64, 64, 54, (from - 0.3) * Math.PI, (from + 0.3) * Math.PI);
+        ctx.strokeStyle = ctx.fillStyle = tone;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        const a = (from + 0.32) * Math.PI;
+        wedge(ctx, 64 + 54 * Math.cos(a), 64 + 54 * Math.sin(a), a + Math.PI / 2, width * 1.35);
+        ctx.fill();
+      }
+    }
+  },
+  bridge: (ctx, draw) => { for (const x of [14, 114]) for (const y of [55, 74]) { ctx.beginPath(); ctx.rect(x - 12, y - 4, 24, 8); draw('#e9b84c'); } },
+};
 
 // Unique dice carry figures instead of pips, over bodies that come dressed from Blender
 export function figure(id, value, extra, light) {

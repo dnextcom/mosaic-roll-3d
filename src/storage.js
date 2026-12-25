@@ -7,7 +7,7 @@ const QUALITY = 'bescuit.quality';
 // The game had another name for a while, and fewer things to remember about a run
 const OLD_RUN = 'biscuit.run.3';
 const OLD_PROGRESS = 'biscuit.progress';
-const ADDED = { bossColor: null, nextColor: null, pastBosses: [], asleep: [], marks: {}, dry: 0 };
+const ADDED = { bossColor: null, nextColor: null, pastBosses: [], asleep: [], marks: {}, special: null };
 
 export function saveRun(run) {
   if (run && run.phase !== 'lost') localStorage.setItem(RUN, JSON.stringify(run));

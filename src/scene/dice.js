@@ -63,7 +63,7 @@ export class Die extends THREE.Group {
     this.add(body);
     this.plates = SIDE_OF_FACE.map((side) => {
       const material = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54).rotateX(-Math.PI / 2), material);
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2), material);
       plate.position.copy(NORMALS[side]).multiplyScalar(0.512);
       plate.quaternion.copy(FIGURE_TURN[side]);
       this.add(plate);

@@ -25,7 +25,7 @@ describe('guardado', () => {
     assert.equal(storage.loadRun(), null);
   });
   test('las partidas de cuando el juego se llamaba de otra forma se pueden seguir jugando', () => {
-    const { marks, pastBosses, asleep, dry, bossColor, nextColor, ...old } = game.createRun(3);
+    const { marks, pastBosses, asleep, special, bossColor, nextColor, ...old } = game.createRun(3);
     old.nextBoss = 'short';
     box.set('biscuit.run.3', JSON.stringify(old));
     const run = storage.loadRun();

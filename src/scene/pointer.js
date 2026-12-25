@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 
 const DRAG_AT = 7;
+// Milliseconds that a finger has to stay for a thing to tell what it is
+const HOLD = 420;
 
 // One finger input for every view. Each view lists what can be touched as
-// { point, reach, tap, drag: { start, move, end } }, so targets are as big as a fingertip
+// { point, reach, tap, info, drag: { start, move, end } }, so targets are as big as a fingertip
 export class Pointer {
   constructor(stage) {
     this.stage = stage;
@@ -41,13 +43,16 @@ export class Pointer {
     const target = this.hit(e.clientX, e.clientY);
     this.held = { id: e.pointerId, target, x: e.clientX, y: e.clientY, dragging: false };
     this.stage.canvas.setPointerCapture(e.pointerId);
+    if (target?.info) this.held.timer = setTimeout(() => { this.held.told = true; target.info(); }, HOLD);
   }
 
   move(e) {
     const { held } = this;
+    if (held?.told) return;
     if (!held || held.id !== e.pointerId || !held.target?.drag) return;
     if (!held.dragging && Math.hypot(e.clientX - held.x, e.clientY - held.y) > DRAG_AT) {
       held.dragging = true;
+      clearTimeout(held.timer);
       held.target.drag.start?.();
     }
     if (held.dragging) held.target.drag.move(e.clientX, e.clientY);
@@ -57,6 +62,8 @@ export class Pointer {
     const { held } = this;
     if (!held || held.id !== e.pointerId) return;
     this.held = null;
+    clearTimeout(held.timer);
+    if (held.told) return;
     if (held.dragging) held.target.drag.end(e.clientX, e.clientY, cancelled);
     else if (!cancelled) held.target ? held.target.tap?.() : this.onIdleTap();
   }

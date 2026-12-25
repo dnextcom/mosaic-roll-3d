@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMBOS, levelRules } from '../core/catalog.js';
+import { COMBOS, TILES, levelRules } from '../core/catalog.js';
 import { model } from './assets.js';
 import { Die } from './dice.js';
 import { still } from './painter.js';
@@ -43,7 +43,7 @@ export class Shop {
     this.openNiche(0);
     this.view = {
       corners: [V(AT.x - 2.6, 0, OWNED_Z + 0.6), V(AT.x + 2.6, 0, OWNED_Z + 0.6), V(AT.x - 2.6, 5.75, AT.z - 0.6), V(AT.x + 2.6, 5.75, AT.z - 0.6)],
-      pitch: 0.5, top: 66, bottom: 140, side: 5,
+      pitch: 0.5, top: 66, bottom: 148, side: 5,
     };
   }
 
@@ -72,8 +72,8 @@ export class Shop {
   stock(run) {
     for (const { object } of this.items.values()) object.removeFromParent();
     this.items.clear();
-    // Shut until the player is in front of it, once for each die
-    const behind = run.shop.special ? `${run.round} ${run.shop.special.id}` : null;
+    // The first time that a die is there, its shutters open in front of the player
+    const behind = run.shop.special?.id ?? null;
     if (behind !== this.behind) { this.behind = behind; this.openNiche(0); }
     for (const offer of this.offers(run)) {
       const { p, q } = this.anchor(offer.spot);
@@ -200,7 +200,7 @@ export class Shop {
     // At the foot of each one, so that it can still be seen
     const under = (name, y, z) => this.anchor(name).p.add(V(0, y, z));
     return [
-      { point: under('special_0', -0.05, 0.6), text: 'Dado único. No hay todos los días' },
+      { point: under('special_0', -0.05, 0.6), text: 'Dado único. Llega uno después de cada jefe' },
       { point: under('tile_1', -0.62, 0.35), text: 'Azulejos. Ayudan en cada jugada' },
       { point: under('combo_1', -0.6, 0.45), text: 'Mejoras. Tus combos suman más' },
       { point: V(AT.x, 0, OWNED_Z + 0.75), text: 'Lo tuyo. Tócalo si quieres venderlo' },
@@ -211,6 +211,7 @@ export class Shop {
     return [...this.items.values()].map((item) => ({
       point: this.tagPoint(item), price: item.offer.price, poor: run.gold < item.offer.price,
       name: item.offer.kind === 'combo' ? COMBOS[item.offer.id].name : null,
+      rarity: item.offer.kind === 'tile' ? TILES[item.offer.id].rarity : null,
     }));
   }
 }

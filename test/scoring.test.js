@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { scoreBoard } from '../src/core/scoring.js';
-import { ALL_COLORS } from '../src/core/catalog.js';
+import { ALL_COLORS, TILES } from '../src/core/catalog.js';
 
 const COLORS = { b: 'cobalt', c: 'clay', e: 'emerald', s: 'saffron', m: 'marble' };
 
@@ -187,7 +187,26 @@ describe('azulejos', () => {
     assert.ok(last.mult > first.mult);
     assert.deepEqual(last.steps.filter((s) => s.type === 'tile').map((s) => s.uid), [100, 101]);
   });
-  test('Filigrana menuda dobla cuando en el tablero solo hay 1, 2 y 3', () => {
+  test('cada azulejo da puntos o porcentaje, no las dos cosas', () => {
+    // Boards where nearly every one of them has something to say
+    const boards = [
+      board('1b 1c 1e', '1s 1c 3b'), board('1c 2c 3c*', '1s 2e 3e'), board('2c 2e* 3s', '2c 2e 3s', '5b 5b 1s'), board('6s 6s 6s', '3e 2e 1e', '3c 3c* 1b'),
+      board('6c 6c 6c', '3e 2e 1e', '3b 3b 3b'),
+    ];
+    for (const id of Object.keys(TILES)) {
+      const gives = new Set();
+      for (const b of boards) {
+        for (const step of scoreBoard(b, { ...tiles(id), chiselled: 2 }).steps.filter((s) => s.type === 'tile')) for (const what of ['points', 'mult', 'times']) if (step[what]) gives.add(what);
+      }
+      assert.ok(gives.size <= 1, `${id}: ${[...gives]}`);
+    }
+  });
+  test('Puente da puntos al unir dos iguales', () => {
+    const r = scoreBoard(put(board('4b . 4c', '. . .'), 1, unique('bridge', 1)));
+    const step = r.steps.find((s) => s.id === 'bridge');
+    assert.ok(step.points > 0 && !step.mult);
+  });
+  test('Uno, dos y tres dobla cuando en el tablero solo hay 1, 2 y 3', () => {
     near(scoreBoard(board('1b . 3c', '. . .'), tiles('filigree')).mult, 2);
     near(scoreBoard(board('1b . 4c', '. . .'), tiles('filigree')).mult, 1);
     near(scoreBoard(board('1b . 3c', '. 6e* .'), tiles('filigree')).mult, 1);
@@ -223,8 +242,7 @@ describe('jefes', () => {
 // Random plays scored by the engine of the game these pieces come from, with its unique dice, recipes, tiles
 // and special cells. It leaves out what works differently here on purpose: Eco cromático now counts before the
 // tiles that multiply, Estrella nazarí no longer accepts a plain full line as its number combo, a Mercader
-// showing a 1 is not an ace, and Brote, Pico, Eco numérico, Esmalte vivo, Filigrana menuda, Bisel de
-// esquina and Columnata have been balanced
+// showing a 1 is not an ace, and Brote, Pico, Puente, Eco numérico and some tiles have been balanced or made simpler
 describe('fidelidad con el juego original', () => {
   const plays = JSON.parse(readFileSync(new URL('./fixtures/legacy-plays.json', import.meta.url)));
   test(`${plays.length} jugadas puntúan lo mismo`, () => {

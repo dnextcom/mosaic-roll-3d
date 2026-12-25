@@ -1,4 +1,5 @@
-import { COMBOS, FINAL_ROUND, bossText, comboRound, comboText, comboValue, percent } from '../core/catalog.js';
+import { BOSSES, COMBOS, FINAL_ROUND, bossText, comboRound, comboText, comboValue, percent } from '../core/catalog.js';
+import { bossUrl } from '../scene/assets.js';
 import { h, icon, num } from './dom.js';
 import { comboPicture } from './pictures.js';
 
@@ -37,11 +38,11 @@ export class Hud {
     this.count(score, 'score', run.score);
     this.top.replaceChildren(
       h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')),
-      h('div.goal', {},
+      h(`div.goal${run.boss ? '.boss' : ''}`, {}, run.boss && h('img', { src: bossUrl(run.boss), alt: '' }),
         h('div.goal-line', {}, score, h('span', {}, ` / ${num(run.target)}`)),
         h('div.bar', {}, h('i', { style: `width:${Math.min(100, (run.score / run.target) * 100)}%` })),
         h('small', {}, `Ronda ${run.round}${run.round <= FINAL_ROUND ? ` de ${FINAL_ROUND}` : ''}`),
-        run.boss && h('small.boss', {}, bossText(run.boss, run.bossColor))),
+        run.boss && h('small.rule', {}, bossText(run.boss, run.bossColor))),
       this.gold(run),
     );
     this.bottom.classList.remove('panel');
@@ -99,7 +100,8 @@ export class Hud {
     this.closeTip();
     this.bottom.classList.toggle('panel', Boolean(extra));
     this.sum = this.button = null;
-    this.top.replaceChildren(onMenu ? h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')) : h('span'), h('h1', {}, title), run ? this.gold(run) : h('span'));
+    const tools = run && h('div.tools', {}, h('button.round-button', { onclick: onMenu, 'aria-label': 'Menú' }, icon('menu')), h('button.round-button', { onclick: () => this.combos(run), 'aria-label': 'Combos' }, icon('list')));
+    this.top.replaceChildren(tools ?? h('span'), h('h1', {}, title), run ? this.gold(run) : h('span'));
     this.bottom.replaceChildren(...[extra, h('div.row', {}, buttons)].filter(Boolean));
   }
 
@@ -129,15 +131,15 @@ export class Hud {
       .filter((id) => comboRound(id) <= Math.max(run.round, FINAL_ROUND))
       .map((id) => h(`tr${comboRound(id) > run.round ? '.later' : ''}`, {},
         h('td.pic', {}, comboPicture(id, 17)),
-        h('td', {}, COMBOS[id].name, h('small', {}, comboRound(id) > run.round ? `Desde la ronda ${comboRound(id)}` : run.levels[id] > 1 && `Nivel ${run.levels[id]}`)),
+        h('td', {}, COMBOS[id].name, h('small', {}, COMBOS[id].text), comboRound(id) > run.round ? h('small.when', {}, `Desde la ronda ${comboRound(id)}`) : run.levels[id] > 1 && h('small.when', {}, `Nivel ${run.levels[id]}`)),
         h('td.value', {}, comboText(id, comboValue(id, run.levels[id])))));
-    this.sheet({ title: 'Combos', text: 'Dados pegados en fila o columna. Las escaleras, en orden.', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
+    this.sheet({ title: 'Combos', note: 'Cuentan los dados pegados, en fila o en columna', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
   }
 
   // A small card next to the thing that was touched. Any other touch closes it
-  tip({ x, y, gap = 40 }, { title, text, note, action }) {
+  tip({ x, y, gap = 40 }, { title, label, text, body, note, action }) {
     const card = h('section.tip', { role: 'dialog', 'aria-label': title },
-      h('h2', {}, title), text && h('p', {}, text), note && h('p.note', {}, note),
+      h('h2', {}, title), label, text && h('p', {}, text), body, note && h('p.note', {}, note),
       action && h('button.main', { disabled: Boolean(action.disabled), onclick: () => { this.close(); action.run(); } }, action.label));
     this.over.replaceChildren(card);
     const { offsetWidth: w, offsetHeight: height } = card;
@@ -149,6 +151,30 @@ export class Hud {
     // Its point looks at what was touched
     card.classList.add(over ? 'above' : 'below');
     card.style.setProperty('--point', `${Math.min(w - 26, Math.max(26, x - left))}px`);
+  }
+
+  // Nobody should start a round without knowing what its boss does
+  boss(run) {
+    return new Promise((resolve) => {
+      const { name } = BOSSES[run.boss];
+      const go = () => { veil.remove(); resolve(); };
+      const veil = h('div.duel', { onclick: go, role: 'dialog', 'aria-label': name },
+        h('small', {}, 'Llega un jefe'), h('img', { src: bossUrl(run.boss), alt: '' }), h('h2', {}, name), h('p', {}, bossText(run.boss, run.bossColor)), h('button.main.fire', { onclick: (e) => { e.stopPropagation(); go(); } }, 'A por él'));
+      this.over.replaceChildren(veil);
+    });
+  }
+
+  // The end of a run. won: with petals and everything
+  ending({ won, title, text, figures, news = [], actions }) {
+    this.clear();
+    const petals = won ? Array.from({ length: 26 }, (_, i) => h('i', { style: `left:${(i * 37) % 100}%;--turn:${(i % 5) * 70 - 140}deg;--sway:${(i % 7) * 12 - 36}px;animation-delay:${((i * 53) % 40) / 10}s;animation-duration:${4 + (i % 4)}s;background:${['#c2357a', '#e2a22f', '#d4588f', '#f4ead6', '#a8432a'][i % 5]}` })) : [];
+    this.over.replaceChildren(h(`section.ending${won ? '.won' : ''}`, { role: 'dialog', 'aria-label': title },
+      won && h('div.petals', { 'aria-hidden': 'true' }, petals),
+      h('header', {}, h('h1', {}, title), text && h('p', {}, text)),
+      h('div.close', {},
+        news.map(({ picture, name, text: what }) => h('div.news', {}, picture, h('p', {}, h('small', {}, what), name))),
+        h('div.figures', {}, figures.map(([value, name]) => h('div', {}, h('b', {}, value), h('small', {}, name)))),
+        h('div.stack', {}, actions.map((a) => this.choice(a))))));
   }
 
   closeTip() { this.over.querySelector('.tip')?.remove(); }

@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
 import { replaced } from '../src/core/kiln.js';
-import { ALL_COLORS, BAGS, BOSSES, CELLS, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelChanges, levelRules } from '../src/core/catalog.js';
+import { ALL_COLORS, BAGS, BOSSES, CELLS, CHISEL, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelChanges, levelRules } from '../src/core/catalog.js';
 
 const start = (seed = 1, options) => game.createRun(seed, options);
 const own = (run, ...ids) => ids.forEach((id) => run.tiles.push({ uid: 900 + run.tiles.length, id }));
@@ -73,14 +73,14 @@ describe('niveles de dificultad', () => {
     const target = (bag, difficulty) => start(1, { bag, difficulty }).target;
     assert.ok(Math.abs(target('classic', 5) - target('classic', 0) * 1.15) <= 2.5);
     for (const bag of ['saffron', 'even', 'relics']) assert.equal(target(bag, 5), target(bag, 4));
-    assert.ok(levelChanges('classic', 5).some((text) => text.startsWith('Objetivos +15%')));
-    assert.ok(levelChanges('classic', 4).some((text) => text.startsWith('Objetivos +32%')));
-    assert.ok(levelChanges('even', 5).some((text) => text.startsWith('Objetivos +32%')));
+    assert.ok(levelChanges('classic', 5).some((text) => text.startsWith('Los objetivos piden un 15% más')));
+    assert.ok(levelChanges('classic', 4).some((text) => text.startsWith('Los objetivos piden un 32% más')));
+    assert.ok(levelChanges('even', 5).some((text) => text.startsWith('Los objetivos piden un 32% más')));
   });
   test('los cambios de un nivel incluyen los anteriores, con un solo aumento de objetivos', () => {
     assert.deepEqual(levelChanges('classic', 0), ['Reglas normales']);
     assert.equal(levelChanges('classic', 3).length, 3);
-    for (let level = 1; level < 6; level++) assert.equal(levelChanges('relics', level).filter((text) => text.startsWith('Objetivos')).length, 1);
+    for (let level = 1; level < 6; level++) assert.equal(levelChanges('relics', level).filter((text) => text.startsWith('Los objetivos')).length, 1);
   });
   test('desde el segundo hay casillas especiales y nunca en un hueco roto', () => {
     const count = (run) => run.board.mods.filter(Boolean).length;
@@ -212,7 +212,16 @@ describe('cincel', () => {
     assert.equal(run.board.cells[0], null);
     assert.equal(game.chisel(run, 1), false);
   });
-  test('se puede mejorar en la tienda y con el Cincel de Hefesto', () => {
+  test('se puede mejorar dos veces, y la segunda cuesta el triple', () => {
+    const run = start();
+    toShop(run);
+    run.gold = 100;
+    const prices = [];
+    while (game.toolOffer(run)) { prices.push(game.toolOffer(run).price); game.buyTool(run); }
+    assert.equal(prices.length, 2);
+    assert.equal(prices[1], prices[0] * 3);
+  });
+  test('se puede mejorar en la tienda y con el azulejo Segundo cincel', () => {
     const run = start();
     toShop(run);
     run.gold = 50;
@@ -352,7 +361,7 @@ describe('turno extra', () => {
     const run = inShop(8);
     assert.equal(game.toolOffer(run).id, 'chisel');
     fullChisel(run);
-    assert.equal(run.chisel, game.CHISEL_MAX);
+    assert.equal(run.chisel, CHISEL.most);
     assert.equal(game.toolOffer(run).id, 'turn');
   });
   test('sale en la tienda de antes de la ronda 9, no antes', () => {
@@ -445,8 +454,8 @@ describe('jefes', () => {
   test('El eclipse anuncia su color', () => {
     const run = against('eclipse', { color: 'clay' });
     assert.equal(run.bossColor, 'clay');
-    assert.equal(bossText('eclipse', 'clay'), 'Los dados rojos cuentan como grises');
-    assert.equal(bossText('eclipse'), 'Los dados de un color cuentan como grises');
+    assert.equal(bossText('eclipse', 'clay'), 'Los dados rojos no suman, como si fueran grises');
+    assert.equal(bossText('eclipse'), 'Los dados de un color no suman, como si fueran grises');
   });
   test('La mano corta reparte un dado menos', () => {
     assert.equal(against('few').hand.length, STAGES[1].hand - 1);
@@ -543,34 +552,36 @@ describe('tienda', () => {
     assert.ok(game.buyCombo(run, 0));
     assert.equal(run.levels[id], 2);
   });
-  test('un dado único aparece pocas veces, y cambiar la tienda no lo trae', () => {
-    let seen = 0;
-    let visits = 0;
-    for (let seed = 1; seed <= 60; seed++) {
+  test('el dado único llega al superar a un jefe y espera hasta el siguiente', () => {
+    for (let seed = 1; seed <= 15; seed++) {
       const run = start(seed);
-      for (let round = 0; round < 6; round++) {
+      const seen = [];
+      for (let round = 1; round <= 13; round++) {
         toShop(run);
-        const { special } = run.shop;
-        visits++;
-        if (special) seen++;
+        seen.push(run.shop.special?.id ?? null);
         run.gold = 50;
+        const before = structuredClone(run.shop.special);
         game.refreshShop(run);
-        assert.deepEqual(run.shop.special, special);
+        assert.deepEqual(run.shop.special, before);
         game.nextRound(run);
       }
+      assert.deepEqual(seen.slice(0, 3), [null, null, null]);
+      assert.ok(seen[3] && seen[7] && seen[11]);
+      for (const [from, to] of [[3, 7], [7, 11], [11, 13]]) assert.equal(new Set(seen.slice(from, to)).size, 1);
+      assert.notEqual(seen[3], seen[7]);
+      assert.notEqual(seen[7], seen[11]);
     }
-    assert.ok(seen / visits > 0.25 && seen / visits < 0.5, `${seen} de ${visits}`);
   });
-  test('nunca faltan más de cuatro visitas seguidas', () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const run = start(seed);
-      let dry = 0;
-      for (let round = 0; round < 12; round++) {
-        toShop(run);
-        dry = run.shop.special ? 0 : dry + 1;
-        assert.ok(dry <= 4);
-        game.nextRound(run);
-      }
+  test('al comprarlo no hay otro hasta el siguiente jefe', () => {
+    const run = start();
+    for (let round = 1; round <= 8; round++) {
+      toShop(run);
+      run.gold = 50;
+      if (round === 4) assert.ok(game.buySpecial(run));
+      if (round >= 4 && round < 8) assert.equal(game.buySpecial(run), false);
+      if (round > 4 && round < 8) assert.equal(run.shop.special, null);
+      if (round === 8) assert.ok(run.shop.special);
+      else game.nextRound(run);
     }
   });
   test('un dado único comprado va a la bandeja y no se vuelve a ofrecer', () => {

@@ -89,6 +89,9 @@ export const sound = {
   chime: () => { tone(1174, 0.13, 1.1); tone(1760, 0.07, 0.9); tone(2349, 0.05, 0.7); },
   fire: () => { const f = hiss(300, 0.6, 0.5, 1.6, 'lowpass', 0.5); f?.frequency.linearRampToValueAtTime(1100, ctx.currentTime + 0.9); },
   win: () => [0, 4, 7, 12].forEach((n, i) => setTimeout(() => tone(293.7 * 2 ** (n / 12), 0.17, 0.9, 'triangle'), i * 95)),
+  // A drum and a low note that does not settle
+  boss: () => { [0, 0.28].forEach((t) => setTimeout(() => { tone(62, 0.5, 0.7, 'sine', 0.004); hiss(160, 1, 0.3, 0.25, 'lowpass'); }, t * 1000)); setTimeout(() => { tone(146.8, 0.13, 1.6, 'triangle', 0.05); tone(155.6, 0.1, 1.6, 'triangle', 0.05); }, 520); },
+  fanfare: () => [[0, 0], [4, 130], [7, 260], [12, 390], [7, 560], [12, 690], [16, 820]].forEach(([n, t]) => setTimeout(() => { tone(293.7 * 2 ** (n / 12), 0.17, 1.1, 'triangle'); tone(587.4 * 2 ** (n / 12), 0.06, 0.8); }, t)),
   lose: () => [7, 5, 1, 0].forEach((n, i) => setTimeout(() => tone(196 * 2 ** (n / 12), 0.17, 0.8, 'triangle'), i * 170)),
   no: () => tone(150, 0.13, 0.12, 'triangle'),
 };

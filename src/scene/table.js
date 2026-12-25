@@ -415,7 +415,7 @@ export class Table {
   }
 
   targets() {
-    const { run: getRun, place, pickUp, chisel, explain, showCell, showTile, showSpecial, moveTile } = this.actions;
+    const { run: getRun, place, pickUp, chisel, explain, showCell, showTile, showDie, moveTile } = this.actions;
     const run = getRun();
     const list = [];
     for (const [uid, { point, source, cell }] of this.homes(run)) {
@@ -426,11 +426,9 @@ export class Table {
         tap: () => {
           if (cell !== undefined && this.selected !== null && this.selected !== uid) return place(this.selected, cell);
           if (cell !== undefined) return pickUp(uid);
-          const again = this.selected === uid;
-          this.select(again ? null : uid);
-          if (die.special && !again) showSpecial(uid, point);
-          return undefined;
+          return this.select(this.selected === uid ? null : uid);
         },
+        info: () => showDie(source, point),
         drag: {
           start: () => {
             this.carried = die;
@@ -460,11 +458,12 @@ export class Table {
       list.push({
         point: this.cellPoint(i), reach: 0.5 * this.layout.scale,
         tap: () => {
-          if (c) return isGrey(c) ? chisel(i) : explain('eternal');
+          if (c) return isGrey(c) ? chisel(i) : showDie(c, this.cellPoint(i));
           if (this.selected !== null) return place(this.selected, i);
           this.disarm();
           return run.board.mods[i] && showCell(run.board.mods[i], this.cellPoint(i));
         },
+        info: () => (c ? showDie(c, this.cellPoint(i)) : run.board.mods[i] && showCell(run.board.mods[i], this.cellPoint(i))),
       });
     });
     if (this.chisel && this.armed === null) {

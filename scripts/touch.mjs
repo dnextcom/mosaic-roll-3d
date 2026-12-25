@@ -173,7 +173,7 @@ for (const name of ['tile_0', 'combo_1', 'special_0', 'chisel_0']) {
 await page.waitForTimeout(800);
 check('and close once it is sold', await state(() => window.bescuit.shop.opened === 0));
 await tap(await spot('niche'));
-check('touching them says that there is none', (await page.locator('.hint').innerText()).includes('no hay dado único'));
+check('touching them says when the next one comes', (await page.locator('.hint').innerText()).includes('tras el jefe'));
 const tag = await page.locator('.tag').first().boundingBox();
 await tap({ x: tag.x + tag.width / 2, y: tag.y + tag.height / 2 });
 check('touching a price opens its card', await page.locator('.tip').isVisible());
@@ -233,9 +233,10 @@ await state(() => {
 });
 await page.waitForTimeout(1500);
 await tap(await spot('special', 0));
-check('touching a unique die explains it', await page.locator('.tip').isVisible());
+check('touching a unique die only picks it up', await page.locator('.tip').count() === 0 && await state(() => window.bescuit.table.selected === 700));
 await tap(await spot('cell', 2));
 await page.waitForTimeout(1200);
+await state(() => window.bescuit.hud.closeTip());
 check('Ascua wakes up only the grey die beside it', (await greys()).join() === 'true,false');
 await tap(await spot('cell', 2));
 await page.waitForTimeout(900);
@@ -253,15 +254,55 @@ await tap(await spot('cell', 1));
 await ready();
 check('the second touch breaks the die', await state(() => window.bescuit.run.board.cells[1] === null));
 
+// ---- Information ----
+
+const hold = async ({ x, y }) => {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await page.waitForTimeout(800);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(500);
+};
+await state(() => { const { run, table } = window.bescuit; run.hand[2].baked = { double: 1 }; run.bag.find((d) => d.uid === run.hand[2].uid).baked = { double: 1 }; table.select(null); table.settle(run); });
+await hold(await spot('die', 3));
+check('keeping the finger on a die tells what it is', (await page.locator('.tip h2').innerText()).startsWith('Dado '));
+await state(() => window.bescuit.hud.closeTip());
+await tap(await spot('die', 2));
+check('touching it only picks it up', await page.locator('.tip').count() === 0);
+await hold(await spot('die', 2));
+check('an improved die tells what it does', (await page.locator('.tip').innerText()).includes('Puntos dobles'));
+await state(() => { window.bescuit.hud.closeTip(); window.bescuit.table.select(null); });
+
+// ---- Bosses ----
+
+await state(() => { const b = window.bescuit; const run = b.game.createRun(4); Object.assign(run, { round: 3, phase: 'shop', nextBoss: 'toll' }); b.game.nextRound(run); b.run = run; b.resume(); });
+await page.waitForSelector('.duel');
+check('a boss is announced with its rule', (await page.locator('.duel').innerText()).includes('Pagas 1 de oro'));
+await page.waitForTimeout(1200);
+await tapOn('.duel button');
+await ready();
+check('and stays in sight', await page.locator('.goal.boss .rule').isVisible());
+await state(() => { const { run } = window.bescuit; run.target = 0; });
+await tapOn('.bottom .main');
+await page.waitForSelector('.sheet .main');
+await page.waitForTimeout(600);
+await tapOn('.sheet .main');
+await ready();
+check('beating it brings a unique die to the shop', await state(() => Boolean(window.bescuit.run.shop.special)));
+await tapOn('.tools button:last-child');
+check('combos can be seen from the shop', await page.locator('.sheet tr').count() === 9);
+await tap({ x: 8, y: height - 8 });
+await state(() => { const b = window.bescuit; b.game.nextRound(b.run); b.resume(); });
+await ready();
+
 // ---- Winning opens the next bag and level, and it stays open ----
 
 await state(() => { const { run } = window.bescuit; run.round = 16; run.target = 1; run.boss = null; });
 await tap(await spot('die', 0));
 await tap(await spot('cell', 5));
 await tapOn('.bottom .main');
-await page.waitForSelector('.screen h1');
-await page.waitForTimeout(800);
-const news = await page.locator('.screen').innerText();
+await page.waitForSelector('.ending');
+await ready();
+const news = await page.locator('.ending').innerText();
 check('winning announces the new bag and the new level', news.includes('Bolsa amarilla') && news.includes('Esmalte de cobre'));
 await page.screenshot({ path: '.shots/touch-win.png' });
 await page.goto(url);

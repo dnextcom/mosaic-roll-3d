@@ -106,7 +106,7 @@ export function project(board, eclipse = null) {
         around.includes(a) && around.includes(b) && cells[a]?.numeric && cells[b]?.numeric && cells[a].value === cells[b].value);
       if (across.length) {
         setNumber(die, cells[across[0][0]].value);
-        add('bridge', [cell, ...across.flat()], { points: 12 * across.length, mult: 0.15 * across.length });
+        add('bridge', [cell, ...across.flat()], { points: 20 * across.length });
       }
     }
   }

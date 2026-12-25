@@ -76,7 +76,7 @@ export class Kiln {
     this.inside = null;
     this.view = {
       corners: [V(AT.x - 2.6, 0, ROW_Z + 0.7), V(AT.x + 2.6, 0, ROW_Z + 0.7), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
-      pitch: 0.6, top: 70, bottom: 312, side: 8,
+      pitch: 0.6, top: 70, bottom: 322, side: 8,
     };
     for (const die of this.dice.values()) die.remove();
     this.dice.clear();
@@ -111,6 +111,7 @@ export class Kiln {
       return {
         point: inside ? this.slotPoint() : this.dicePoint(i), reach: 0.44,
         tap: () => this.toggle(uid),
+        info: () => this.actions.showDie(run.bag.find((d) => d.uid === uid), inside ? this.slotPoint() : this.dicePoint(i)),
         drag: {
           start: () => { die.userData.move = null; this.sound.lift?.(); },
           move: (x, y) => {

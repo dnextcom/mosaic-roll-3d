@@ -1,6 +1,6 @@
 import {
-  ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, EXTRA_TURN, FACES, FINAL_ROUND, GOLD,
-  KILN_DICE, KILN_WORKED, LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_CHANCE, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
+  ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, CHISEL, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, EXTRA_TURN, FACES, FINAL_ROUND, GOLD,
+  KILN_DICE, KILN_WORKED, LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
   comboPrice, comboRound, levelRules, tileRules,
 } from './catalog.js';
 import { enchant } from './kiln.js';
@@ -27,7 +27,7 @@ export function createRun(seed, { bag = 'classic', difficulty = 0 } = {}) {
   const run = {
     seed, rng: seed | 0, nextUid: 1, bagId: bag, difficulty, phase: 'play', round: 0, best: 0,
     gold: 0, bag: [], specials: [], tiles: [], levels: {}, uses: {}, chisel: 1, extraTurns: 0,
-    boss: null, bossColor: null, nextBoss: null, nextColor: null, pastBosses: [], asleep: [], marks: {}, dry: 0, shop: null, grew: false,
+    boss: null, bossColor: null, nextBoss: null, nextColor: null, pastBosses: [], asleep: [], marks: {}, special: null, shop: null, grew: false,
   };
   for (const id of Object.keys(COMBOS)) { run.levels[id] = 1; run.uses[id] = 0; }
   const { colors, relics } = BAGS[bag];
@@ -247,16 +247,17 @@ export function chisel(run, cell) {
 // ---- Shop ----
 
 function openShop(run, kept) {
-  // Unique dice are rare, but the wait never gets too long
-  const found = random(run) < SPECIAL_CHANCE[Math.min(run.dry ?? 0, SPECIAL_CHANCE.length - 1)];
-  run.dry = found ? 0 : (run.dry ?? 0) + 1;
-  const free = Object.keys(SPECIALS).filter((id) => !run.specials.some((s) => s.id === id));
+  // A unique die comes after each boss, and waits in the shop until it is bought or the next one arrives
+  if (run.round % ROUNDS_PER_STAGE === 0) {
+    const free = Object.keys(SPECIALS).filter((id) => id !== run.special && !run.specials.some((s) => s.id === id));
+    run.special = pick(run, free);
+  }
   run.shop = {
     refreshPrice: 2,
     recipes: shuffle(run, Object.keys(RECIPES)).slice(0, levelRules(run.difficulty).recipes),
     dice: kilnDice(run, kept),
     baked: false,
-    special: found ? { id: pick(run, free), price: SPECIAL_PRICE, sold: false } : null,
+    special: run.special ? { id: run.special, price: SPECIAL_PRICE, sold: false } : null,
   };
   stockShop(run);
 }
@@ -344,6 +345,7 @@ export function buySpecial(run) {
   const offer = run.shop?.special;
   if (!offer || offer.sold || run.specials.length >= levelRules(run.difficulty).specials || !pay(run, offer.price)) return false;
   offer.sold = true;
+  run.special = null;
   addSpecial(run, offer.id);
   return true;
 }
@@ -358,11 +360,10 @@ export function sellSpecial(run, uid) {
   return true;
 }
 
-export const CHISEL_MAX = 3;
 
 // What hangs from the hook of the shop: the chisel until it is as good as it gets, then the extra turn, then nothing
 export function toolOffer(run) {
-  if (run.chisel < CHISEL_MAX) return { id: 'chisel', price: 2 + 4 * run.chisel };
+  if (run.chisel < CHISEL.most) return { id: 'chisel', price: CHISEL.price * CHISEL.growth ** (run.chisel - 1) };
   if (!run.extraTurns && run.round + 1 >= EXTRA_TURN.from) return { id: 'turn', price: EXTRA_TURN.price };
   return null;
 }
