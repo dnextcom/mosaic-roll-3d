@@ -501,6 +501,7 @@ SETTING = {
     'mat_1': (frugal(mat(1.35), 512), 1500), 'mat_2': (frugal(mat(2.55), 512), 1500), 'saucer': (frugal(saucer, 256), 900), 'cloth': (frugal(cloth, 256), 1200),
     'lemons': (frugal(standing(1.6, .5, 1.1), 512), 4500), 'jug': (frugal(standing(1.1, 1.49, 1.51), 256), 2200),
     'olives': (frugal(standing(.9, .12, .4), 256), 2600), 'branch': (frugal(standing(2.6, .05, .35), 256), 2600),
+    'hourglass': (standing(.6, .98, 1.02), 3500),
     'shells': (frugal(standing(.9, .05, .35), 256), 1800),
 }
 CHECKS |= SETTING

@@ -531,7 +531,42 @@ def shells():
     c.export('shells')
 
 
-MODELS = {'lemons': lemons, 'jug': jug, 'olives': olives, 'branch': branch, 'shells': shells}
+# ---------- hourglass ----------
+
+def hourglass():
+    """Stands at 0, one unit tall. The glass is a material of its own, that the game makes see-through."""
+    c.reset()
+    wb, wh, _ = c.wood(256, ('#5a3a22', '#8f653c', '#b98d58'), seed=711, bands=5, cracks=.4, wander=.6)
+    wood = c.material('hourglass_wood', wb, c.normal_map(wh, 1.), rough=.5)
+    brass = c.material('hourglass_brass', color=c.rgb('#c79a45'), rough=.3, metal=.9)
+    grain = c.tile_noise(128, 40, 2, .8, 712)
+    sand = c.material('hourglass_sand', c.ramp(.5 + grain * .3, (0, '#c08a3c'), (1, '#efc983')), rough=.95)
+    glass = c.material('hourglass_glass', color=c.rgb('#cfe4ea'), rough=.05)
+    b = Build('hourglass', wood, brass, sand)
+    cap = [(0, 0), (.285, 0), (.30, .015), (.30, .045), (.275, .06), (.255, .07), (.25, .095), (0, .095)]
+    for low in (0, .905):
+        prof = cap if low == 0 else [(r, .095 - y) for r, y in cap[::-1]]
+        b.add(c.lathe(prof, 28, (2, 1.5)), move(0, low, 0), sharp=40)
+        b.add(c.lathe([(0, 0), (.185, 0), (.19, .012), (.185, .026), (0, .026)], 24), move(0, .092 if low == 0 else .882, 0), mat=1, sharp=50)
+    post = [(.026, 0), (.032, .06), (.022, .12), (.030, .30), (.036, .40), (.030, .50), (.022, .68), (.032, .74), (.026, .80)]
+    for k in range(3):
+        a = np.radians(40 + 120 * k)
+        b.add(c.lathe(post, 9, (.4, 1)), move(np.sin(a) * .235, .10, np.cos(a) * .235), sharp=60, tint=.92)
+    # What is left above, the thread and the heap below
+    b.add(c.lathe([(0, .515), (.02, .53), (.07, .58), (.122, .64), (.135, .68), (.06, .662), (0, .655)], 20, (2, 2)), mat=2, sharp=70)
+    b.add(c.tube([(0, .53, 0), (0, .30, 0)], .009, 5), mat=2)
+    b.add(c.lathe([(0, .121), (.142, .121), (.146, .16), (.10, .215), (.04, .28), (0, .30)], 20, (2, 2)), mat=2, sharp=70)
+    b.make(ao=.5, reach=.2, rays=32)
+    bulb = Build('hourglass_glass', glass)
+    side = [(.150, .118), (.166, .17), (.160, .27), (.120, .37), (.060, .45), (.024, .50), (.060, .55), (.120, .63), (.160, .73), (.166, .83), (.150, .882)]
+    r, y = np.array(side).T
+    t = np.linspace(0, len(side) - 1, 25)
+    bulb.add(c.lathe(list(zip(np.interp(t, range(len(side)), r), np.interp(t, range(len(side)), y))), 24), sharp=80)
+    bulb.make()
+    c.export('hourglass')
+
+
+MODELS = {'hourglass': hourglass, 'lemons': lemons, 'jug': jug, 'olives': olives, 'branch': branch, 'shells': shells}
 
 if __name__ == '__main__':
     for name in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else MODELS:

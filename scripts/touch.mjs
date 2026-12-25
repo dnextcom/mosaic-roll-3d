@@ -268,6 +268,7 @@ await page.goto(url);
 await page.waitForSelector('.screen button');
 await page.waitForTimeout(800);
 await tapOn('.screen button:has-text("Partida nueva")');
+await page.waitForFunction(() => window.bescuit.place === 'bags');
 await ready();
 check('after closing the game the second bag is still open', await page.locator('.tag.shut').count() === 2);
 await page.screenshot({ path: '.shots/touch-bags.png' });

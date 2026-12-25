@@ -134,7 +134,7 @@ if (shoppers.length) {
     return known.get(key);
   };
   const items = new Map();
-  const names = { tile: TILES, unique: SPECIALS, recipe: RECIPES, combo: COMBOS, chisel: { chisel: {} } };
+  const names = { tile: TILES, unique: SPECIALS, recipe: RECIPES, combo: COMBOS, tool: { chisel: {}, turn: {} } };
   for (const [kind, ids] of Object.entries(names)) for (const id of Object.keys(ids)) items.set(`${kind}:${id}`, { kind, id, offered: 0, buys: 0, gains: [], rounds: [], won: [], expected: [] });
   for (const r of shoppers) {
     const seen = new Set();

@@ -16,7 +16,7 @@ import { Shop } from './scene/shop.js';
 import { Stage } from './scene/stage.js';
 import { Table } from './scene/table.js';
 import { Die } from './scene/dice.js';
-import { Plaque, buildFloor, buildPatio, haloOf, shard } from './scene/props.js';
+import { Plaque, buildFloor, buildHourglass, buildPatio, haloOf, shard } from './scene/props.js';
 import { vineShade } from './scene/terrace.js';
 import { clock, wait } from './scene/tween.js';
 import { isSeen, loadProgress, loadQuality, loadRun, markSeen, saveProgress, saveQuality, saveRun } from './storage.js';
@@ -505,7 +505,8 @@ function buy(offer) {
     tile: () => game.buyTile(run, offer.index),
     combo: () => game.buyCombo(run, offer.index),
     special: () => game.buySpecial(run),
-    chisel: () => game.buyChisel(run),
+    chisel: () => game.buyTool(run),
+    turn: () => game.buyTool(run),
   }[offer.kind]();
   if (!done) return sound.no();
   sound.coin();
@@ -528,6 +529,7 @@ function showOffer(offer, point) {
     },
     special: () => ({ title: SPECIALS[offer.id].name, text: SPECIALS[offer.id].text, note: 'Un uso por ronda', full: run.specials.length >= room.specials }),
     chisel: () => ({ title: 'Cincel', text: 'Un uso más por ronda' }),
+    turn: () => ({ title: 'Reloj de arena', text: 'Un turno más en cada ronda, para toda la partida' }),
   }[offer.kind]();
   hud.tip(near(point), {
     title: info.title, text: info.text,
@@ -681,7 +683,7 @@ async function boot() {
     explain: (what) => !run.lesson && hud.hint({ chisel: 'Toca un dado gris para romperlo', eternal: 'Esmalte eterno: sigue puntuando' }[what]),
     showCell, showTile, showSpecial, moveTile,
   };
-  shop.actions = { run: () => run, showOffer, showTile, showSpecial, moveTile, showNiche: () => hud.hint('Hoy no hay dado único'), comboGain: (id) => comboText(id, COMBOS[id].step), chiselPrice: (r) => (r.chisel >= game.CHISEL_MAX ? null : game.chiselPrice(r)) };
+  shop.actions = { run: () => run, showOffer, showTile, showSpecial, moveTile, showNiche: () => hud.hint('Hoy no hay dado único'), comboGain: (id) => comboText(id, COMBOS[id].step), toolOffer: game.toolOffer };
   kiln.actions = { run: () => run, changed: kilnHud };
   bags.actions = { pickBag, pickLevel };
   pointer.targets = () => ({ table, shop, kiln, bags }[place]?.targets() ?? []);
@@ -715,7 +717,7 @@ async function getReady() {
   for (const die of [ghost, fired]) die.wear({ colors: [] }, { grey: true });
   ghost.setGhost();
   const plaques = [...Object.keys(TILES).map((id) => new Plaque({ uid: 0, id })), ...Object.keys(COMBOS).map((id) => new Plaque({ uid: 0, id, gain: comboText(id, COMBOS[id].step) }))];
-  await stage.painter.prepare([...allModels().map((m) => m.clone()), ...dice, ghost, fired, ...plaques, haloOf(1, 1), shard('#8d8880'), table.marker(), vineShade()]);
+  await stage.painter.prepare([...allModels().map((m) => m.clone()), ...dice, ghost, fired, ...plaques, haloOf(1, 1), shard('#8d8880'), table.marker(), vineShade(), buildHourglass()]);
   [...dice, ghost, fired].forEach((die) => die.remove());
 }
 

@@ -103,17 +103,24 @@ function frame(ctx, inset, color, width) {
   ctx.stroke();
 }
 
-// Waves in two opposite corners: the die is heard once more
-function waves(ctx, corners, colors) {
-  ctx.lineWidth = 0.034;
-  for (const [x, y] of corners) {
-    colors.forEach((color, i) => {
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      ctx.arc(x, y, 0.105 + i * 0.05, 0, Math.PI * 2);
-      ctx.stroke();
+// Border of a die that is heard once more: black for its numbers, of every colour for its colours
+const BORDER = 0.095;
+function border(ctx, tones) {
+  const long = 1 / tones.length;
+  ctx.save();
+  ctx.translate(0.5, 0.5);
+  for (let side = 0; side < 4; side++) {
+    ctx.rotate(Math.PI / 2);
+    tones.forEach((tone, i) => {
+      ctx.fillStyle = tone;
+      // They overlap a little so that nothing shows between them
+      ctx.fillRect(-0.5 + i * long, -0.5, long + 0.004, BORDER);
     });
   }
+  ctx.strokeStyle = CREAM;
+  ctx.lineWidth = 0.014;
+  ctx.strokeRect(BORDER - 0.5, BORDER - 0.5, 1 - 2 * BORDER, 1 - 2 * BORDER);
+  ctx.restore();
 }
 
 // tones: one, or several that share the pip out
@@ -149,15 +156,17 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
   if (grey) { ctx.fillStyle = BISCUIT; ctx.fillRect(0, 0, 1, 1); } else paintBody(ctx, colors);
   ctx.drawImage(stains(seed), 0, 0, 1, 1);
 
+  // An echo has the edge for itself, and the rest makes room
+  const inner = baked.numberEcho || baked.colorEcho ? 0.075 : 0;
   const mixed = colors.length > 1;
   let ink = mixed ? CREAM : GLAZE[colors[0]].pip;
   let rim = mixed ? DARK : null;
   if (grey) rim = '#5d5850';
   else {
-    if (baked.eternal) frame(ctx, 0.045, '#fffaf0', 0.034);
-    if (baked.gild) { frame(ctx, 0.09, GILT, 0.03); ink = GILT; rim = DARK; }
+    if (baked.eternal) frame(ctx, 0.045 + inner, '#fffaf0', 0.034);
+    if (baked.gild) { frame(ctx, 0.09 + inner, GILT, 0.03); ink = GILT; rim = DARK; }
     if (wild) {
-      star(ctx, 0.47);
+      star(ctx, 0.47 - inner);
       ctx.fillStyle = baked.gild ? GILT : CREAM;
       ctx.fill();
       ctx.strokeStyle = DARK;
@@ -167,8 +176,8 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
       rim = null;
     }
   }
-  if (baked.numberEcho) waves(ctx, [[0, 0], [1, 1]], Array(2).fill(grey ? '#57534d' : CREAM));
-  if (baked.colorEcho && !grey) waves(ctx, [[1, 0], [0, 1]], ['#5f8fd0', '#e0ab45', '#cf6a4c']);
+  if (baked.numberEcho) border(ctx, [DARK]);
+  if (baked.colorEcho) border(ctx, COLORS.map((c) => GLAZE[c].body));
   const r = pipRadius(value) * (wild && !grey ? 0.86 : 1);
   const fired = grey && greyPips(colors, value);
   pipSpots(value).forEach(([px, py], i) => {

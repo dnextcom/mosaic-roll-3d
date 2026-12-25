@@ -109,6 +109,12 @@ export function buildChisel() {
   return chisel.add(blade, handle);
 }
 
+export function buildHourglass() {
+  const hourglass = model('hourglass');
+  hourglass.traverse((o) => { if (o.isMesh && o.material.name === 'hourglass_glass') Object.assign(o.material, { transparent: true, opacity: 0.32, depthWrite: false }); });
+  return hourglass;
+}
+
 const comboArt = new Map();
 // Combo upgrades show the combo itself, dice side by side as they have to be played, and what they add
 function comboTexture(id, gain) {

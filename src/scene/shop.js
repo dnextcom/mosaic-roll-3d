@@ -3,7 +3,7 @@ import { COMBOS, levelRules } from '../core/catalog.js';
 import { model } from './assets.js';
 import { Die } from './dice.js';
 import { still } from './painter.js';
-import { Plaque, buildChisel, fuse, haloOf, scrap } from './props.js';
+import { Plaque, buildChisel, buildHourglass, fuse, haloOf, scrap } from './props.js';
 import { plaqueTarget } from './table.js';
 import { SLOT, buildRack, place } from './terrace.js';
 import { ease, loop, moveTo, tween } from './tween.js';
@@ -14,7 +14,7 @@ const AT = V(-3.1, 0, -9.4);
 // What you already own waits on the edge of the table, in front of the shop. The dice go behind, or they would hide the rack
 const OWNED_Z = -5.1;
 const DICE_Z = -6.2;
-const SIZE = { tile: 1.35, combo: 1.15, special: 0.84, chisel: 0.8 };
+const SIZE = { tile: 1.35, combo: 1.15, special: 0.84, chisel: 0.8, turn: 1.3 };
 const OWNED = { tile: 0.88, special: 0.78 };
 const CHISEL = 1.6;
 
@@ -54,12 +54,12 @@ export class Shop {
 
   offers(run) {
     const { tiles, combos, special } = run.shop;
-    const chisel = this.actions.chiselPrice(run);
+    const tool = this.actions.toolOffer(run);
     return [
       ...tiles.map((o, i) => ({ ...o, kind: 'tile', index: i, spot: `tile_${i}` })),
       ...combos.map((o, i) => ({ ...o, kind: 'combo', index: i, spot: `combo_${i}` })),
       special && { ...special, kind: 'special', index: 0, spot: 'special_0' },
-      { id: 'chisel', kind: 'chisel', index: 0, spot: 'chisel_0', price: chisel, sold: chisel === null },
+      tool && { ...tool, kind: tool.id, index: 0, spot: 'chisel_0' },
     ].filter((offer) => offer && !offer.sold);
   }
 
@@ -82,6 +82,8 @@ export class Shop {
       object.quaternion.copy(q);
       if (offer.kind === 'special') { object.position.y += 0.42; object.quaternion.copy(turn(0.14, 0.5, 0)); }
       if (offer.kind === 'chisel') { object.position.y -= CHISEL * SIZE.chisel; object.quaternion.copy(turn(0, 1.05, 0)); }
+      // It does not hang: it stands under the hook
+      if (offer.kind === 'turn') object.position.set(p.x - 0.08, this.anchor('special_0').p.y, AT.z - 0.36);
       object.scale.setScalar(0.001);
       this.root.add(object);
       moveTo(object, { scale: SIZE[offer.kind] }, 0.35);
@@ -109,6 +111,7 @@ export class Shop {
   build({ kind, id }) {
     if (kind === 'special') return new Die({ uid: -1, special: id });
     if (kind === 'chisel') return new THREE.Group().add(buildChisel());
+    if (kind === 'turn') return new THREE.Group().add(buildHourglass());
     return new Plaque({ uid: -1, id, gain: kind === 'combo' ? this.actions.comboGain(id) : null });
   }
 
@@ -167,6 +170,7 @@ export class Shop {
 
   tagPoint({ object, offer }) {
     if (offer.kind === 'chisel') return object.position.clone().add(V(0, -0.1, 0.1));
+    if (offer.kind === 'turn') return object.position.clone().add(V(0.06, -0.1, 0.4));
     if (offer.kind === 'special') return object.position.clone().add(V(0, -0.5, 0.62));
     // On the lip of the rack, right under the tile
     return V(0, 0.05, offer.kind === 'tile' ? 0.6 : 0.5).multiplyScalar(SIZE[offer.kind]).applyQuaternion(object.quaternion).add(object.position);
@@ -177,7 +181,7 @@ export class Shop {
     // The price can be touched as well as the thing itself
     const list = [...this.items.values()].flatMap((item) => {
       const middle = item.object.position.clone();
-      if (item.offer.kind === 'chisel') middle.y += 0.6;
+      if (['chisel', 'turn'].includes(item.offer.kind)) middle.y += 0.6;
       return [middle, this.tagPoint(item)].map((point) => ({ point, reach: 0.62, tap: () => this.actions.showOffer(item.offer, middle) }));
     });
     if (!this.items.has('special_0')) list.push({ point: this.nichePoint(), reach: 0.8, tap: () => this.actions.showNiche() });

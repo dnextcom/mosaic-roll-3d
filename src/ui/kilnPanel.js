@@ -1,4 +1,5 @@
 import { COLORS, COLOR_NAMES, RECIPES } from '../core/catalog.js';
+import { replaced } from '../core/kiln.js';
 import { paintFace } from '../scene/glaze.js';
 import { GLAZE } from '../scene/palette.js';
 import { h } from './dom.js';
@@ -30,13 +31,17 @@ export function kilnPanel({ run, die, recipe, color, result, onRecipe, onColor }
   else if (!die) body = h('p.ask', {}, 'Toca un dado');
   else if (!result) body = h('p.ask', {}, 'A este dado ya no le hace nada');
   else {
+    const lost = replaced(die, recipe);
+    // Room for the notice
+    const size = lost ? 30 : 36;
     const choose = recipe === 'dye' && result.colors.length === die.colors.length + 1 && result.colors.length < 5;
     body = h('div.change', {},
       choose && h('span', {}, 'Color'),
       choose && h('div.swatches', {}, colorsFor(die).map((c) => h(`button${c === color ? '.on' : ''}`, { 'aria-label': COLOR_NAMES[c], 'aria-pressed': String(c === color), style: `background:${GLAZE[c].body}`, onclick: () => onColor(c) }))),
       !choose && h('span', {}, 'Antes'),
-      !choose && facesOf(die, 36),
-      h('span', {}, 'Después'), facesOf(result, 36));
+      !choose && facesOf(die, size),
+      h('span', {}, 'Después'), facesOf(result, size),
+      lost && h('small.lost', {}, `Sustituye a ${RECIPES[lost].name}`));
   }
   return h('div.kiln', {}, h(`div.recipes${cards.length === 1 ? '.one' : ''}`, {}, cards), h('div.stagebox', {}, body));
 }

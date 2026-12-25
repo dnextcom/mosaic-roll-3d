@@ -27,7 +27,8 @@ class Rehearsal {
       const places = shuffle(rng, [...mods.keys()].filter((c) => !broken.includes(c)));
       shuffle(rng, Object.keys(CELLS)).slice(0, cellCount).forEach((id, k) => { mods[places[k]] = id === 'glaze' ? { id, color: pick(rng, COLORS) } : { id }; });
       const order = shuffle(rng, run.bag.map((d) => d.uid));
-      const turns = Array.from({ length: TURNS - (special === 'short' ? 1 : 0) }, (_, t) => ({
+      // One more than usual, in case the run buys it
+      const turns = Array.from({ length: TURNS + 1 }, (_, t) => ({
         dice: order.slice(t * hand, (t + 1) * hand).map((uid) => ({ uid, face: Math.floor(random(rng) * 6), die: null, piece: null })),
         uniques: Object.fromEntries(Object.keys(SPECIALS).map((id) => [id, pick(rng, SPECIALS[id].faces)])),
       }));
@@ -37,8 +38,8 @@ class Rehearsal {
   }
 
   build() {
-    const { tiles, levels, specials, bag, chisel } = this.run;
-    return { tiles, levels, specials, bag, chisel };
+    const { tiles, levels, specials, bag, chisel, extraTurns = 0 } = this.run;
+    return { tiles, levels, specials, bag, chisel, extraTurns };
   }
 
   // Plays the deals again with what the run has now
@@ -65,7 +66,8 @@ class Rehearsal {
     let chiselled = 0;
     let points = 0;
     let gold = 0;
-    const plan = deal.turns.map((rolls, t) => {
+    const count = TURNS + build.extraTurns - (boss === 'short' ? 1 : 0);
+    const plan = deal.turns.slice(0, count).map((rolls, t) => {
       const pieces = rolls.dice.map((roll) => {
         const die = dice.get(roll.uid);
         // Only the die that a recipe changes has to be made again
@@ -215,7 +217,8 @@ class Shopper {
         buy: (old) => { if (old) game.sellSpecial(run, old.uid); return game.buySpecial(run); }, back: () => game.SPECIAL_RESALE,
       });
     }
-    if (run.chisel < game.CHISEL_MAX) offers.push({ kind: 'chisel', id: 'chisel', price: game.chiselPrice(run), change: () => ({ chisel: run.chisel + 1 }), buy: () => game.buyChisel(run) });
+    const tool = game.toolOffer(run);
+    if (tool) offers.push({ kind: 'tool', ...tool, change: () => (tool.id === 'chisel' ? { chisel: run.chisel + 1 } : { extraTurns: 1 }), buy: () => game.buyTool(run) });
     return offers;
   }
 
@@ -315,7 +318,7 @@ export function goodShop(run, memory, strategy, rng, log, settings = SHOP) {
 // The recipe and its die are any
 export function weakShop(run, memory, rng, log, looks = 2) {
   const shopper = new Shopper(run, memory, () => 1, rng, { rounds: 2 }, log);
-  const weights = { tile: 3, combo: 2, unique: 3, chisel: 1 };
+  const weights = { tile: 3, combo: 2, unique: 3, tool: 1 };
   for (let step = 0; step < 12; step++) {
     const cheapest = [...run.tiles].sort((a, b) => TILES[a.id].price - TILES[b.id].price)[0];
     const offers = shopper.offers();

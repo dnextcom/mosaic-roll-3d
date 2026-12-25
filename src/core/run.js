@@ -1,5 +1,5 @@
 import {
-  ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, FACES, FINAL_ROUND, GOLD,
+  ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, EXTRA_TURN, FACES, FINAL_ROUND, GOLD,
   KILN_DICE, KILN_WORKED, LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_CHANCE, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
   comboPrice, comboRound, levelRules, tileRules,
 } from './catalog.js';
@@ -26,7 +26,7 @@ function addDie(run, color) {
 export function createRun(seed, { bag = 'classic', difficulty = 0 } = {}) {
   const run = {
     seed, rng: seed | 0, nextUid: 1, bagId: bag, difficulty, phase: 'play', round: 0, best: 0,
-    gold: 0, bag: [], specials: [], tiles: [], levels: {}, uses: {}, chisel: 1,
+    gold: 0, bag: [], specials: [], tiles: [], levels: {}, uses: {}, chisel: 1, extraTurns: 0,
     boss: null, bossColor: null, nextBoss: null, nextColor: null, pastBosses: [], asleep: [], marks: {}, dry: 0, shop: null, grew: false,
   };
   for (const id of Object.keys(COMBOS)) { run.levels[id] = 1; run.uses[id] = 0; }
@@ -58,7 +58,7 @@ function startRound(run) {
   run.score = 0;
   run.turn = 1;
   setTarget(run);
-  run.maxTurns = TURNS - (run.boss === 'short' ? 1 : 0);
+  run.maxTurns = TURNS + (run.extraTurns ?? 0) - (run.boss === 'short' ? 1 : 0);
   run.chiselLeft = run.chisel + (tileRules(run.tiles).chisel ?? 0);
   run.chiselled = 0;
   run.handSize = hand - (run.boss === 'few' ? 1 : 0);
@@ -359,11 +359,19 @@ export function sellSpecial(run, uid) {
 }
 
 export const CHISEL_MAX = 3;
-export const chiselPrice = (run) => 2 + 4 * run.chisel;
 
-export function buyChisel(run) {
-  if (run.chisel >= CHISEL_MAX || !pay(run, chiselPrice(run))) return false;
-  run.chisel++;
+// What hangs from the hook of the shop: the chisel until it is as good as it gets, then the extra turn, then nothing
+export function toolOffer(run) {
+  if (run.chisel < CHISEL_MAX) return { id: 'chisel', price: 2 + 4 * run.chisel };
+  if (!run.extraTurns && run.round + 1 >= EXTRA_TURN.from) return { id: 'turn', price: EXTRA_TURN.price };
+  return null;
+}
+
+export function buyTool(run) {
+  const offer = toolOffer(run);
+  if (!offer || !pay(run, offer.price)) return false;
+  if (offer.id === 'chisel') run.chisel++;
+  else run.extraTurns = 1;
   return true;
 }
 

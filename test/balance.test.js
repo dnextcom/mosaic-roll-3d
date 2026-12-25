@@ -25,6 +25,7 @@ function randomPlay(rng) {
     const used = chance(greys);
     const baked = {};
     for (const id of ['double', 'gild', 'eternal', 'numberEcho', 'colorEcho']) if (chance(recipes)) baked[id] = 1;
+    if (baked.numberEcho) delete baked.colorEcho;
     const colors = chance(recipes) ? shuffle(rng, [...ALL_COLORS]).slice(0, pick(rng, [2, 5])) : [pick(rng, palette)];
     const wild = chance(recipes) ? shuffle(rng, [0, 1, 2, 3, 4, 5]).slice(0, pick(rng, [3, 6])).sort() : [];
     const die = { uid, face: upTo(rng, 6) - 1, value: upTo(rng, top), faces: FACES.marble, colors, used, baked, wild };

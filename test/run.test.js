@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
+import { replaced } from '../src/core/kiln.js';
 import { ALL_COLORS, BAGS, BOSSES, CELLS, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelChanges, levelRules } from '../src/core/catalog.js';
 
 const start = (seed = 1, options) => game.createRun(seed, options);
@@ -216,7 +217,7 @@ describe('cincel', () => {
     toShop(run);
     run.gold = 50;
     own(run, 'chisel');
-    assert.ok(game.buyChisel(run));
+    assert.ok(game.buyTool(run));
     game.nextRound(run);
     assert.equal(run.chiselLeft, 3);
   });
@@ -334,6 +335,88 @@ describe('progresión', () => {
     game.nextRound(run);
     assert.equal(run.round, 17);
     assert.ok(run.target > 0);
+  });
+});
+
+describe('turno extra', () => {
+  // In the shop after that round, with gold to spare
+  const inShop = (round, options) => {
+    const run = start(1, options);
+    run.round = round;
+    toShop(run);
+    run.gold = 200;
+    return run;
+  };
+  const fullChisel = (run) => { while (game.toolOffer(run)?.id === 'chisel') assert.ok(game.buyTool(run)); };
+  test('la tienda ofrece primero el cincel, hasta tenerlo al máximo', () => {
+    const run = inShop(8);
+    assert.equal(game.toolOffer(run).id, 'chisel');
+    fullChisel(run);
+    assert.equal(run.chisel, game.CHISEL_MAX);
+    assert.equal(game.toolOffer(run).id, 'turn');
+  });
+  test('sale en la tienda de antes de la ronda 9, no antes', () => {
+    const run = inShop(7);
+    fullChisel(run);
+    assert.equal(game.toolOffer(run), null);
+    assert.equal(game.buyTool(run), false);
+    toShop(Object.assign(run, { phase: 'play' }));
+    game.nextRound(run);
+    toShop(run);
+    assert.equal(run.round, 8);
+    assert.equal(game.toolOffer(run).id, 'turn');
+  });
+  test('se compra una vez, cuesta oro y da un turno más en cada ronda', () => {
+    const run = inShop(8);
+    fullChisel(run);
+    const { price } = game.toolOffer(run);
+    const before = run.gold;
+    assert.ok(game.buyTool(run));
+    assert.equal(run.gold, before - price);
+    assert.equal(game.toolOffer(run), null);
+    for (let round = 9; round < 12; round++) {
+      game.nextRound(run);
+      assert.equal(run.maxTurns, 4);
+      toShop(run);
+    }
+  });
+  test('sin oro no se compra', () => {
+    const run = inShop(8);
+    fullChisel(run);
+    run.gold = 0;
+    assert.equal(game.buyTool(run), false);
+  });
+  test('El reloj de arena quita uno también con él', () => {
+    const run = inShop(8);
+    fullChisel(run);
+    game.buyTool(run);
+    Object.assign(run, { round: 11, nextBoss: 'short' });
+    game.nextRound(run);
+    assert.equal(run.maxTurns, 3);
+  });
+  test('las partidas guardadas de antes siguen con tres turnos', () => {
+    const run = inShop(8);
+    delete run.extraTurns;
+    game.nextRound(run);
+    assert.equal(run.maxTurns, 3);
+  });
+});
+
+describe('tablero', () => {
+  test('crece hasta 4×4 y ahí se queda, también al seguir después de ganar', () => {
+    const run = start();
+    for (const [round, size, hand] of [[1, 6, 4], [5, 9, 4], [9, 12, 5], [13, 16, 6], [17, 16, 6], [25, 16, 6]]) {
+      Object.assign(run, { round: round - 1, phase: 'shop', nextBoss: 'dull' });
+      game.nextRound(run);
+      assert.equal(run.board.cells.length, size, `ronda ${round}`);
+      assert.equal(run.hand.length, hand, `ronda ${round}`);
+    }
+  });
+  test('solo avisa de que crece cuando crece', () => {
+    const run = start();
+    Object.assign(run, { round: 16, phase: 'shop' });
+    game.nextRound(run);
+    assert.equal(run.grew, false);
   });
 });
 
@@ -561,6 +644,25 @@ describe('horno', () => {
     assert.equal(game.bake(run, first(run).uid, other), null);
     const outside = run.bag.find((d) => !run.shop.dice.includes(d.uid));
     assert.equal(game.bake(run, outside.uid, 'double'), null);
+  });
+  test('un dado solo puede llevar un eco: el nuevo sustituye al otro, y se puede volver atrás', () => {
+    const run = withRecipe('colorEcho');
+    const die = first(run);
+    die.baked = { numberEcho: 1, gild: 1 };
+    assert.equal(replaced(die, 'colorEcho'), 'numberEcho');
+    assert.deepEqual(game.bake(run, die.uid, 'colorEcho').baked, { gild: 1, colorEcho: 1 });
+    assert.equal(replaced(die, 'numberEcho'), 'colorEcho');
+    assert.equal(game.tryBake(run, die.uid, 'colorEcho'), null);
+    run.shop.recipes = ['numberEcho'];
+    assert.deepEqual(game.tryBake(run, die.uid, 'numberEcho').baked, { gild: 1, numberEcho: 1 });
+  });
+  test('ninguna otra receta quita nada', () => {
+    const run = ready();
+    const die = first(run);
+    die.baked = { gild: 1, numberEcho: 1 };
+    for (const id of Object.keys(RECIPES)) if (id !== 'colorEcho') assert.equal(replaced(die, id), null, id);
+    run.shop.recipes = ['double'];
+    assert.deepEqual(game.tryBake(run, die.uid, 'double').baked, { gild: 1, numberEcho: 1, double: 1 });
   });
   test('Talla sube o baja 3 todas las caras, entre 1 y 6, una sola vez', () => {
     const run = withRecipe('raise');

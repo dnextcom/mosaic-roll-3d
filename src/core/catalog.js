@@ -57,11 +57,13 @@ export const STAGES = [
   { cols: 3, rows: 3, hand: 4 },
   { cols: 4, rows: 3, hand: 5 },
   { cols: 4, rows: 4, hand: 6 },
-  { cols: 5, rows: 4, hand: 7 },
 ];
 export const ROUNDS_PER_STAGE = 4;
 export const FINAL_ROUND = 16;
 export const TURNS = 3;
+// One more turn per round, sold in the place of the chisel once this one cannot be improved.
+// from: first round that can be played with it
+export const EXTRA_TURN = { price: 20, from: 9 };
 export const COMBO_OFFERS = 3;
 // Dice on the table of the kiln, and how many of them are the most worked ones
 export const KILN_DICE = 6;
