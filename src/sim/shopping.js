@@ -12,7 +12,7 @@ const stageAt = (round) => STAGES[Math.min(STAGES.length - 1, Math.floor((round 
 // ---- Rehearsals ----
 
 // A few rounds played quickly, always with the same dice, to see what a purchase would add to them
-export class Rehearsal {
+class Rehearsal {
   constructor(run, rng, rounds) {
     this.run = run;
     const cellCount = levelRules(run.difficulty).cells;
@@ -119,7 +119,7 @@ export class Rehearsal {
 const only = (liked, others) => (kind, id) => liked[id] ?? liked[kind] ?? others;
 
 // How much each strategy likes a purchase over what it adds in the rehearsals
-export const STRATEGIES = {
+const STRATEGIES = {
   balanced: () => 1,
   pairs: only({
     pair: 3, trio: 1.5, quartet: 1.5, doublePair: 3, symmetry: 3, bridge: 2, matrix: 2, mortar: 1.5, numberEcho: 2,

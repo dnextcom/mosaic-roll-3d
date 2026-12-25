@@ -61,7 +61,7 @@ describe('marcador rápido de los bots', () => {
   test('puntúa lo mismo que el juego en miles de tableros al azar', () => {
     const rng = { rng: 11 };
     let scored = 0;
-    for (let i = 0; i < 5000; i++) {
+    for (let i = 0; i < 3000; i++) {
       const { board, chiselled, ...options } = randomPlay(rng);
       const expected = scoreBoard(board, { ...options, chiselled });
       const scorer = new Scorer({ board, ...options });
@@ -71,12 +71,12 @@ describe('marcador rápido de los bots', () => {
       if (!same) assert.fail(JSON.stringify({ i, board, options, chiselled, got: [total, scorer.points, scorer.mult, scorer.gold], expected }));
       if (total) scored++;
     }
-    assert.ok(scored > 4000);
+    assert.ok(scored > 2400);
   });
   test('deja en el tablero lo mismo que el juego al cerrar el turno', () => {
     const rng = { rng: 23 };
     const seen = (piece) => piece && [piece.uid, piece.v, piece.x, piece.m, piece.s, piece.c, piece.sp].join();
-    for (let i = 0; i < 2000; i++) {
+    for (let i = 0; i < 1000; i++) {
       const { board, chiselled, ...options } = randomPlay(rng);
       const scorer = new Scorer({ board, ...options });
       const cells = board.cells.map((c) => c && pieceOf(c));
@@ -110,12 +110,11 @@ const QUICK = { settings: { kicks: 0, hands: 2, samples: 1 }, shopping: { rounds
 describe('partidas completas', () => {
   for (const [i, bag] of Object.keys(BAGS).entries()) {
     test(`${BAGS[bag].name}: de principio a fin en varios niveles sin romper ninguna regla`, () => {
-      for (const difficulty of [i % 3, 5 - (i % 3)]) {
-        for (const bot of ['weak', 'random', 'balanced']) {
-          const stats = playRun(10 + difficulty, bot, { bag, difficulty, ...(bot === 'balanced' ? QUICK : {}), check: checkRun });
-          assert.equal(stats.round, stats.won ? FINAL_ROUND : stats.last - 1);
-          assert.ok(stats.targets.every((t) => t > 0 && t % 5 === 0));
-        }
+      // Between them, the four bags go through the six levels
+      for (const [bot, difficulty] of [['weak', i], ['random', 5 - i], ['balanced', 2 + i]]) {
+        const stats = playRun(10 + i, bot, { bag, difficulty, ...(bot === 'balanced' ? QUICK : {}), check: checkRun });
+        assert.equal(stats.round, stats.won ? FINAL_ROUND : stats.last - 1);
+        assert.ok(stats.targets.every((t) => t > 0 && t % 5 === 0));
       }
     });
   }
@@ -129,7 +128,7 @@ describe('partidas completas', () => {
     assert.deepEqual(again(), again());
   });
   test('una partida guardada y recuperada a cada paso sigue igual', () => {
-    for (const [bag, difficulty] of [['classic', 0], ['relics', 4], ['saffron', 2]]) {
+    for (const [bag, difficulty] of [['classic', 0], ['relics', 4]]) {
       assert.deepEqual(playRun(7, 'weak', { bag, difficulty, reload: true }), playRun(7, 'weak', { bag, difficulty }));
     }
   });

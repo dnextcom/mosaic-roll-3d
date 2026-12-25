@@ -6,8 +6,8 @@ import { COPY, ETERNAL, EVERY_COLOR, FRESH, GREY, IMPRINT, NUMERIC, Scorer, dist
 
 const WIN = 1e9;
 
-export const boardPieces = (run) => run.board.cells.map((c) => c && pieceOf(c));
-export const handPieces = (run) => [
+const boardPieces = (run) => run.board.cells.map((c) => c && pieceOf(c));
+const handPieces = (run) => [
   ...run.hand.map(pieceOf),
   ...run.specials.filter((s) => !s.used).map(specialPiece),
 ];
@@ -21,7 +21,7 @@ export const withHammers = (dice, { tiles }, charges) =>
 // A die can land on a grey one by spending a strike
 export class Turn {
   // coin: what a piece of gold is worth in points. held: unique dice kept out of this plan.
-  // wish(uid): how much a die is wanted in the kiln, where unplayed dice go
+  // wish: how much each die is wanted in the kiln, where unplayed dice go
   constructor({ scorer, base, dice, charges = 0, chiselled = 0, need = Infinity, outlook = null, coin = 0, held = [], wish = null }) {
     Object.assign(this, { scorer, base, dice, charges, chiselled, need, outlook, coin, wish });
     this.pieces = dice.map((d) => (d === HAMMER ? null : d));
@@ -32,11 +32,9 @@ export class Turn {
     this.used = 0;
     this.spots = scorer.layout.open.filter((i) => !base[i] || (charges > 0 && base[i].s & GREY));
     this.movable = dice.map((_, d) => d).filter((d) => !held.includes(d));
-    this.evals = 0;
   }
 
   value() {
-    this.evals++;
     const { scorer } = this;
     const total = scorer.score(this.cells, this.chiselled + this.used);
     const gold = scorer.gold + this.bounty * this.used;
@@ -151,7 +149,7 @@ const HOLE = 0;
 const WALL = 8;
 
 // What the unfinished lines may still give, judged with a few hands drawn from the bag
-export class Outlook {
+class Outlook {
   constructor({ scorer, hands, turns, typical, settings }) {
     Object.assign(this, { scorer, turns, typical, settings });
     this.hands = hands.map((dice) => dice.map(({ v, m, c }) => ({ v, m, c })));
@@ -283,7 +281,7 @@ function drawHands(run, count, turns, rng) {
 
 // future: weight of the unfinished lines. holdChisel and holdUnique: worth of keeping them, in usual turns.
 // coin: how much winning a round is worth risking for a piece of gold
-export const GOOD = { kicks: 10, future: 0.5, holdChisel: 0.1, holdUnique: 0.12, hands: 8, samples: 6, coin: 0.006 };
+const GOOD = { kicks: 10, future: 0.5, holdChisel: 0.1, holdUnique: 0.12, hands: 8, samples: 6, coin: 0.006 };
 
 export const newMemory = () => ({ points: 25, mult: 1.3 });
 export function remember(memory, { points, mult }) {
@@ -352,8 +350,8 @@ export function playGoodTurn(run, memory, rng, change) {
     scorer, base: boardPieces(run), dice: withHammers(handPieces(run), run, charges), charges, chiselled: run.chiselled, need, wish: memory.wish,
     coin: settings.coin * (need < Infinity ? run.target : memory.points * memory.mult * run.maxTurns),
   };
-  const solve = (change = {}) => {
-    const turn = new Turn({ ...problem, ...change });
+  const solve = (plan) => {
+    const turn = new Turn({ ...problem, ...plan });
     turn.worth = turn.solve(settings.kicks, rng);
     return turn;
   };
@@ -385,7 +383,7 @@ export function playGoodTurn(run, memory, rng, change) {
 // ---- New player ----
 
 // sees: share of the places it looks at for each die
-export const WEAK = { sees: 1, forgetsChisel: 0.5 };
+const WEAK = { sees: 1, forgetsChisel: 0.5 };
 
 // Places its dice one by one where they score most right now and always empties its hand. It never plans, and half
 // of the times it does not remember the chisel, not even when no die fits

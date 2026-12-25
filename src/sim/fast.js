@@ -4,7 +4,7 @@ import { ALL_COLORS, COMBOS, GILD_GOLD, MAX_FACE, SPECIALS, TILES, comboValue, t
 import { boardLines, neighbors } from '../core/grid.js';
 
 // What a die is, in bits. PRESENT is always on, so zero is an empty cell
-export const PRESENT = 1;
+const PRESENT = 1;
 export const NUMERIC = 2;
 export const FRESH = 4;
 export const GREY = 8;
@@ -21,12 +21,12 @@ const MERCHANT = 8192;
 export const IMPRINT = 16384;
 
 export const EVERY_COLOR = (1 << ALL_COLORS.length) - 1;
-export const maskOf = (colors) => colors.reduce((m, c) => m | (1 << ALL_COLORS.indexOf(c)), 0);
+const maskOf = (colors) => colors.reduce((m, c) => m | (1 << ALL_COLORS.indexOf(c)), 0);
 const [SAFFRON, EMERALD, CLAY] = ['saffron', 'emerald', 'clay'].map((c) => maskOf([c]));
 const wrap = (value) => ((((value - 1) % 6) + 6) % 6) + 1;
 const bitCount = (bits) => { let n = 0; for (let b = bits; b; b &= b - 1) n++; return n; };
 
-export const SPECIAL_IDS = [null, ...Object.keys(SPECIALS)];
+const SPECIAL_IDS = [null, ...Object.keys(SPECIALS)];
 const [BUD, MATRIX, GLASS, STEPS, KILN, COMPASS, INVERT, BRIDGE, AUREATE, PICK, BRUSH] =
   ['bud', 'matrix', 'glass', 'steps', 'kiln', 'compass', 'invert', 'bridge', 'mult', 'pick', 'brush'].map((id) => SPECIAL_IDS.indexOf(id));
 const TILE_IDS = Object.keys(TILES);
@@ -42,7 +42,7 @@ const [
 // A Gemelos does not fit and is marked with TWIN
 const ANY = 7;
 const TWIN = 8;
-export function codeOf(v, x, s) {
+function codeOf(v, x, s) {
   if (!(s & NUMERIC)) return 0;
   if (x) return TWIN;
   return ((s & (WILD | GREY | CHANGED)) === WILD ? ANY : v) | (s & FRESH ? 8 : 0);
@@ -118,6 +118,7 @@ function layoutOf({ cols, rows, broken }) {
 const NUMBERS = ['pair', 'trio', 'quartet', 'straight', 'longStraight'];
 const PAIR = 1;
 const STRAIGHT = 4;
+
 // Any number fits a wild die. Both take the values one by one, as f(k)
 function repeats(f, length) {
   let known = ANY;
@@ -226,6 +227,7 @@ function listOfTwins(key, dice) {
 
 // Which combos win depends on the order of their worth, not on the worth itself, so the tables outlive the levels.
 // One table per length of line, indexed by the codes of its dice
+const UNKNOWN = 0xffff;
 const tables = new Map();
 function tablesFor(worth, noPairs) {
   const key = `${worth.map((w) => worth.filter((o) => o > w).length)}${noPairs}`;
@@ -235,7 +237,6 @@ function tablesFor(worth, noPairs) {
   }
   return tables.get(key);
 }
-const UNKNOWN = 0xffff;
 
 // Whether every die can show a different colour
 export function distinct(masks, n) {

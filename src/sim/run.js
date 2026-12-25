@@ -38,8 +38,13 @@ const numbers = args.targets ? { targets: args.targets.split(',').map(Number), e
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 const average = (values) => (values.length ? sum(values) / values.length : 0);
 const percent = (x, digits = 0) => `${(100 * x).toFixed(digits)}%`;
-// 95% interval of a rate
-const margin = (p, n) => 1.96 * Math.sqrt(Math.max(p * (1 - p), 1 / (4 * n)) / n);
+// 95% interval of a rate (Wilson, that also holds near 0% and 100%), as its longest side
+function margin(p, n) {
+  const z = 1.96 ** 2 / n;
+  const centre = (p + z / 2) / (1 + z);
+  const half = Math.sqrt(z * p * (1 - p) + z * z / 4) / (1 + z);
+  return Math.max(p - centre + half, centre + half - p);
+}
 const rate = (won) => `${percent(average(won))}±${percent(margin(average(won), won.length))}`;
 const row = (name, cells, width = 7) => console.log(name.padEnd(24) + cells.map((c) => String(c).padStart(width)).join(''));
 const title = (text) => console.log(`\n== ${text}`);
