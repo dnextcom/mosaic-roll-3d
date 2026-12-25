@@ -57,10 +57,10 @@ export const COMBO_OFFERS = 3;
 export const KILN_DICE = 4;
 
 export const TARGETS = [
-  45, 55, 70, 90,
-  115, 150, 195, 250,
-  320, 400, 500, 630,
-  780, 950, 1150, 1400,
+  45, 65, 90, 110,
+  150, 190, 235, 280,
+  350, 430, 530, 650,
+  800, 970, 1170, 1400,
 ];
 export const ENDLESS_GROWTH = 1.3;
 

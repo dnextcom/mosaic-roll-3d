@@ -55,7 +55,8 @@ export function playRun(seed, name, { bag = 'classic', difficulty = 0, numbers =
   let run = game.createRun(seed, { bag, difficulty });
   const stats = {
     seed, bot: name, bag, difficulty, won: false, round: 0, last: 0, lostTo: null,
-    scores: [], targets: [], turns: [], bosses: [], idle: [], spent: 0, earned: 0, refreshes: 0, shops: [], buys: [], offers: [], gains: [], bakes: [],
+    // paths: score after each turn of every round
+    scores: [], paths: [], targets: [], turns: [], bosses: [], idle: [], spent: 0, earned: 0, refreshes: 0, shops: [], buys: [], offers: [], gains: [], bakes: [],
   };
   const offers = new Map();
   const log = {
@@ -73,9 +74,11 @@ export function playRun(seed, name, { bag = 'classic', difficulty = 0, numbers =
   for (;;) {
     const { target } = run;
     let reached = 0;
+    const path = [];
     while (run.phase === 'play') {
       if (measure) run.target = Infinity;
       playTurn(run, bot, memory, rng, { ...bot.settings, ...settings }, () => { if (measure && run.turn === run.maxTurns) run.target = -1; });
+      path.push(run.score);
       if (!reached && run.score >= target) reached = run.turn - (run.phase === 'play' ? 1 : 0);
       if (!measure) step();
     }
@@ -88,6 +91,7 @@ export function playRun(seed, name, { bag = 'classic', difficulty = 0, numbers =
       run.income.total += extra;
     }
     stats.scores.push(run.score);
+    stats.paths.push(path);
     stats.targets.push(target);
     stats.turns.push(measure ? reached : run.turn);
     stats.bosses.push(run.boss);
