@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { KILN_DICE } from '../core/catalog.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
-import { box } from './props.js';
+import { still } from './painter.js';
+import { box, haloOf } from './props.js';
 import { ease, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -18,11 +19,17 @@ export class Kiln {
     this.body = new THREE.Group();
     this.body.position.copy(AT);
     this.root.add(this.body);
-    if (hasModel('kiln')) this.body.add(model('kiln'));
+    if (hasModel('kiln')) this.body.add(still(model('kiln'), ['kiln_door', 'kiln_embers']));
     else this.body.add(this.placeholder());
-    this.fireLight = new THREE.PointLight('#ff7a2a', 5, 7, 1.8);
-    this.fireLight.position.copy(AT).add(V(0, 1.3, 1.2));
-    this.root.add(this.fireLight);
+    // What the fire lights up: the mouth, and the hearth in front of it
+    this.glare = [[3.4, 2.3, V(0, 1.45, 1.75), 0], [3, 1.9, V(0, 0.93, 2.35), -Math.PI / 2]].map(([width, height, at, tilt]) => {
+      const halo = haloOf(width, height);
+      halo.material.color.set('#ff7a2a');
+      halo.position.copy(AT).add(at);
+      halo.rotation.x = tilt;
+      this.root.add(halo);
+      return halo;
+    });
     stage.scene.add(this.root);
     this.body.updateWorldMatrix(true, true);
 
@@ -122,7 +129,7 @@ export class Kiln {
 
   flicker(time) {
     const wave = 0.85 + 0.1 * Math.sin(time * 9) + 0.08 * Math.sin(time * 23.7);
-    this.fireLight.intensity = 5 * wave * this.heat;
+    for (const { material } of this.glare) material.opacity = Math.min(1, 0.4 * wave * this.heat);
     for (const m of this.embers) m.emissiveIntensity = 1.1 * wave * this.heat;
   }
 

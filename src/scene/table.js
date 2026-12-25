@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ALL_COLORS, levelRules } from '../core/catalog.js';
 import { isGrey } from '../core/run.js';
 import { Die, throwDice } from './dice.js';
+import { still } from './painter.js';
 import { Plaque, buildCell, buildChisel, buildFrame, buildTable, fuse, scrap, shatter, vanish } from './props.js';
 import { SLOT, Terrace } from './terrace.js';
 import { ease, loop, moveTo, tween, wait } from './tween.js';
@@ -16,12 +17,13 @@ const ON_BOARD = 0.74;
 const BOARD_Y = 0.2;
 const WIDTH = 4.8;
 const PLAQUE_SIZE = 0.88;
+const MARK = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
 
 export class Table {
   constructor(stage) {
     this.stage = stage;
     // The tabletop is always there. The root holds what is on it
-    stage.scene.add(buildTable());
+    stage.scene.add(still(buildTable()));
     this.root = new THREE.Group();
     this.board = new THREE.Group();
     this.root.add(this.board);
@@ -93,7 +95,7 @@ export class Table {
   buildBoard(run) {
     this.measure(run);
     if (!this.terrace) {
-      this.terrace = new Terrace(this.stage);
+      this.terrace = new Terrace();
       this.root.add(this.terrace.root);
     }
     this.terrace.lay(this.layout, levelRules(run.difficulty));
@@ -104,16 +106,19 @@ export class Table {
     this.board.position.set(0, BOARD_Y, boardZ);
     this.board.scale.setScalar(scale);
     this.frame = buildFrame(cols, rows);
-    const ring = new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2);
     this.marks = Array.from({ length: cols * rows }, (_, i) => {
       const at = this.cellPoint(i);
-      const mark = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: '#ffd48a', transparent: true, opacity: 0, depthWrite: false }));
+      const mark = this.marker();
       mark.position.set(at.x / scale, -0.105, (at.z - boardZ) / scale);
       mark.visible = false;
       this.board.add(mark);
       return mark;
     });
     this.syncCells(run);
+  }
+
+  marker() {
+    return new THREE.Mesh(MARK, new THREE.MeshBasicMaterial({ color: '#ffd48a', transparent: true, opacity: 0, depthWrite: false }));
   }
 
   // Special cells can appear in the middle of a round
@@ -130,8 +135,70 @@ export class Table {
       loose.add(cell);
     });
     scrap(this.whole);
-    this.whole = fuse(loose);
+    this.whole = still(fuse(loose));
     this.board.add(this.whole);
+    loop.wake();
+  }
+
+  // Takes the new board apart and leaves its pieces where they were on the old one
+  shrink(run, { cols, rows }, old) {
+    const { scale, boardZ } = this.layout;
+    const wide = cols / run.board.cols;
+    const deep = rows / run.board.rows;
+    this.growing = new THREE.Group();
+    this.whole.visible = false;
+    this.pieces = [];
+    for (const piece of [...buildFrame(run.board.cols, run.board.rows).children]) {
+      const to = piece.position.clone();
+      const sideways = Math.abs(Math.sin(piece.rotation.y)) > 0.5;
+      // Only what goes along a side has to be stretched with it. Corners stand on both
+      const corner = Math.abs(to.x) === run.board.cols / 2 && Math.abs(to.z) === run.board.rows / 2;
+      this.pieces.push({ object: piece, from: V(to.x * wide, 0, to.z * deep), to, stretch: corner ? 1 : sideways ? deep : wide });
+      this.growing.add(piece);
+    }
+    this.marks.forEach((mark, i) => {
+      const x = i % run.board.cols;
+      const y = Math.floor(i / run.board.cols);
+      const cell = buildCell({ broken: run.board.broken.includes(i), mod: run.board.mods[i] });
+      const to = V(mark.position.x, 0, mark.position.z);
+      const fresh = x >= cols || y >= rows;
+      this.pieces.push({ object: cell, to, fresh, from: fresh ? to.clone().add(V(0, 3.4, 0)) : V(x - (cols - 1) / 2, 0, y - (rows - 1) / 2) });
+      cell.visible = !fresh;
+      this.growing.add(cell);
+    });
+    this.growing.userData = { scale: old.scale / scale, z: (old.boardZ - boardZ) / scale };
+    this.board.add(this.growing);
+    this.stretch(0);
+  }
+
+  stretch(k) {
+    const { scale, z } = this.growing.userData;
+    this.growing.scale.setScalar(scale + (1 - scale) * k);
+    this.growing.position.z = z * (1 - k);
+    for (const { object, from, to, stretch = 1, fresh } of this.pieces) {
+      if (fresh) continue;
+      object.position.lerpVectors(from, to, k);
+      object.scale.x = stretch + (1 - stretch) * k;
+    }
+  }
+
+  // The frame gives way and the new cells drop into the room it leaves
+  async grow() {
+    if (!this.growing) return;
+    this.sound.wood?.();
+    await tween(0.75, (k) => this.stretch(k), ease.inOut);
+    await Promise.all(this.pieces.filter((p) => p.fresh).map(async ({ object, from, to }, i) => {
+      await wait(i * 0.09);
+      object.visible = true;
+      object.position.copy(from);
+      await moveTo(object, { position: to }, 0.3, { curve: ease.in });
+      this.sound.clack?.(8);
+      // It gives a little when it lands
+      await tween(0.16, (k) => { object.position.y = 0.07 * Math.sin(k * Math.PI); }, ease.linear);
+    }));
+    this.growing.removeFromParent();
+    this.growing = null;
+    this.whole.visible = true;
     loop.wake();
   }
 
@@ -142,12 +209,17 @@ export class Table {
 
   // ---- Keeping the scene equal to the run ----
 
-  async enter(run) {
+  // before: the board of the round before, when this one is bigger. It is still like that until grow()
+  async enter(run, before = null) {
     this.clear(false);
     for (const die of this.dice.values()) die.remove();
     this.dice.clear();
     this.select(null);
+    this.growing?.removeFromParent();
+    this.growing = null;
+    const old = before && this.layout;
     this.buildBoard(run);
+    if (old) this.shrink(run, before, old);
     this.syncPlaques(run, 0);
     this.syncChisels(run);
     this.syncGhosts();
@@ -176,7 +248,7 @@ export class Table {
     const view = this.counted?.[cell] ?? null;
     // An eclipse shows from the hand
     const dark = run.boss === 'eclipse' && !die.special && source.colors.includes(run.bossColor) && source.colors.length < ALL_COLORS.length;
-    die.wear(source, { view, grey: view ? view.grey : dark || isGrey(source), keeps: run.tiles.some((t) => t.id === 'livingGlaze') });
+    die.wear(source, { view, grey: view ? view.grey : dark || isGrey(source) });
   }
 
   homes(run) {

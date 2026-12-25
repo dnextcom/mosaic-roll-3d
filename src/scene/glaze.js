@@ -1,13 +1,7 @@
 import * as THREE from 'three';
 import { ALL_COLORS, COLORS } from '../core/catalog.js';
+import { GLAZE, greyPips } from './palette.js';
 
-export const GLAZE = {
-  cobalt: { body: '#1c3768', pip: '#f1e7d0' },
-  saffron: { body: '#b98a35', pip: '#3a2417' },
-  emerald: { body: '#2a5444', pip: '#f1e7d0' },
-  clay: { body: '#8a3a26', pip: '#f1e7d0' },
-  marble: { body: '#dbd5c9', pip: '#2b2a2e' },
-};
 const BISCUIT = '#8d8880';
 const CREAM = '#f1e7d0';
 const GILT = '#e5b44a';
@@ -122,7 +116,8 @@ function waves(ctx, corners, colors) {
   }
 }
 
-function pip(ctx, x, y, r, color, { crystal, rim }) {
+// tones: one, or several that share the pip out
+function pip(ctx, x, y, r, tones, { crystal, rim }) {
   if (crystal) {
     // Bismuth grows in square steps
     [['#7fc4bd', 1.02], ['#c9789a', 0.68], ['#ecd27a', 0.36]].forEach(([tone, k]) => {
@@ -131,16 +126,20 @@ function pip(ctx, x, y, r, color, { crystal, rim }) {
     });
     return;
   }
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
+  const slice = (Math.PI * 2) / tones.length;
+  tones.forEach((tone, i) => {
+    ctx.beginPath();
+    if (tones.length > 1) ctx.moveTo(x, y);
+    ctx.arc(x, y, r, i * slice - Math.PI / 4, (i + 1) * slice - Math.PI / 4);
+    ctx.fillStyle = tone;
+    ctx.fill();
+  });
   if (rim) { ctx.strokeStyle = rim; ctx.lineWidth = 0.02; ctx.stroke(); }
 }
 
 // One face of a coloured die, with everything the kiln has done to it.
-// look: colors, baked, wild (this face), grey, keeps (grey, but its colour still counts), seed
-export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = false, grey = false, keeps = false, seed = 1 }) {
+// look: colors, baked, wild (this face), grey, seed
+export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = false, grey = false, seed = 1 }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
@@ -153,11 +152,8 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
   const mixed = colors.length > 1;
   let ink = mixed ? CREAM : GLAZE[colors[0]].pip;
   let rim = mixed ? DARK : null;
-  if (grey) {
-    // Only Esmalte vivo lets a fired die keep its colour, and then its pips show it
-    ink = keeps ? GLAZE[colors[0]].body : '#57534d';
-    rim = null;
-  } else {
+  if (grey) rim = '#5d5850';
+  else {
     if (baked.eternal) frame(ctx, 0.045, '#fffaf0', 0.034);
     if (baked.gild) { frame(ctx, 0.09, GILT, 0.03); ink = GILT; rim = DARK; }
     if (wild) {
@@ -174,10 +170,11 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
   if (baked.numberEcho) waves(ctx, [[0, 0], [1, 1]], Array(2).fill(grey ? '#57534d' : CREAM));
   if (baked.colorEcho && !grey) waves(ctx, [[1, 0], [0, 1]], ['#5f8fd0', '#e0ab45', '#cf6a4c']);
   const r = pipRadius(value) * (wild && !grey ? 0.86 : 1);
-  for (const [px, py] of pipSpots(value)) {
+  const fired = grey && greyPips(colors, value);
+  pipSpots(value).forEach(([px, py], i) => {
     const near = (v) => (wild && !grey ? 0.5 + (v - 0.5) * 0.74 : v);
-    pip(ctx, near(px), near(py), r, ink, { crystal: baked.double && !grey, rim });
-  }
+    pip(ctx, near(px), near(py), r, fired ? fired[i] : [ink], { crystal: baked.double && !grey, rim });
+  });
   ctx.restore();
 }
 
@@ -289,8 +286,10 @@ function drawFigure(ctx, id, value, extra, ink) {
     letters(ctx, String(extra ?? (value % 6) + 1), 88, ink, 95, 60);
     ctx.fillStyle = ink.fill;
     ctx.fillRect(62, 22, 4, 84);
-  } else if (id === 'mult') letters(ctx, `${(value / 100).toLocaleString('es-ES')}×`, 62, ink);
-  else if (id === 'merchant') coin(ctx, String(value));
+  } else if (id === 'mult') {
+    letters(ctx, String(value), 88, ink, 47, 90);
+    letters(ctx, '%', 52, ink, 109, 38);
+  } else if (id === 'merchant') coin(ctx, String(value));
   else if (id === 'pick') {
     const ways = { cross: ['left', 'right', 'up', 'down'], row: ['left', 'right'] }[value] ?? [value];
     for (const way of ways) { arrow(ctx, WAYS[way], ways.length > 1 ? 8 : -52, ways.length > 1 ? 60 : 56); outlined(ink.fill); }

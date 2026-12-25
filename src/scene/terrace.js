@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { model } from './assets.js';
 import { canvasOf } from './glaze.js';
+import { still } from './painter.js';
 import { fuse, scrap } from './props.js';
 import { moveTo } from './tween.js';
 
@@ -92,27 +93,23 @@ function shadeTexture() {
   return texture;
 }
 
+let shade;
+export function vineShade() {
+  shade ??= new THREE.MeshBasicMaterial({ map: shadeTexture(), blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SHADE.w, SHADE.h).rotateX(-Math.PI / 2), shade);
+  mesh.position.y = 0.045;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
 // What is on the table besides the board: a place for each thing of the game, and the terrace around them
 export class Terrace {
-  constructor(stage) {
+  constructor() {
     this.root = new THREE.Group();
     this.things = new THREE.Group();
     this.root.add(this.things);
-    this.shade = new THREE.Mesh(
-      new THREE.PlaneGeometry(SHADE.w, SHADE.h).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: shadeTexture(), blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false }),
-    );
-    this.shade.position.y = 0.045;
-    this.shade.renderOrder = 1;
+    this.shade = still(vineShade());
     this.root.add(this.shade);
-    // The breeze only blows while something else is already moving, so it costs nothing
-    this.breeze = 0;
-    stage.onFrame.push((dt) => {
-      if (!this.root.parent?.visible) return;
-      this.breeze += dt;
-      this.shade.position.x = 0.07 * Math.sin(this.breeze * 0.9);
-      this.shade.rotation.y = 0.012 * Math.sin(this.breeze * 0.63 + 1);
-    });
   }
 
   lay({ plaqueZ, handZ, handStep, handRows, toolZ }, { tiles, specials }) {
@@ -135,6 +132,7 @@ export class Terrace {
     this.things.clear();
     this.things.add(fuse(loose));
     this.far = [place(this.things, 'lemons', -2.15, plaqueZ - 1.95, { yaw: 20 }), place(this.things, 'jug', 2.35, plaqueZ - 2, { yaw: 200 })];
+    still(this.things);
     this.shade.position.z = (plaqueZ + toolZ) / 2;
   }
 

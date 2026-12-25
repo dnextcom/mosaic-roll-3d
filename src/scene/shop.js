@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { COMBOS, levelRules } from '../core/catalog.js';
 import { model } from './assets.js';
 import { Die } from './dice.js';
-import { canvasOf } from './glaze.js';
-import { Plaque, buildChisel, fuse, scrap } from './props.js';
+import { still } from './painter.js';
+import { Plaque, buildChisel, fuse, haloOf, scrap } from './props.js';
 import { plaqueTarget } from './table.js';
 import { SLOT, buildRack, place } from './terrace.js';
 import { ease, loop, moveTo, tween } from './tween.js';
@@ -18,26 +18,11 @@ const SIZE = { tile: 1.35, combo: 1.15, special: 0.84, chisel: 0.8 };
 const OWNED = { tile: 0.88, special: 0.78 };
 const CHISEL = 1.6;
 
-function haloTexture() {
-  const size = 128;
-  const canvas = canvasOf(size);
-  const ctx = canvas.getContext('2d');
-  const light = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  light.addColorStop(0, 'rgba(255, 214, 140, 1)');
-  light.addColorStop(0.45, 'rgba(255, 178, 90, 0.42)');
-  light.addColorStop(1, 'rgba(255, 160, 70, 0)');
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, size, size);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 export class Shop {
   constructor(stage) {
     this.stage = stage;
     this.root = new THREE.Group();
-    this.stall = model('stall');
+    this.stall = still(model('stall'), ['niche', 'niche_left', 'niche_right']);
     this.stall.position.copy(AT);
     this.mine = new THREE.Group();
     this.mine.visible = false;
@@ -52,7 +37,7 @@ export class Shop {
     this.lining = this.stall.getObjectByName('niche').material;
     this.lining.emissive.set('#ffa94a');
     this.lining.emissiveMap = this.lining.map;
-    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.halo = haloOf(1.9, 1.9);
     this.halo.position.copy(this.anchor('special_0').p).add(V(0, 0.5, -0.3));
     this.root.add(this.halo);
     this.openNiche(0);
@@ -117,7 +102,7 @@ export class Shop {
     loose.add(rack);
     for (let i = 0; i < specials; i++) place(loose, 'saucer', this.specialPoint(i).x, DICE_Z);
     scrap(this.shelf);
-    this.shelf = fuse(loose);
+    this.shelf = still(fuse(loose));
     this.mine.add(this.shelf);
   }
 

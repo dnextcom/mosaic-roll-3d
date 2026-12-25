@@ -3,6 +3,7 @@ import { readProgress } from './core/progress.js';
 const RUN = 'bescuit.run';
 const PROGRESS = 'bescuit.progress';
 const SEEN = 'bescuit.seen';
+const QUALITY = 'bescuit.quality';
 // The game had another name for a while, and fewer things to remember about a run
 const OLD_RUN = 'biscuit.run.3';
 const OLD_PROGRESS = 'biscuit.progress';
@@ -22,6 +23,16 @@ export function loadRun() {
 
 export const loadProgress = () => readProgress(localStorage.getItem(PROGRESS) ?? localStorage.getItem(OLD_PROGRESS));
 export const saveProgress = (progress) => localStorage.setItem(PROGRESS, JSON.stringify(progress));
+
+// Null means that the game finds it out
+export function loadQuality() {
+  const level = localStorage.getItem(QUALITY);
+  return level === null ? null : Number(level);
+}
+export function saveQuality(level) {
+  if (level === null) localStorage.removeItem(QUALITY);
+  else localStorage.setItem(QUALITY, String(level));
+}
 
 // What has already been explained
 const seen = () => (localStorage.getItem(SEEN) ?? '').split(' ').filter(Boolean);

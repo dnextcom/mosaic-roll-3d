@@ -1,9 +1,12 @@
 // Small brush toolkit: everything is a filled shape with uneven weight, like
 // pigment laid by hand. Motifs are drawn pointing up (-y) from the origin.
 
+import { GLAZE } from '../../src/scene/palette.js';
+import { NUMERALS } from './numerals.mjs';
+
 export const P = {
   glaze: '#efe6d2', cobalt: '#1f3f7a', deep: '#14294f', clay: '#a8502f',
-  olive: '#6b7340', saffron: '#c98f2b', brown: '#4a2f2a', green: '#3f7a68', emerald: '#2f6b4f',
+  olive: '#6b7340', saffron: '#c98f2b', brown: '#4a2f2a', green: '#3f7a68', emerald: '#3c7a35',
 };
 
 export function mix(a, b, t) {
@@ -56,6 +59,35 @@ export function use(id, x = 0, y = 0, r = 0, sx = 1, sy = sx) {
   const g = at('', x, y, r, sx, sy).match(/transform="([^"]*)"/)[1];
   return `<use href="#${id}"${g ? ` transform="${g}"` : ''}/>`;
 }
+// Stamps shared by many tiles. Their id says what they are, so that a test can tell whether a tile shows it
+function stamp(name, draw) {
+  const id = `${prefix}-${name}`;
+  if (!defs.some((d) => d.startsWith(`<g id="${id}">`))) defs.push(`<g id="${id}">${draw()}</g>`);
+  return id;
+}
+// A figure of a house number, inked wider than its paint. h: height
+export function numeral(n, x, y, h, c, edge = null, w = 9) {
+  const id = stamp(`n${n}`, () => `<path d="${NUMERALS[n]}" stroke-linejoin="round"/>`);
+  const k = +(h / 100).toFixed(3), g = ` transform="translate(${f(x)} ${f(y)})scale(${k})"`;
+  return (edge ? `<use href="#${id}" fill="${edge}" stroke="${edge}" stroke-width="${f((w * 2) / k)}"${g}/>` : '') + `<use href="#${id}" fill="${c}"${g}/>`;
+}
+const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 3, 6, 2, 5, 8] };
+const FIRED = '#8d8880';
+// A die seen from above. color: a glaze, 'all' for the four at once, or 'grey', and then pips keep the glaze given in was
+export function die(value, color, x, y, size = 100, { r = 0, was = 'clay', rim = P.glaze } = {}) {
+  const id = stamp(`d${color}${value}${color === 'grey' ? was : ''}`, () => {
+    const box = 'M-32-48H32Q48-48 48-32V32Q48 48 32 48H-32Q-48 48-48 32V-32Q-48-48-32-48z';
+    const four = ['cobalt', 'saffron', 'emerald', 'clay'].map((c, i) => `<path d="M0 0L-60-60H60z" fill="${GLAZE[c].body}" transform="rotate(${i * 90})"/>`).join('');
+    const body = color === 'all' ? `<g clip-path="url(#${clip(box)})">${four}<path d="M-60-60L60 60M60-60L-60 60" stroke="${P.glaze}" stroke-width="4"/></g>`
+      : `<path d="${box}" fill="${color === 'grey' ? FIRED : GLAZE[color].body}"/><path d="M-37 30V-30Q-37-37-30-37H28" fill="none" stroke="${P.glaze}" stroke-opacity=".34" stroke-width="5" stroke-linecap="round"/>`;
+    const ink = color === 'grey' ? GLAZE[was].body : color === 'all' ? P.glaze : GLAZE[color].pip;
+    return `<path d="${box}" fill="${P.brown}" stroke="${P.brown}" stroke-width="9"/>${body}`
+      + PIPS[value].map((i) => `<circle cx="${(i % 3) * 25 - 25}" cy="${Math.floor(i / 3) * 25 - 25}" r="${value === 1 ? 13 : 10.5}" fill="${ink}"/>`).join('');
+  });
+  const box = rim ? at(`<path d="M-34-55H34Q55-55 55-34V34Q55 55 34 55H-34Q-55 55-55 34V-34Q-55-55-34-55z" fill="${rim}"/>`, x, y, r, size / 100) : '';
+  return box + use(id, x, y, r, size / 100);
+}
+
 // n copies around the centre, pushed out by r
 export function ring(n, content, r = 0, start = 0) {
   const id = def(content);

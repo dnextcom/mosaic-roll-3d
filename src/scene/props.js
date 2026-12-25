@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { artTexture, hasModel, model } from './assets.js';
-import { GLAZE, pipSpots } from './glaze.js';
+import { canvasOf, pipSpots } from './glaze.js';
+import { GLAZE } from './palette.js';
 import { ease, moveTo, tween } from './tween.js';
 
 const solid = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -198,10 +199,31 @@ export class Plaque extends THREE.Group {
   }
 }
 
+let glow;
+function haloTexture() {
+  if (glow) return glow;
+  const size = 128;
+  const canvas = canvasOf(size);
+  const ctx = canvas.getContext('2d');
+  const light = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  light.addColorStop(0, 'rgba(255, 214, 140, 1)');
+  light.addColorStop(0.45, 'rgba(255, 178, 90, 0.42)');
+  light.addColorStop(1, 'rgba(255, 160, 70, 0)');
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, size, size);
+  glow = new THREE.CanvasTexture(canvas);
+  glow.colorSpace = THREE.SRGBColorSpace;
+  return glow;
+}
+
+// Light that something gives off. A real light would have to be reckoned on everything else in the scene
+export const haloOf = (width, height) => new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+
 const shardShape = new THREE.TetrahedronGeometry(0.16);
+export const shard = (color) => new THREE.Mesh(shardShape, solid(color, 0.9));
 export function shatter(parent, at, colors = ['#8d8880']) {
   const pieces = Array.from({ length: 16 }, (_, i) => {
-    const mesh = new THREE.Mesh(shardShape, solid(colors[i % colors.length], 0.9));
+    const mesh = shard(colors[i % colors.length]);
     mesh.scale.set(0.4 + Math.random(), 0.3 + Math.random() * 0.6, 0.4 + Math.random());
     mesh.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, Math.random() * 0.3, (Math.random() - 0.5) * 0.4));
     mesh.castShadow = true;
@@ -222,6 +244,20 @@ export function shatter(parent, at, colors = ['#8d8880']) {
 
 export function vanish(object) {
   return moveTo(object, { scale: 0.001 }, 0.2).then(() => object.remove());
+}
+
+// The terrace goes on around the table. It is only seen on wide screens
+export function buildFloor() {
+  let clay = null;
+  buildPatio().traverse((o) => { if (o.isMesh && o.material.name === 'paving') clay = o.material; });
+  const plane = new THREE.PlaneGeometry(64, 30).rotateX(-Math.PI / 2);
+  const { uv } = plane.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (64 / 1.9), uv.getY(i) * (30 / 1.9));
+  plane.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(uv.count * 3).fill(0.82), 3));
+  const floor = new THREE.Mesh(plane, clay ?? solid('#a88f6c', 0.95));
+  floor.position.set(0, -0.34, 7.9);
+  floor.receiveShadow = true;
+  return floor;
 }
 
 export function buildPatio() {

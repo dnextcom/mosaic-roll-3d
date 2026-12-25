@@ -21,6 +21,7 @@ const load = (names) => Promise.all(names.map(async (name) => {
 export const loadTitle = () => load(FIRST);
 export const loadRest = () => load(Object.keys(modelUrls).filter((name) => !FIRST.includes(name)));
 
+export const allModels = () => Object.values(loaded);
 export const hasModel = (name) => name in loaded;
 export const model = (name) => loaded[name].clone();
 export const artUrl = (id) => artUrls[id];

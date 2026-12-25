@@ -1,5 +1,6 @@
 import { COLORS, COLOR_NAMES, RECIPES } from '../core/catalog.js';
-import { GLAZE, paintFace } from '../scene/glaze.js';
+import { paintFace } from '../scene/glaze.js';
+import { GLAZE } from '../scene/palette.js';
 import { h } from './dom.js';
 
 export function faceCanvas(value, look, size) {

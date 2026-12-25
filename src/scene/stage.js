@@ -1,9 +1,15 @@
 import * as THREE from 'three';
+import { Painter } from './painter.js';
+import { LEVELS, Watch, hasteFor, levelFor, probe, ratioFor } from './quality.js';
 import { ease, isMoving, loop, tween, updateTweens } from './tween.js';
 
 const FOV = 32;
-// Milliseconds between frames: while something moves, and when there is only a glow or some embers
-const LIVELY = 1000 / 60;
+// How much the interface grows on a tablet, as in style.css
+const LARGE = 1.4;
+const WINGS = { left: 196, right: 268 };
+// Milliseconds between frames: while something moves, and when there is only a glow or some embers.
+// Screens of 90 draw 90, but the ones of 120 only one of each two
+const LIVELY = 9;
 const CALM = 1000 / 12;
 // How long a screen nobody touches keeps glowing
 const PATIENCE = 40000;
@@ -30,9 +36,14 @@ export function buildEnvironment(renderer) {
 }
 
 export class Stage {
-  constructor(canvas) {
+  // level: the quality the player has chosen, or null to find the best one that runs well
+  constructor(canvas, level = null) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.auto = level === null;
+    this.speed = probe();
+    this.level = level ?? levelFor(this.speed, this.screen);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: LEVELS[this.level].samples > 0, powerPreference: 'high-performance' });
+    this.renderer.debug.checkShaderErrors = import.meta.env?.DEV ?? false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
@@ -47,8 +58,6 @@ export class Stage {
 
     this.sun = new THREE.DirectionalLight('#ffe6c8', 2.9);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.radius = 4;
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.02;
     // Enough for the whole length of the table
@@ -59,12 +68,13 @@ export class Stage {
     // Each one says whether it has something that glows right now
     this.glows = [];
     this.view = null;
-    this.quality = Math.min(devicePixelRatio, 2);
-    this.slow = 0;
+    this.painter = new Painter(this.renderer, this.scene, this.camera, this.sun);
+    this.watch = new Watch();
+    this.setLevel(this.level);
     this.frames = 0;
     this.last = this.touched = performance.now();
     this.until = 0;
-    this.awake = this.lively = false;
+    this.awake = this.lively = this.unfinished = false;
     this.nap = null;
     loop.wake = () => this.wake();
     addEventListener('resize', () => { this.resize(); this.wake(); });
@@ -72,7 +82,28 @@ export class Stage {
       addEventListener(type, (e) => { if (type !== 'pointermove' || e.buttons) { this.touched = performance.now(); this.wake(400); } });
     }
     document.addEventListener('visibilitychange', () => this.wake(200));
+  }
+
+  get screen() { return { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }; }
+
+  // null goes back to finding it out
+  chooseLevel(level) {
+    this.auto = level === null;
+    this.setLevel(level ?? levelFor(this.speed, this.screen));
+    this.wake(200);
+  }
+
+  setLevel(level) {
+    this.level = level;
+    const { shadow } = LEVELS[level];
+    if (this.sun.shadow.mapSize.x !== shadow) {
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+      this.sun.shadow.mapSize.set(shadow, shadow);
+      this.sun.shadow.radius = shadow / 256;
+    }
     this.resize();
+    this.painter.setHaste(hasteFor(this.speed, level, this.screen));
   }
 
   // A board game is still most of the time and phones live on a battery, so it only draws while something
@@ -82,6 +113,7 @@ export class Stage {
     // Between two calm frames there is a long wait, and a touch cannot wait
     if (this.awake && !this.nap) return;
     clearTimeout(this.nap);
+    if (!this.awake) this.last = performance.now() - 1000 / 60;
     this.awake = true;
     this.next();
   }
@@ -92,54 +124,69 @@ export class Stage {
   }
 
   tick(now) {
-    const lively = isMoving() || now < this.until;
+    const lively = isMoving() || now < this.until || this.unfinished;
     const calm = !lively && now - this.touched < PATIENCE && this.glows.some((glow) => glow());
     if (!lively && !calm) { this.awake = false; return; }
     if (lively) this.next(); else this.nap = setTimeout(() => this.next(), CALM);
     // Fast screens do not need more than 60
-    if (lively && now - this.last < LIVELY - 4) return;
-    this.renderer.shadowMap.needsUpdate = lively;
-    this.frame(now, lively && this.lively);
+    if (lively && now - this.last < LIVELY) return;
+    this.frame(now, lively);
     this.lively = lively;
   }
 
   resize() {
     this.width = innerWidth;
     this.height = innerHeight;
-    this.renderer.setPixelRatio(this.quality);
+    this.renderer.setPixelRatio(ratioFor(this.level, this.screen));
     this.renderer.setSize(this.width, this.height, false);
+    this.painter.resize(LEVELS[this.level].samples);
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     if (this.view) this.apply(this.solve(this.view));
   }
 
-  // steady: the frame before was in a hurry too, so the time between both tells how fast the phone is
-  frame(now, steady) {
-    const elapsed = (now - this.last) / 1000;
+  frame(now, lively) {
+    const gap = now - this.last;
     this.last = now;
     this.frames++;
-    // Phones that cannot keep up get a lower resolution instead of a slideshow
-    if (steady) this.slow = elapsed > 1 / 38 && elapsed < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
-    if (this.slow > 60 && this.quality > 1) {
-      this.quality = Math.max(1, this.quality - 0.5);
-      this.slow = 0;
-      this.resize();
-    }
-    const dt = Math.min(elapsed, 0.05);
+    // A device that cannot keep up gets a softer picture instead of a slideshow
+    if (lively && this.lively && this.watch.add(gap)) this.relax();
+    // After a long frame, things go on from where they should be. Only a stop is not made up for
+    const dt = Math.min(gap / 1000, 0.12);
     updateTweens(dt);
     for (const f of this.onFrame) f(dt, now / 1000);
-    this.renderer.render(this.scene, this.camera);
+    this.unfinished = this.painter.draw(lively);
+  }
+
+  // First the camera travels with a rougher picture, and if that is not enough everything goes down a level
+  relax() {
+    const { painter } = this;
+    if (painter.haste > 0.55 && !painter.kept) painter.setHaste(painter.haste * 0.75);
+    else if (this.auto && this.level > 0) {
+      this.speed *= 1.6;
+      this.setLevel(this.level - 1);
+      this.onRelax?.();
+    }
   }
 
   // Finds the camera pose where every corner of the view fits between the HUD margins
-  solve({ corners, pitch, yaw = 0, top = 0, bottom = 0, side = 10 }) {
+  // whole: it has the screen for itself, whichever way it is held
+  solve({ corners, pitch, yaw = 0, top = 0, bottom = 0, side = 10, whole = false }) {
     const camera = this.camera.clone();
     const dir = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(-pitch, yaw, 0, 'YXZ'));
     const target = corners.reduce((sum, c) => sum.add(c), new THREE.Vector3()).divideScalar(corners.length);
+    const large = this.width >= 700 && this.height >= 700 ? LARGE : 1;
+    // Lying down there is room at both sides, and the interface goes there
+    const margin = this.width > this.height && !whole
+      ? { left: WINGS.left * large, right: WINGS.right * large, top: 12, bottom: 12 }
+      : { left: side, right: side, top: top * large, bottom: bottom * large };
+    // However low the screen is, half of it is for the scene
+    const squeeze = Math.min(1, this.height / 2 / (margin.top + margin.bottom));
+    margin.top *= squeeze;
+    margin.bottom *= squeeze;
     const limit = {
-      x: 1 - (2 * side) / this.width,
-      top: 1 - (2 * top) / this.height,
-      bottom: -1 + (2 * bottom) / this.height,
+      left: -1 + (2 * margin.left) / this.width, right: 1 - (2 * margin.right) / this.width,
+      top: 1 - (2 * margin.top) / this.height, bottom: -1 + (2 * margin.bottom) / this.height,
     };
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     let distance = 12;
@@ -155,12 +202,12 @@ export class Stage {
       }
       const size = box.getSize(new THREE.Vector2());
       const center = box.getCenter(new THREE.Vector2());
-      const dx = center.x * distance * tan * camera.aspect;
+      const dx = (center.x - (limit.left + limit.right) / 2) * distance * tan * camera.aspect;
       const dy = (center.y - (limit.top + limit.bottom) / 2) * distance * tan;
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
       const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
       target.addScaledVector(right, dx).addScaledVector(up, dy);
-      distance *= Math.max(size.x / (2 * limit.x), size.y / (limit.top - limit.bottom));
+      distance *= Math.max(size.x / (limit.right - limit.left), size.y / (limit.top - limit.bottom));
     }
     return { position: camera.position.clone(), quaternion: camera.quaternion.clone(), target };
   }

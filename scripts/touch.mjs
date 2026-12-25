@@ -1,7 +1,7 @@
 // Checks the whole game with real touches: a phone sends an extra click after each one
 import { chromium } from 'playwright-core';
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium', args: [...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--headless=new', '--use-angle=gles', '--use-gl=angle', '--ignore-gpu-blocklist']), '--mute-audio'] });
 const [width, height] = (process.env.SIZE ?? '390x844').split('x').map(Number);
 const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
 const page = await context.newPage();
@@ -50,12 +50,35 @@ const isStill = async (name) => {
   check(`${name}: nothing is drawn while nothing moves (${frames} frames)`, frames === 0);
 };
 
+// ---- Picture ----
+
+// At every quality the scene has to be there: a wrong format draws only what moves over a black screen
+for (const level of [0, 1, 2, 3, 4]) {
+  await page.goto(`${url}&quality=${level}`);
+  await page.waitForSelector('.screen button');
+  await page.waitForTimeout(700);
+  const light = await state(() => {
+    const { stage } = window.bescuit;
+    const seen = [true, false].map((moving) => {
+      if (moving) stage.painter.seen = [];
+      stage.painter.draw(true);
+      const gl = stage.renderer.getContext();
+      const pixels = new Uint8Array(4 * 400);
+      gl.readPixels(gl.drawingBufferWidth >> 2, Math.round(gl.drawingBufferHeight * 0.6), 20, 20, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return pixels.reduce((n, v, i) => n + (i % 4 < 3 ? v : 0), 0) / 1200;
+    });
+    return seen.map(Math.round);
+  });
+  check(`quality ${level}: the scene is seen the same moving and still (${light})`, light.every((v) => v > 40) && Math.abs(light[0] - light[1]) < 12);
+}
+
 // ---- Tutorial ----
 
 await page.goto(url);
 await page.waitForSelector('.screen button');
 await page.waitForTimeout(800);
 await tapOn('.screen button:has-text("Catálogo")');
+await page.waitForSelector('.catalogue li');
 check('the catalogue opens from the title', await page.locator('.catalogue li').count() === 28);
 await tapOn('.catalogue header button');
 await tapOn('.screen .main');
@@ -239,7 +262,7 @@ await tapOn('.bottom .main');
 await page.waitForSelector('.screen h1');
 await page.waitForTimeout(800);
 const news = await page.locator('.screen').innerText();
-check('winning announces the new bag and the new level', news.includes('Bolsa de azafrán') && news.includes('Esmalte de cobre'));
+check('winning announces the new bag and the new level', news.includes('Bolsa amarilla') && news.includes('Esmalte de cobre'));
 await page.screenshot({ path: '.shots/touch-win.png' });
 await page.goto(url);
 await page.waitForSelector('.screen button');

@@ -539,7 +539,7 @@ def merchant():
 
 
 def brush():
-    TONES = ['#2d4c86', '#c4953f', '#9a4a33', '#2f6050']  # cobalt, saffron, clay, emerald
+    TONES = ['#2650a0', '#cf992f', '#93301f', '#467d30']  # cobalt, saffron, clay, emerald
 
     def shape(p):
         return z.box(p, .5, .13) + .006 * c.noise3(p, 4, 2, seed=2) * c.smooth(.31, .37, z.beyond(p))

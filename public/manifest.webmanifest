@@ -4,7 +4,7 @@
   "lang": "es",
   "start_url": "./",
   "display": "fullscreen",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#e9dfca",
   "theme_color": "#e9dfca",
   "icons": [

@@ -75,6 +75,7 @@ export const sound = {
   },
   lift: () => tone(620, 0.05, 0.06, 'triangle'),
   place: () => { tone(980, 0.13, 0.09, 'triangle'); tone(2650, 0.05, 0.05); hiss(900, 1, 0.12, 0.05); },
+  wood: () => { hiss(420, 2.2, 0.32, 0.7, 'bandpass', 0.12); tone(120, 0.14, 0.4, 'triangle', 0.05); },
   crack: () => { hiss(1800, 0.7, 0.5, 0.16, 'highpass'); tone(190, 0.25, 0.12, 'triangle'); tone(3100, 0.1, 0.09); },
   // Rising notes of a Phrygian dominant scale, one per combo
   combo: (step) => {

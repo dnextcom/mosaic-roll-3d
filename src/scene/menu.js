@@ -4,6 +4,7 @@ import { bagBefore, isBagOpen, openLevel } from '../core/progress.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
 import { figure } from './glaze.js';
+import { still } from './painter.js';
 import { ease, moveTo } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -51,6 +52,7 @@ export class Menu {
       const group = new THREE.Group();
       const body = hasModel(`bag_${id}`) ? model(`bag_${id}`)
         : new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 16).translate(0, 0.8, 0), new THREE.MeshStandardMaterial({ color: FALLBACK[id], roughness: 0.9 }));
+      still(body);
       const dice = SAMPLES[id].map((source, k) => {
         const die = new Die({ uid: `${id}${k}`, ...source });
         die.scale.setScalar(0.44);

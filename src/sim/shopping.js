@@ -141,7 +141,8 @@ const roundsLeft = (run) => Math.max(1, FINAL_ROUND - run.round);
 const goldWorth = (run, perRound) => perRound * GOLD_WORTH * roundsLeft(run) / 2;
 
 // Tiles act from left to right, so the ones that multiply go last
-const multiplies = (id) => /×\d/.test(TILES[id].text);
+const RAISES_TOTAL = ['aceSquare', 'alhambra', 'filigree', 'nasridStar'];
+const multiplies = (id) => RAISES_TOTAL.includes(id);
 function sortTiles(run) {
   const order = [...run.tiles].sort((a, b) => multiplies(a.id) - multiplies(b.id));
   order.forEach((t, i) => game.moveTile(run, t.uid, i));

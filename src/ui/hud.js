@@ -1,7 +1,6 @@
-import { COMBOS, FINAL_ROUND, bossText, comboRound, comboValue } from '../core/catalog.js';
+import { COMBOS, FINAL_ROUND, bossText, comboRound, comboText, comboValue, percent } from '../core/catalog.js';
 import { h, icon, num } from './dom.js';
-
-export const comboText = (id, value) => (COMBOS[id].kind === 'mult' ? `+${num(value)}×` : `+${num(value)}`);
+import { comboPicture } from './pictures.js';
 
 export class Hud {
   constructor(root) {
@@ -53,13 +52,30 @@ export class Hud {
       h('div.row', {},
         h('button.round-button', { onclick: onCombos, 'aria-label': 'Combos' }, icon('list')),
         this.button,
-        h('div.turns', { 'aria-label': `Turno ${run.turn} de ${run.maxTurns}` }, Array.from({ length: run.maxTurns }, (_, i) => h(`i${i < run.turn - 1 ? '.gone' : i === run.turn - 1 ? '.now' : ''}`)))),
+        this.turns(run)),
     );
+  }
+
+  // One mark per turn. The ones a round gives or takes, compared with the one before, are seen coming and going
+  turns(run) {
+    const { turns = run.maxTurns, turn = run.turn } = this.shown;
+    const change = run.maxTurns - turns;
+    Object.assign(this.shown, { turns: run.maxTurns, turn: run.turn });
+    const marks = Array.from({ length: Math.max(turns, run.maxTurns) }, (_, i) => {
+      if (i >= run.maxTurns) return h('i.lost');
+      const state = i < run.turn - 1 ? '.gone' : i === run.turn - 1 ? '.now' : '';
+      return h(`i${state}${i >= turns ? '.won' : state === '.now' && run.turn > turn ? '.next' : ''}`);
+    });
+    return h('div.turns', { 'aria-label': `Turno ${run.turn} de ${run.maxTurns}` }, marks,
+      change !== 0 && h(`b${change > 0 ? '.more' : '.less'}`, {}, `${change > 0 ? '+' : '−'}${Math.abs(change)} ${Math.abs(change) === 1 ? 'turno' : 'turnos'}`));
   }
 
   setSum(points, mult) {
     if (!this.sum) return;
-    this.sum.replaceChildren(...(points ? [h('b.points', {}, num(Math.round(points))), h('span', {}, '×'), h('b.mult', {}, num(mult)), h('span', {}, '='), h('b', {}, num(Math.round(points * mult + 1e-9)))] : []));
+    const extra = Math.round((mult - 1) * 100);
+    this.sum.replaceChildren(...(points ? [
+      h('b.points', {}, num(Math.round(points))), extra > 0 && h('b.mult', {}, `+${percent(mult - 1)}`), extra > 0 && h('b.all', {}, num(Math.round(points * mult + 1e-9))),
+    ].filter(Boolean) : []));
   }
 
   setScore(run) {
@@ -100,7 +116,7 @@ export class Hud {
     this.over.replaceChildren(
       h('div.veil', { onclick: close }),
       h('section.sheet', { role: 'dialog', 'aria-label': title },
-        h('h2', {}, title),
+        h('h2', {}, title), h('i.strip'),
         text && h('p', {}, text),
         note && h('p.note', {}, note),
         body,
@@ -112,11 +128,10 @@ export class Hud {
     const rows = Object.keys(COMBOS)
       .filter((id) => comboRound(id) <= Math.max(run.round, FINAL_ROUND))
       .map((id) => h(`tr${comboRound(id) > run.round ? '.later' : ''}`, {},
-        h('td', {}, COMBOS[id].name),
-        h('td.level', {}, run.levels[id] > 1 ? `nivel ${run.levels[id]}` : ''),
-        h('td.uses', {}, comboRound(id) > run.round ? `desde la ronda ${comboRound(id)}` : `${run.uses[id]} ${run.uses[id] === 1 ? 'uso' : 'usos'}`),
+        h('td.pic', {}, comboPicture(id, 17)),
+        h('td', {}, COMBOS[id].name, h('small', {}, comboRound(id) > run.round ? `Desde la ronda ${comboRound(id)}` : run.levels[id] > 1 && `Nivel ${run.levels[id]}`)),
         h('td.value', {}, comboText(id, comboValue(id, run.levels[id])))));
-    this.sheet({ title: 'Combos', text: 'Dados pegados. Escaleras en orden.', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
+    this.sheet({ title: 'Combos', text: 'Dados pegados en fila o columna. Las escaleras, en orden.', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
   }
 
   // A small card next to the thing that was touched. Any other touch closes it
@@ -128,8 +143,12 @@ export class Hud {
     const { offsetWidth: w, offsetHeight: height } = card;
     const above = y - gap - height;
     const left = Math.min(innerWidth - w - 10, Math.max(10, x - w / 2));
+    const over = above > 62;
     card.style.left = `${left}px`;
-    card.style.top = `${above > 62 ? above : Math.min(innerHeight - height - 10, y + gap)}px`;
+    card.style.top = `${over ? above : Math.min(innerHeight - height - 10, y + gap)}px`;
+    // Its point looks at what was touched
+    card.classList.add(over ? 'above' : 'below');
+    card.style.setProperty('--point', `${Math.min(w - 26, Math.max(26, x - left))}px`);
   }
 
   closeTip() { this.over.querySelector('.tip')?.remove(); }

@@ -1,43 +1,46 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import * as game from './core/run.js';
-import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboValue, levelChanges, levelRules } from './core/catalog.js';
+import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS as STEPS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboText, comboValue, levelChanges, levelRules, percent } from './core/catalog.js';
 import { allows, createLesson, dealLesson, endLesson, lessonStep } from './core/lesson.js';
 import { openLevel, isBagOpen, readProgress, recordWin } from './core/progress.js';
 import { audioState, setSoundVolume, sound, soundVolume, unlock } from './audio.js';
 import { musicState, musicVolume, setMood, setMusicVolume, syncMusic, windDown } from './music.js';
-import { loadRest, loadTitle } from './scene/assets.js';
+import { allModels, loadRest, loadTitle } from './scene/assets.js';
 import { Kiln } from './scene/kiln.js';
 import { Menu } from './scene/menu.js';
+import { still } from './scene/painter.js';
 import { Pointer } from './scene/pointer.js';
+import { LEVELS } from './scene/quality.js';
 import { Shop } from './scene/shop.js';
 import { Stage } from './scene/stage.js';
 import { Table } from './scene/table.js';
-import { buildPatio } from './scene/props.js';
+import { Die } from './scene/dice.js';
+import { Plaque, buildFloor, buildPatio, haloOf, shard } from './scene/props.js';
+import { vineShade } from './scene/terrace.js';
 import { clock, wait } from './scene/tween.js';
-import { isSeen, loadProgress, loadRun, markSeen, saveProgress, saveRun } from './storage.js';
+import { isSeen, loadProgress, loadQuality, loadRun, markSeen, saveProgress, saveQuality, saveRun } from './storage.js';
 import { openCatalogue } from './ui/catalogue.js';
 import { Coach } from './ui/coach.js';
 import { h, icon, num } from './ui/dom.js';
-import { Hud, comboText } from './ui/hud.js';
+import { Hud } from './ui/hud.js';
 import { colorsFor, kilnPanel } from './ui/kilnPanel.js';
 import { Labels } from './ui/labels.js';
 
 const at = (x, y, z) => new THREE.Vector3(x, y, z);
 // The patio, with the kiln burning
-const TITLE_VIEW = { corners: [at(0.5, 0, -6.6), at(5.9, 0, -6.6), at(1.2, 4.4, -11), at(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
+const TITLE_VIEW = { whole: true, corners: [at(0.5, 0, -6.6), at(5.9, 0, -6.6), at(1.2, 4.4, -11), at(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
 const params = new URLSearchParams(location.search);
 
-const stage = new Stage(document.getElementById('scene'));
+const stage = new Stage(document.getElementById('scene'), params.has('quality') ? Number(params.get('quality')) : loadQuality());
 const hud = new Hud(document.getElementById('ui'));
 const coach = new Coach(document.getElementById('ui'));
 const labels = new Labels(stage);
 const pointer = new Pointer(stage);
 // With ?todo every bag and level is open, to try them. Nothing won that way is kept
 const trying = params.has('todo');
-let progress = trying ? readProgress(JSON.stringify({ won: Object.fromEntries(Object.keys(BAGS).map((id) => [id, LEVELS.length - 1])) })) : loadProgress();
+let progress = trying ? readProgress(JSON.stringify({ won: Object.fromEntries(Object.keys(BAGS).map((id) => [id, STEPS.length - 1])) })) : loadProgress();
 let run = null;
-let patio;
 let table;
 let shop;
 let kiln;
@@ -49,6 +52,7 @@ let waiting = null;
 const save = () => { if (!waiting) saveRun(run); };
 
 // The dice, the bags and the board may still be on their way when the title is already there
+let models = null;
 let rest = null;
 let complete = false;
 async function everything() {
@@ -72,14 +76,8 @@ const locked = () => !pointer.enabled;
 
 // ---- Title, bags and levels ----
 
-// What is behind the table is out of sight during a round, so its shadows are not drawn either
-function shadeBackdrop(shaded) {
-  for (const thing of [patio, shop.stall, kiln.body]) thing.traverse((o) => { o.castShadow = shaded; });
-}
-
 function leave(next) {
   place = next;
-  shadeBackdrop(true);
   labels.tags([]);
   hud.clear();
   hud.close();
@@ -109,7 +107,9 @@ async function title(seconds = 1) {
 }
 
 async function catalogue() {
-  await everything();
+  if (!complete) hud.hint('Cargando');
+  await models;
+  hud.hint(null);
   openCatalogue(document.getElementById('ui'));
 }
 
@@ -152,7 +152,7 @@ function levelHud() {
   hud.station(null, BAGS[bag].name, [
     h('button.round-button', { onclick: openBags, 'aria-label': 'Volver a las bolsas' }, icon('left')),
     h('button.main', { onclick: askStart }, 'Empezar'),
-  ], null, h('div.levels', {}, h('h2', {}, `Nivel ${level + 1}. ${LEVELS[level].name}`), h('ul', {}, levelChanges(bag, level).map((text) => h('li', {}, text)))));
+  ], null, h('div.levels', {}, h('h2', {}, `Nivel ${level + 1}. ${STEPS[level].name}`), h('ul', {}, levelChanges(bag, level).map((text) => h('li', {}, text)))));
 }
 
 function askStart() {
@@ -163,7 +163,7 @@ function askStart() {
 
 function newGame() {
   run = game.createRun(Number(params.get('seed')) || (Date.now() & 0x7fffffff), { bag: chosen.bag, difficulty: chosen.level });
-  Object.assign(hud.shown, { score: 0, gold: run.gold });
+  Object.assign(hud.shown, { turns: undefined, turn: undefined, score: 0, gold: run.gold });
   save();
   startTable();
 }
@@ -171,7 +171,7 @@ function newGame() {
 async function resume() {
   await everything();
   chosen = { bag: run.bagId, level: run.difficulty };
-  Object.assign(hud.shown, { score: run.score, gold: run.gold });
+  Object.assign(hud.shown, { turns: undefined, turn: undefined, score: run.score, gold: run.gold });
   if (run.phase === 'shop') return openShop();
   if (run.phase === 'won') return roundWon();
   return startTable();
@@ -191,7 +191,7 @@ async function learn() {
   await everything();
   waiting = run && run.phase !== 'lost' ? run : null;
   run = createLesson(Date.now() & 0x7fffffff);
-  Object.assign(hud.shown, { score: 0, gold: 0 });
+  Object.assign(hud.shown, { turns: undefined, turn: undefined, score: 0, gold: 0 });
   save();
   startTable();
 }
@@ -247,10 +247,11 @@ function showTable() {
   refreshSum();
 }
 
-async function startTable() {
+// before: board and hand of the round before, if they were smaller
+async function startTable(before = null) {
   leave('table');
   table.counted = null;
-  await table.enter(run);
+  await table.enter(run, before);
   showTable();
   await busy(async () => {
     const travel = stage.show(table.view, 1);
@@ -259,13 +260,18 @@ async function startTable() {
       labels.float(BOSSES[run.boss].name, at(0, 0.4, table.layout.boardZ), 'total');
       await wait(0.7);
     }
+    if (before) {
+      await travel;
+      labels.float('El tablero crece', at(0, 0.6, table.layout.boardZ), 'total');
+      await table.grow();
+      if (run.handSize > before.hand) labels.float(`+${run.handSize - before.hand} dado por turno`, at(0, 0.5, table.layout.handZ), '');
+    }
     await wait(0.35);
     const placed = new Set(run.board.cells.filter(Boolean).map((c) => c.uid));
     table.settle({ ...run, hand: [] }, 0.3);
     await table.deal({ ...run, hand: run.hand.filter((d) => !placed.has(d.uid)) });
     await table.settle(run);
     await travel;
-    shadeBackdrop(false);
   });
   if (run.lesson) guide();
   else if (run.round === 1 && run.turn === 1) hud.hint('Arrastra los dados al tablero');
@@ -276,7 +282,7 @@ function pointOver(cells) {
   return points.reduce((a, b) => a.add(b), at(0, 0, 0)).divideScalar(points.length).add(at(0, 0.7, 0));
 }
 
-const gain = ({ points, mult, times, gold }) => [points && `+${num(points)}`, mult && `+${num(mult)}×`, times && `×${num(times)}`, gold && `+${num(gold)} de oro`].filter(Boolean).join('  ');
+const gain = ({ points, mult, times, gold }) => [points && `+${num(points)}`, mult && `+${percent(mult)}`, times && `+${percent(times - 1)} al total`, gold && `+${num(gold)} de oro`].filter(Boolean).join('  ');
 
 // Combos of the same line are told together
 function moments(steps) {
@@ -421,7 +427,7 @@ function roundWon() {
       lines: [
         `Mejor turno: ${num(run.best)}`,
         bag && `Nueva bolsa: ${BAGS[bag].name}`,
-        level && `Nuevo nivel: ${level + 1}, ${LEVELS[level].name}`,
+        level && `Nuevo nivel: ${level + 1}, ${STEPS[level].name}`,
       ].filter(Boolean),
       actions: [
         { label: 'Seguir jugando', run: () => { game.keepPlaying(run); save(); openShop(); } },
@@ -559,11 +565,12 @@ function moveTile(uid, to) {
 
 async function startNext() {
   if (locked()) return;
+  const { cols, rows } = run.board;
+  const before = { cols, rows, hand: run.handSize + (run.boss === 'few' ? 1 : 0) };
   game.nextRound(run);
   hud.shown.score = 0;
   save();
-  await startTable();
-  if (run.grew) labels.float('El tablero crece', at(0, 0.6, table.layout.boardZ), 'total');
+  await startTable(run.grew ? before : null);
 }
 
 // ---- Kiln ----
@@ -620,14 +627,30 @@ async function bake() {
 
 // ---- Pause ----
 
+// Automatic, or one of the levels. Automatic says which one it has found
+function quality() {
+  const options = [null, ...LEVELS.keys()];
+  const name = h('b');
+  const show = () => { name.textContent = stage.auto ? `Automática (${LEVELS[stage.level].name.toLowerCase()})` : LEVELS[stage.level].name; };
+  const move = (step) => () => {
+    const at = options.indexOf(stage.auto ? null : stage.level);
+    const level = options[(at + step + options.length) % options.length];
+    saveQuality(level);
+    stage.chooseLevel(level);
+    show();
+  };
+  show();
+  return h('div.choice', {}, h('span', {}, 'Calidad'), h('button', { 'aria-label': 'Anterior', onclick: move(-1) }, icon('left')), name, h('button', { 'aria-label': 'Siguiente', onclick: move(1) }, icon('right')));
+}
+
 const volume = (name, value, change, after) => h('label', {}, h('span', {}, name),
   h('input', { type: 'range', min: 0, max: 100, value: Math.round(value * 100), oninput: (e) => change(e.target.value / 100), onchange: after }));
 
 function menu() {
   if (locked()) return;
   hud.sheet({
-    title: 'Pausa', text: `${BAGS[run.bagId].name}. Nivel ${run.difficulty + 1}, ${LEVELS[run.difficulty].name}`, column: true,
-    body: h('div.volumes', {}, volume('Música', musicVolume(), setMusicVolume), volume('Efectos', soundVolume(), setSoundVolume, () => sound.combo(2)),
+    title: 'Pausa', text: BAGS[run.bagId].name, note: `Nivel ${run.difficulty + 1}, ${STEPS[run.difficulty].name.toLowerCase()}`, column: true,
+    body: h('div.volumes', {}, volume('Música', musicVolume(), setMusicVolume), volume('Efectos', soundVolume(), setSoundVolume, () => sound.combo(2)), quality(),
       h('p.note', {}, 'Suena «The vale path», de Umbría')),
     actions: [
       { label: 'Catálogo', quiet: true, stay: true, run: catalogue },
@@ -642,11 +665,9 @@ async function boot() {
   ui.append(loading);
   // The figures of the unique dice are painted with this font
   await Promise.all([loadTitle(), document.fonts.load('600 100px "Source Serif 4"', '123456')]);
-  rest = loadRest().then(() => { complete = true; });
   loading.remove();
 
-  patio = buildPatio();
-  stage.scene.add(patio);
+  stage.scene.add(still(buildPatio()), still(buildFloor()));
   table = new Table(stage);
   shop = new Shop(stage);
   kiln = new Kiln(stage);
@@ -681,7 +702,21 @@ async function boot() {
       game, stage, table, shop, kiln, bags, pointer, clock, hud, labels, resume, title, openBags, learn, lessonStep: () => lessonStep(run), audioState, musicState,
     };
   }
+  models = loadRest();
+  rest = models.then(getReady).then(() => { complete = true; });
   title(0);
+}
+
+// One of each kind of thing the game can put on the table
+async function getReady() {
+  const source = (more) => ({ uid: 0, colors: ['cobalt'], faces: [1, 2, 3, 4, 5, 6], baked: {}, wild: [], face: 0, ...more });
+  const dice = [source(), ...Object.keys(SPECIALS).map((special) => ({ uid: 0, special, face: 0, colors: [] }))].map((d) => new Die(d));
+  const [ghost, fired] = [0, 1].map(() => new Die({ uid: 0, special: 'bud', face: 0, colors: [] }));
+  for (const die of [ghost, fired]) die.wear({ colors: [] }, { grey: true });
+  ghost.setGhost();
+  const plaques = [...Object.keys(TILES).map((id) => new Plaque({ uid: 0, id })), ...Object.keys(COMBOS).map((id) => new Plaque({ uid: 0, id, gain: comboText(id, COMBOS[id].step) }))];
+  await stage.painter.prepare([...allModels().map((m) => m.clone()), ...dice, ghost, fired, ...plaques, haloOf(1, 1), shard('#8d8880'), table.marker(), vineShade()]);
+  [...dice, ghost, fired].forEach((die) => die.remove());
 }
 
 boot();

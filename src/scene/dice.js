@@ -71,16 +71,15 @@ export class Die extends THREE.Group {
     });
   }
 
-  // view: how the die counts right now on the board, when a unique die or its cell has changed it.
-  // keeps: fired dice still count with their colour
-  wear(source, { view = null, grey = false, keeps = false } = {}) {
+  // view: how the die counts right now on the board, when a unique die or its cell has changed it
+  wear(source, { view = null, grey = false } = {}) {
     if (source.face !== undefined) this.face = source.face;
     const faces = [...(source.faces ?? SPECIALS[this.special].faces)];
     if (source.value !== undefined || view) faces[this.face] = view?.value ?? source.value;
     const colors = view?.colors ?? source.colors;
     const extra = view?.extra ?? source.extra;
     const wild = (source.wild ?? []).filter((f) => !(f === this.face && (view?.changed ?? source.changed)));
-    const key = [faces, colors, extra, wild, Object.keys(source.baked ?? {}), grey, keeps].join('|');
+    const key = [faces, colors, extra, wild, Object.keys(source.baked ?? {}), grey].join('|');
     if (key === this.worn) return;
     this.worn = key;
     this.grey = grey;
@@ -94,7 +93,7 @@ export class Die extends THREE.Group {
     }
     const sides = [];
     SIDE_OF_FACE.forEach((side, face) => { sides[side] = { value: faces[face], wild: wild.includes(face) }; });
-    this.skin.paint(sides, { colors, baked: source.baked, grey, keeps });
+    this.skin.paint(sides, { colors, baked: source.baked, grey });
     this.materials[0].roughness = grey ? 0.95 : 0.2;
     this.materials[0].envMapIntensity = grey ? 0.6 : 1;
   }

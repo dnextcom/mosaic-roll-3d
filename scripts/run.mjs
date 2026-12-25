@@ -1,7 +1,7 @@
 // Plays a long run through the real interface with a simple strategy, reloading halfway
 import { chromium } from 'playwright-core';
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium', args: [...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--headless=new', '--use-angle=gles', '--use-gl=angle', '--ignore-gpu-blocklist']), '--mute-audio'] });
 const page = await browser.newPage({ viewport: { width: 240, height: 520 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack));
