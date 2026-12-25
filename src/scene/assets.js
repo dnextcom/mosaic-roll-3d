@@ -9,17 +9,16 @@ const modelUrls = byName(models);
 const artUrls = byName(art);
 const loaded = {};
 
-export async function loadModels(onProgress = () => {}) {
-  const loader = new GLTFLoader();
-  const names = Object.keys(modelUrls);
-  let done = 0;
-  await Promise.all(names.map(async (name) => {
-    const { scene } = await loader.loadAsync(modelUrls[name]);
-    scene.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-    loaded[name] = scene;
-    onProgress(++done / names.length);
-  }));
-}
+// What the title shows. The rest arrives while the player looks at it
+const FIRST = ['patio', 'kiln', 'stall', 'table', 'chisel'];
+const loader = new GLTFLoader();
+const load = (names) => Promise.all(names.map(async (name) => {
+  const { scene } = await loader.loadAsync(modelUrls[name]);
+  scene.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  loaded[name] = scene;
+}));
+export const loadTitle = () => load(FIRST);
+export const loadRest = () => load(Object.keys(modelUrls).filter((name) => !FIRST.includes(name)));
 
 export const hasModel = (name) => name in loaded;
 export const model = (name) => loaded[name].clone();

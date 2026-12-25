@@ -4,7 +4,7 @@ import * as game from './core/run.js';
 import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS, ROUNDS_PER_STAGE, SPECIALS, TILES, comboValue, levelRules } from './core/catalog.js';
 import { openLevel, isBagOpen, readProgress, recordWin } from './core/progress.js';
 import { audioState, isMuted, setMuted, sound, unlock } from './audio.js';
-import { loadModels } from './scene/assets.js';
+import { loadRest, loadTitle } from './scene/assets.js';
 import { Kiln } from './scene/kiln.js';
 import { Menu } from './scene/menu.js';
 import { Pointer } from './scene/pointer.js';
@@ -40,6 +40,16 @@ let bags;
 let place = 'title';
 
 const save = () => saveRun(run);
+
+// The dice, the bags and the board may still be on their way when the title is already there
+let rest = null;
+let complete = false;
+async function everything() {
+  if (complete) return;
+  hud.hint('Cargando');
+  await rest;
+  hud.hint(null);
+}
 
 // Nothing can be touched while the scene is telling something. A tap speeds it up
 async function busy(work) {
@@ -80,9 +90,13 @@ async function title(seconds = 1) {
   await stage.show(TITLE_VIEW, seconds);
 }
 
-const catalogue = () => openCatalogue(document.getElementById('ui'));
+async function catalogue() {
+  await everything();
+  openCatalogue(document.getElementById('ui'));
+}
 
 async function openBags() {
+  await everything();
   leave('bags');
   bags.showBags(progress);
   hud.station(null, 'Elige tu bolsa', [h('button.quiet', { onclick: () => title() }, 'Volver')], null);
@@ -138,7 +152,8 @@ function newGame() {
   startTable();
 }
 
-function resume() {
+async function resume() {
+  await everything();
   chosen = { bag: run.bagId, level: run.difficulty };
   Object.assign(hud.shown, { score: run.score, gold: run.gold });
   if (run.phase === 'shop') return openShop();
@@ -529,7 +544,8 @@ async function boot() {
   const loading = h('div.hint', {}, 'Cargando');
   ui.append(loading);
   // The figures of the unique dice are painted with this font
-  await Promise.all([loadModels(), document.fonts.load('600 100px "Source Serif 4"', '123456')]);
+  await Promise.all([loadTitle(), document.fonts.load('600 100px "Source Serif 4"', '123456')]);
+  rest = loadRest().then(() => { complete = true; });
   loading.remove();
 
   buildPatio(stage.scene);
