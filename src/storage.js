@@ -4,6 +4,7 @@ const RUN = 'bescuit.run';
 const PROGRESS = 'bescuit.progress';
 const SEEN = 'bescuit.seen';
 const QUALITY = 'bescuit.quality';
+const LANGUAGE = 'bescuit.language';
 // The game had another name for a while, and fewer things to remember about a run
 const OLD_RUN = 'biscuit.run.3';
 const OLD_PROGRESS = 'biscuit.progress';
@@ -24,7 +25,12 @@ export function loadRun() {
 export const loadProgress = () => readProgress(localStorage.getItem(PROGRESS) ?? localStorage.getItem(OLD_PROGRESS));
 export const saveProgress = (progress) => localStorage.setItem(PROGRESS, JSON.stringify(progress));
 
-// Null means that the game finds it out
+// Null means that the game finds it out, here and in the quality
+export const loadLanguage = () => localStorage.getItem(LANGUAGE);
+export function saveLanguage(id) {
+  if (id === null) localStorage.removeItem(LANGUAGE);
+  else localStorage.setItem(LANGUAGE, id);
+}
 export function loadQuality() {
   const level = localStorage.getItem(QUALITY);
   return level === null ? null : Number(level);

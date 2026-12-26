@@ -78,8 +78,9 @@ button:disabled { cursor: default; }
 .goal small { display: block; font-size: 14px; line-height: 1.25; color: var(--soft); }
 .goal small.rule { max-width: 216px; margin: 2px auto 0; font: 400 15px/1.15 var(--display); text-wrap: balance; color: var(--clay); }
 /* The boss is there during the whole round, in red */
-.goal.boss { position: relative; border-image: none; border-color: #8d2219; background: #fbeadb; box-shadow: inset 0 0 0 2px var(--gold), 0 3px 0 #531009, 0 6px 9px rgba(52, 30, 18, .3); border-width: 6px; padding: 5px 9px 6px 45px; }
-.goal.boss img { position: absolute; left: -9px; top: 50%; width: 50px; height: 50px; margin-top: -25px; border-radius: 3px; box-shadow: 0 0 0 2px var(--gold), 0 3px 5px rgba(30, 10, 5, .5); }
+.goal.boss { position: relative; border-image: none; border-color: #8d2219; background: #fbeadb; box-shadow: inset 0 0 0 2px var(--gold), 0 3px 0 #531009, 0 6px 9px rgba(52, 30, 18, .3); border-width: 6px; padding: 4px 6px 5px; }
+.goal.boss .goal-line { padding-left: 34px; }
+.goal.boss img { position: absolute; left: -8px; top: -4px; width: 46px; height: 46px; border-radius: 3px; box-shadow: 0 0 0 2px var(--gold), 0 3px 5px rgba(30, 10, 5, .5); }
 .tools { display: flex; gap: 6px; }
 .warning { display: flex; align-items: center; gap: 12px; max-width: 460px; margin: 0 auto 14px; padding: 7px 12px 7px 8px; color: #fbeadb; background: #7d1d15; box-shadow: inset 0 0 0 2px #7d1d15, inset 0 0 0 3.5px var(--gold), 0 3px 0 #45100a; }
 .warning img { width: 54px; height: 54px; flex: none; }
@@ -118,6 +119,7 @@ button:disabled { cursor: default; }
 .recipe { display: grid; justify-items: center; gap: 6px; padding: 0 0 1px; }
 .recipe b { font: 400 17px/1.08 var(--display); color: var(--cobalt); }
 .kiln .does { min-height: 39px; margin: 9px 4px 0; display: grid; place-items: center; font-size: 15px; line-height: 1.25; color: #52463b; }
+.recipe .effect b { font-size: 14.5px; color: var(--cream); } .recipe .price { color: var(--ink) !important; }
 .recipe.on { outline: 3px solid #b04a20; outline-offset: -2px; }
 .stagebox { min-height: 100px; display: grid; place-items: center; }
 .kiln .ask { font: 400 21px/1.25 var(--display); color: var(--ink); }
@@ -159,7 +161,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 21px;
 input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 0; transform: rotate(45deg); background: var(--clay); box-shadow: inset 0 0 0 2px var(--clay), inset 0 0 0 3.5px var(--cream); }
 
 .tip { position: absolute; width: max-content; min-width: 214px; max-width: min(310px, calc(100% - 20px)); border-width: 24px; border-image-width: 24px; pointer-events: auto; color: var(--ink); text-align: center; animation: set-tip .16s ease-out; }
-.tip::after { content: ''; position: absolute; left: calc(var(--point) - 24px - 9px); width: 18px; height: 18px; transform: rotate(45deg); background: var(--glaze); border: solid var(--cobalt); }
+.tip.above::after, .tip.below::after { content: ''; position: absolute; left: calc(var(--point) - 24px - 9px); width: 18px; height: 18px; transform: rotate(45deg); background: var(--glaze); border: solid var(--cobalt); }
 .tip.above::after { bottom: -32px; border-width: 0 3px 3px 0; box-shadow: 4px 4px 0 var(--edge); }
 .tip.below::after { top: -32px; border-width: 3px 0 0 3px; }
 .tip h2 { font: 400 22px/1.12 var(--display); color: var(--cobalt); }
@@ -176,7 +178,7 @@ td.value { font-size: 21px; text-align: right; color: var(--cobalt); }
 tr:last-child td { border: 0; }
 tr.later { opacity: .5; }
 
-.hint { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); padding: 11px 30px 12px; font: 400 18px/1.2 var(--display); color: var(--cream); background: linear-gradient(var(--gold) 0 2px, transparent 0) 0 4px / 100% 100% no-repeat, linear-gradient(var(--gold), var(--gold)) 0 calc(100% - 4px) / 100% 2px no-repeat, var(--cobalt); clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 0 100%, 13px 50%); white-space: nowrap; animation: unroll .3s ease-out; }
+.hint { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); padding: 11px 30px 12px; font: 400 18px/1.2 var(--display); color: var(--cream); background: linear-gradient(var(--gold) 0 2px, transparent 0) 0 4px / 100% 100% no-repeat, linear-gradient(var(--gold), var(--gold)) 0 calc(100% - 4px) / 100% 2px no-repeat, var(--cobalt); clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 0 100%, 13px 50%); width: max-content; max-width: 96vw; text-align: center; text-wrap: balance; animation: unroll .3s ease-out; }
 .coach { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 126px); max-width: 460px; margin: 0 auto; display: flex; align-items: center; gap: 6px; border-width: 22px; border-image-width: 22px; color: var(--ink); animation: rise .3s ease-out; }
 .coach p { flex: 1; font-size: 18px; line-height: 1.26; text-wrap: pretty; }
 .coach button { flex: none; min-height: 44px; margin: -4px -8px -4px 0; padding: 0 8px; font: 400 16px/1 var(--display); color: var(--clay); text-decoration: underline; text-underline-offset: 4px; }
@@ -195,7 +197,8 @@ tr.later { opacity: .5; }
 .screen.big { justify-content: space-between; padding-top: calc(env(safe-area-inset-top) + 13vh); background: linear-gradient(rgba(24, 16, 11, .6), transparent 45%, rgba(24, 16, 11, .72)); }
 .screen.big h1 { font-size: 68px; }
 .screen p { font-size: 19px; color: #e3d5bb; }
-.stack { display: grid; gap: 14px; width: min(300px, 100%); margin-top: 26px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: min(340px, 100%); margin-top: 26px; }
+.stack > .row { width: 100%; gap: 8px; } .stack > .row button { padding: 0 6px; font-size: clamp(15px, 4.6vw, 18px); }
 
 /* A boss arrives */
 .duel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 20px 26px; pointer-events: auto; text-align: center; background: radial-gradient(circle at 50% 42%, rgba(120, 22, 14, .82), rgba(24, 7, 5, .95) 72%); animation: show .25s; }
@@ -324,7 +327,6 @@ tr.later { opacity: .5; }
   .coach { left: 8px; right: auto; bottom: 14px; width: 184px; flex-direction: column; align-items: stretch; }
   .coach button { margin: 0; }
   .hint { bottom: 18px; }
-  .goal.boss { padding-left: 34px; }
   .ending { flex-direction: row; align-items: center; gap: 20px; } .ending header { flex: 1; } .ending .close { width: 300px; }
   .duel img { width: min(170px, 34vh); } .duel h2 { font-size: 32px; }
 }
@@ -342,7 +344,8 @@ tr.later { opacity: .5; }
   .sheet { max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: none; }
   .sheet .strip { display: none; } .sheet .stack { grid-template-columns: 1fr 1fr; } .sheet label, .choice { min-height: 38px; }
   .bottom.panel .row { position: sticky; bottom: 0; }
-  .bottom.panel .kiln { padding: 7px; } .stagebox, .levels ul { min-height: 0; }
+  .bottom.panel .kiln { padding: 7px; margin-bottom: 8px; } .bottom .recipes { grid-template-columns: 1fr 1fr; gap: 6px; } .recipe .effect { zoom: .7; } .recipe b { font-size: 14px; }
+  .kiln .does { min-height: 0; margin-top: 6px; font-size: 13px; line-height: 1.15; } .change { gap: 4px 8px; } .bottom.panel .row { gap: 7px; } .bottom.panel .row .main, .bottom.panel .row .quiet { min-height: 42px; } .stagebox, .levels ul { min-height: 0; }
   .screen.big { padding-top: 6vh; padding-bottom: 18px; } .screen.big h1 { font-size: 50px; } .screen .stack { margin-top: 12px; }
 }
 @media (max-height: 700px) { .coach p { font-size: 16px; } .sheet h2 { font-size: 26px; } }

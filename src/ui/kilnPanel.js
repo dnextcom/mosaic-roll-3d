@@ -1,6 +1,7 @@
 import { COLORS, COLOR_NAMES, RECIPES } from '../core/catalog.js';
 import { replaced } from '../core/kiln.js';
 import { GLAZE } from '../scene/palette.js';
+import { msg, t } from '../i18n.js';
 import { h } from './dom.js';
 import { effectPicture, faceCanvas } from './pictures.js';
 
@@ -29,7 +30,7 @@ export function kilnPanel({ run, die, recipe, color, result, onRecipe, onColor }
       !choose && h('span', {}, 'Antes'),
       !choose && facesOf(die, size),
       h('span', {}, 'Después'), facesOf(result, size),
-      lost && h('small.lost', {}, `Sustituye a ${RECIPES[lost].name}`));
+      lost && h('small.lost', {}, msg`Sustituye a ${t(RECIPES[lost].name)}`));
   }
   return h('div.kiln', {}, h(`div.recipes${cards.length === 1 ? '.one' : ''}`, {}, cards), h('p.does', {}, RECIPES[recipe].text), h('div.stagebox', {}, body));
 }

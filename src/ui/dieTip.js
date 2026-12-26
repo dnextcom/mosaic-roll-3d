@@ -1,12 +1,13 @@
 import { ALL_COLORS, COLOR_NAMES, RECIPES, SPECIALS } from '../core/catalog.js';
+import { capital, msg, t } from '../i18n.js';
 import { h } from './dom.js';
 import { facesOf } from './kilnPanel.js';
 import { effectPicture } from './pictures.js';
 
 function nameOf({ colors }) {
   if (colors.length === ALL_COLORS.length) return 'Dado de todos los colores';
-  const names = colors.map((c) => COLOR_NAMES[c]);
-  return `Dado ${names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0]}`;
+  const names = colors.map((c) => t(COLOR_NAMES[c]));
+  return capital(names.length > 1 ? msg`Dado ${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : msg`Dado ${names[0]}`);
 }
 
 // The card of a die, whether it comes from the bag, the hand or the board

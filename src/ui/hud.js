@@ -1,5 +1,6 @@
 import { BOSSES, COMBOS, FINAL_ROUND, bossText, comboRound, comboText, comboValue, percent } from '../core/catalog.js';
 import { bossUrl } from '../scene/assets.js';
+import { msg, t } from '../i18n.js';
 import { h, icon, num } from './dom.js';
 import { comboPicture } from './pictures.js';
 
@@ -41,7 +42,7 @@ export class Hud {
       h(`div.goal${run.boss ? '.boss' : ''}`, {}, run.boss && h('img', { src: bossUrl(run.boss), alt: '' }),
         h('div.goal-line', {}, score, h('span', {}, ` / ${num(run.target)}`)),
         h('div.bar', {}, h('i', { style: `width:${Math.min(100, (run.score / run.target) * 100)}%` })),
-        h('small', {}, `Ronda ${run.round}${run.round <= FINAL_ROUND ? ` de ${FINAL_ROUND}` : ''}`),
+        h('small', {}, run.round <= FINAL_ROUND ? msg`Ronda ${run.round} de ${FINAL_ROUND}` : msg`Ronda ${run.round}`),
         run.boss && h('small.rule', {}, bossText(run.boss, run.bossColor))),
       this.gold(run),
     );
@@ -67,8 +68,8 @@ export class Hud {
       const state = i < run.turn - 1 ? '.gone' : i === run.turn - 1 ? '.now' : '';
       return h(`i${state}${i >= turns ? '.won' : state === '.now' && run.turn > turn ? '.next' : ''}`);
     });
-    return h('div.turns', { 'aria-label': `Turno ${run.turn} de ${run.maxTurns}` }, marks,
-      change !== 0 && h(`b${change > 0 ? '.more' : '.less'}`, {}, `${change > 0 ? '+' : '−'}${Math.abs(change)} ${Math.abs(change) === 1 ? 'turno' : 'turnos'}`));
+    return h('div.turns', { 'aria-label': msg`Turno ${run.turn} de ${run.maxTurns}` }, marks,
+      change !== 0 && h(`b${change > 0 ? '.more' : '.less'}`, {}, change > 0 ? msg`+${change} turno` : msg`−${-change} turno`));
   }
 
   setSum(points, mult) {
@@ -131,7 +132,7 @@ export class Hud {
       .filter((id) => comboRound(id) <= Math.max(run.round, FINAL_ROUND))
       .map((id) => h(`tr${comboRound(id) > run.round ? '.later' : ''}`, {},
         h('td.pic', {}, comboPicture(id, 17)),
-        h('td', {}, COMBOS[id].name, h('small', {}, COMBOS[id].text), comboRound(id) > run.round ? h('small.when', {}, `Desde la ronda ${comboRound(id)}`) : run.levels[id] > 1 && h('small.when', {}, `Nivel ${run.levels[id]}`)),
+        h('td', {}, COMBOS[id].name, h('small', {}, COMBOS[id].text), comboRound(id) > run.round ? h('small.when', {}, msg`Desde la ronda ${comboRound(id)}`) : run.levels[id] > 1 && h('small.when', {}, msg`Nivel ${run.levels[id]}`)),
         h('td.value', {}, comboText(id, comboValue(id, run.levels[id])))));
     this.sheet({ title: 'Combos', note: 'Cuentan los dados pegados, en fila o en columna', body: h('div.scroll', {}, h('table', {}, h('tbody', {}, rows))) });
   }
@@ -146,8 +147,15 @@ export class Hud {
     const above = y - gap - height;
     const left = Math.min(innerWidth - w - 10, Math.max(10, x - w / 2));
     const over = above > 62;
+    const under = y + gap + height < innerHeight - 8;
+    // On a phone lying down there is only room at one side
+    if (!over && !under) {
+      card.style.left = `${x + gap + w < innerWidth - 8 ? x + gap : Math.max(8, x - gap - w)}px`;
+      card.style.top = `${Math.max(8, Math.min(innerHeight - height - 8, y - height / 2))}px`;
+      return;
+    }
     card.style.left = `${left}px`;
-    card.style.top = `${over ? above : Math.min(innerHeight - height - 10, y + gap)}px`;
+    card.style.top = `${over ? above : y + gap}px`;
     // Its point looks at what was touched
     card.classList.add(over ? 'above' : 'below');
     card.style.setProperty('--point', `${Math.min(w - 26, Math.max(26, x - left))}px`);

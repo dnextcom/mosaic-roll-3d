@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BAGS, FACES, LEVELS } from '../core/catalog.js';
+import { msg, t } from '../i18n.js';
 import { bagBefore, isBagOpen, openLevel } from '../core/progress.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
@@ -135,7 +136,7 @@ export class Menu {
       const beaten = this.progress.won[id];
       return {
         point: spot.clone().add(V(0, 0, 1.5)), name: BAGS[id].name, open,
-        text: open ? BAGS[id].text : `Gana con la ${BAGS[bagBefore(id)].name}`,
+        text: open ? BAGS[id].text : msg`Gana con: ${t(BAGS[bagBefore(id)].name)}`,
         level: beaten === undefined ? null : beaten + 1,
       };
     });

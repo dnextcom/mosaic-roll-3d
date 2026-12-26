@@ -4,6 +4,7 @@ import * as game from './core/run.js';
 import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS as STEPS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboGain, comboText, comboValue, levelChanges, levelRules, percent } from './core/catalog.js';
 import { allows, createLesson, dealLesson, endLesson, lessonStep } from './core/lesson.js';
 import { openLevel, isBagOpen, readProgress, recordWin } from './core/progress.js';
+import { LANGUAGES, detect, language, missing, msg, speak, t } from './i18n.js';
 import { audioState, setSoundVolume, sound, soundVolume, unlock } from './audio.js';
 import { musicState, musicVolume, setMood, setMusicVolume, syncMusic, windDown } from './music.js';
 import { allModels, loadRest, loadTitle } from './scene/assets.js';
@@ -20,7 +21,7 @@ import { Die } from './scene/dice.js';
 import { Plaque, buildFloor, buildHourglass, buildPatio, haloOf, shard } from './scene/props.js';
 import { vineShade } from './scene/terrace.js';
 import { clock, wait } from './scene/tween.js';
-import { isSeen, loadProgress, loadQuality, loadRun, markSeen, saveProgress, saveQuality, saveRun } from './storage.js';
+import { isSeen, loadLanguage, loadProgress, loadQuality, loadRun, markSeen, saveLanguage, saveProgress, saveQuality, saveRun } from './storage.js';
 import { openCatalogue } from './ui/catalogue.js';
 import { Coach } from './ui/coach.js';
 import { h, icon, num } from './ui/dom.js';
@@ -105,9 +106,9 @@ async function title(seconds = 1) {
   hud.screen({
     title: 'Bescuit', big: true,
     actions: [
-      saved && { label: `Continuar, ronda ${run.round}`, run: resume },
+      saved && { label: msg`Continuar, ronda ${run.round}`, run: resume },
       { label: saved ? 'Partida nueva' : 'Jugar', quiet: Boolean(saved), run: saved || !isNew() ? openBags : learn },
-      [{ label: 'Tutorial', quiet: true, run: learn }, { label: 'Catálogo', quiet: true, stay: true, run: catalogue }],
+      [{ label: 'Tutorial', quiet: true, run: learn }, { label: 'Catálogo', quiet: true, stay: true, run: catalogue }, { label: 'Ajustes', quiet: true, stay: true, run: titleSettings }],
     ].filter(Boolean),
   });
   await stage.show(TITLE_VIEW, seconds);
@@ -128,7 +129,7 @@ async function openBags() {
   await busy(() => stage.show(bags.view, 1));
   labels.tags(bags.tags().map(({ point, name, text, level, open }) => ({
     point, hang: true, kind: open ? 'bag' : 'bag.shut',
-    text: [h('b', {}, name), h('small', {}, text), level && h('small.won', {}, `Nivel ${level} superado`)],
+    text: [h('b', {}, name), h('small', {}, text), level && h('small.won', {}, msg`Nivel ${level} superado`)],
   })));
 }
 
@@ -146,7 +147,7 @@ async function pickBag(bag) {
 }
 
 function pickLevel(level, open) {
-  if (!open) { sound.no(); return hud.hint(`Gana el nivel ${level} para abrirlo`); }
+  if (!open) { sound.no(); return hud.hint(msg`Gana el nivel ${level} para abrirlo`); }
   hud.hint(null);
   sound.lift();
   chosen.level = level;
@@ -159,13 +160,13 @@ function levelHud() {
   hud.station(null, BAGS[bag].name, [
     h('button.round-button', { onclick: openBags, 'aria-label': 'Volver a las bolsas' }, icon('left')),
     h('button.main', { onclick: askStart }, 'Empezar'),
-  ], null, h('div.levels', {}, h('h2', {}, `Nivel ${level + 1}. ${STEPS[level].name}`), h('ul', {}, levelChanges(bag, level).map((text) => h('li', {}, text)))));
+  ], null, h('div.levels', {}, h('h2', {}, msg`Nivel ${level + 1}. ${t(STEPS[level].name)}`), h('ul', {}, levelChanges(bag, level).map((text) => h('li', {}, text)))));
 }
 
 function askStart() {
   if (locked()) return;
   if (!run || run.phase === 'lost') { newGame(); return; }
-  hud.sheet({ title: '¿Empezar otra partida?', text: `Perderás la que tienes en la ronda ${run.round}.`, actions: [{ label: 'Empezar', run: newGame }] });
+  hud.sheet({ title: '¿Empezar otra partida?', text: msg`Perderás la que tienes en la ronda ${run.round}.`, actions: [{ label: 'Empezar', run: newGame }] });
 }
 
 function newGame() {
@@ -273,7 +274,7 @@ async function startTable(before = null) {
       await travel;
       labels.float('El tablero crece', at(0, 0.6, table.layout.boardZ), 'total');
       await table.grow();
-      if (run.handSize > before.hand) labels.float(`+${run.handSize - before.hand} dado por turno`, at(0, 0.5, table.layout.handZ), '');
+      if (run.handSize > before.hand) labels.float(msg`+${run.handSize - before.hand} dado por turno`, at(0, 0.5, table.layout.handZ), '');
     }
     await wait(0.35);
     const placed = new Set(run.board.cells.filter(Boolean).map((c) => c.uid));
@@ -292,7 +293,7 @@ function pointOver(cells) {
   return points.reduce((a, b) => a.add(b), at(0, 0, 0)).divideScalar(points.length).add(at(0, 0.7, 0));
 }
 
-const gain = ({ points, mult, times, gold }) => [points && `+${num(points)}`, mult && `+${percent(mult)}`, times && `+${percent(times - 1)} al total`, gold && `+${num(gold)} de oro`].filter(Boolean).join('  ');
+const gain = ({ points, mult, times, gold }) => [points && `+${num(points)}`, mult && `+${percent(mult)}`, times && msg`+${percent(times - 1)} al total`, gold && msg`+${num(gold)} de oro`].filter(Boolean).join('  ');
 
 // Combos of the same line are told together
 function moments(steps) {
@@ -344,14 +345,14 @@ async function tellResult(result) {
     if (step.line === 'panel') sound.chime(); else sound.combo(note++);
     const named = group.filter((s) => s.id !== 'line' || group.length === 1);
     named.forEach((s, i) => {
-      const name = step.type === 'special' ? SPECIALS[s.id].name : `${COMBOS[s.id].name}${s.echo ? ', eco' : ''}`;
+      const name = step.type === 'special' ? t(SPECIALS[s.id].name) : s.echo ? msg`${t(COMBOS[s.id].name)}, eco` : t(COMBOS[s.id].name);
       labels.float(`${name} ${gain(s)}`, pointOver(s.cells).add(at(0, 0, i * 0.5 - 0.2)), s.mult && !s.points ? 'mult' : '');
     });
     await table.liftDice(cells, pace(0.5));
   }
   if (result.gold) {
     sound.coin();
-    labels.float(`+${num(result.gold)} de oro`, middle.clone().add(at(0, 0, 0.8)), 'mult');
+    labels.float(msg`+${num(result.gold)} de oro`, middle.clone().add(at(0, 0, 0.8)), 'mult');
     hud.setGold(run);
   }
   if (result.total) {
@@ -421,14 +422,14 @@ function lost() {
   windDown();
   chosen = { bag: run.bagId, level: run.difficulty };
   hud.ending({
-    title: 'Fin de la partida', text: `Te has quedado a ${num(run.target - run.score)} puntos de superar la ronda`,
+    title: 'Fin de la partida', text: msg`Te has quedado a ${num(run.target - run.score)} puntos de superar la ronda`,
     figures: summary(),
     actions: [{ label: 'Otra partida', run: newGame }, { label: 'Cambiar de bolsa', quiet: true, run: openBags }],
   });
   save();
 }
 
-const summary = () => [[num(run.round), run.round === 1 ? 'ronda' : 'rondas'], [num(run.best), 'mejor jugada'], [num(run.bag.reduce((n, d) => n + Object.keys(d.baked).length, 0)), 'mejoras del horno']];
+const summary = () => [[num(run.round), 'última ronda'], [num(run.best), 'mejor jugada'], [num(run.bag.reduce((n, d) => n + Object.keys(d.baked).length, 0)), 'mejoras del horno']];
 
 async function runWon() {
   leave('feast');
@@ -437,11 +438,11 @@ async function runWon() {
     await stage.show(feast.view, 1.1);
     const { bag, level } = run.opened ?? {};
     hud.ending({
-      won: true, title: '¡Has ganado!', text: `${BAGS[run.bagId].name}, nivel ${run.difficulty + 1}`,
+      won: true, title: '¡Has ganado!', text: msg`${t(BAGS[run.bagId].name)}, nivel ${run.difficulty + 1}`,
       figures: summary(),
       news: [
         bag && { picture: portrait({ model: `bag_${bag}` }), what: 'Bolsa nueva', name: BAGS[bag].name },
-        level && { picture: portrait({ model: `level_${level}` }), what: 'Nivel nuevo', name: `${level + 1}. ${STEPS[level].name}` },
+        level && { picture: portrait({ model: `level_${level}` }), what: 'Nivel nuevo', name: `${level + 1}. ${t(STEPS[level].name)}` },
       ].filter(Boolean).map(({ what, ...rest }) => ({ ...rest, text: what })),
       actions: [
         { label: 'Seguir jugando', run: () => { game.keepPlaying(run); save(); openShop(); } },
@@ -462,15 +463,15 @@ function roundWon() {
     save();
     return hud.sheet({
       title: 'Ronda superada',
-      text: `Eso es todo: llegar al objetivo en ${run.maxTurns} turnos. ${waiting ? 'Tu partida te espera.' : `Has ganado ${num(total)} de oro.`}`,
+      text: `${msg`Eso es todo: llegar al objetivo en ${run.maxTurns} turnos.`} ${waiting ? t('Tu partida te espera.') : msg`Has ganado ${num(total)} de oro.`}`,
       actions: [waiting ? { label: 'Volver', run: () => title() } : { label: 'Ir a la tienda', run: openShop }],
       onClose: waiting ? () => title() : openShop,
     });
   }
   return hud.sheet({
     title: 'Ronda superada',
-    text: `+${num(total)} de oro`,
-    note: turns || boss ? [`Ronda ${base}`, turns && `turnos sin usar ${turns}`, boss && `jefe ${boss}`].filter(Boolean).join(', ') : null,
+    text: msg`+${num(total)} de oro`,
+    note: turns || boss ? [msg`Ronda: ${base}`, turns && msg`turnos sin usar: ${turns}`, boss && msg`jefe: ${boss}`].filter(Boolean).join(', ') : null,
     actions: [{ label: 'Ir a la tienda', run: openShop }],
     onClose: openShop,
   });
@@ -479,7 +480,7 @@ function roundWon() {
 // ---- Shop ----
 
 const price = (n) => h('span.price', {}, num(n));
-const missingGold = (cost) => `Te ${cost - run.gold === 1 ? 'falta' : 'faltan'} ${num(cost - run.gold)} de oro`;
+const missingGold = (cost) => msg`Te falta oro: ${num(cost - run.gold)}`;
 
 function shopHud() {
   hud.station(run, 'Tienda', [
@@ -493,8 +494,8 @@ function shopHud() {
 function nextNotice() {
   const next = run.round + 1;
   const special = next % ROUNDS_PER_STAGE === 0;
-  if (!special) return h('p', {}, `Siguiente objetivo: ${num(game.nextTarget(run))}`);
-  return h('div.warning', {}, h('img', { src: bossUrl(run.nextBoss), alt: '' }), h('p', {}, h('b', {}, `Ahora viene ${BOSSES[run.nextBoss].name}`), `${bossText(run.nextBoss, run.nextColor)}. Objetivo: ${num(game.nextTarget(run))}`));
+  if (!special) return h('p', {}, msg`Siguiente objetivo: ${num(game.nextTarget(run))}`);
+  return h('div.warning', {}, h('img', { src: bossUrl(run.nextBoss), alt: '' }), h('p', {}, h('b', {}, msg`Siguiente jefe: ${t(BOSSES[run.nextBoss].name)}`), `${bossText(run.nextBoss, run.nextColor)}. ${msg`Objetivo: ${num(game.nextTarget(run))}`}`));
 }
 
 async function openShop() {
@@ -546,7 +547,7 @@ function showOffer(offer, point) {
     tile: () => ({ title: TILES[offer.id].name, label: rarity(TILES[offer.id].rarity), text: TILES[offer.id].text, full: run.tiles.length >= room.tiles }),
     combo: () => {
       const level = run.levels[offer.id];
-      return { title: COMBOS[offer.id].name, text: COMBOS[offer.id].text, note: `Ahora da ${comboGain(offer.id, comboValue(offer.id, level))}. Con la mejora, ${comboGain(offer.id, comboValue(offer.id, level + 1))}` };
+      return { title: COMBOS[offer.id].name, text: COMBOS[offer.id].text, note: msg`Ahora da ${comboGain(offer.id, comboValue(offer.id, level))}. Con la mejora, ${comboGain(offer.id, comboValue(offer.id, level + 1))}` };
     },
     special: () => ({ title: SPECIALS[offer.id].name, text: SPECIALS[offer.id].text, body: effectPicture(offer.id), note: 'Se usa una vez por ronda', full: run.specials.length >= room.specials }),
     chisel: () => ({ title: 'Cincel', text: 'Un golpe más en cada ronda. Rompe un dado gris y deja libre su hueco' }),
@@ -585,7 +586,7 @@ function showDie(die, point) {
 }
 
 function showCell({ id, color }, point) {
-  hud.tip(near(point), { title: CELLS[id].name, text: color ? `El dado que pongas aquí pasa a ser ${COLOR_NAMES[color]}` : CELLS[id].text });
+  hud.tip(near(point), { title: CELLS[id].name, text: color ? msg`El dado que pongas aquí pasa a ser ${t(COLOR_NAMES[color])}` : CELLS[id].text });
 }
 
 function moveTile(uid, to) {
@@ -638,7 +639,7 @@ async function openKiln() {
   await busy(() => stage.show(kiln.view, 1));
   kilnHud();
   if (!run.shop.baked) await explain('kiln', () => [
-    { ...stage.toScreen(kiln.dicePoint(2.5).add(at(0, 0, 1))), text: 'Elige un dado. Mantén el dedo en cualquiera para ver qué lleva' },
+    { ...stage.toScreen(kiln.dicePoint(2.5).add(at(0, 0, 0.3))), text: 'Elige un dado. Mantén el dedo en cualquiera para ver qué lleva' },
     { ...hud.middleOf('.recipes'), text: 'Elige una mejora' },
     { ...hud.middleOf('.fire'), text: 'Y hornea. Dura toda la partida, y solo hay una por ronda' },
   ]);
@@ -663,7 +664,7 @@ async function bake() {
 function quality() {
   const options = [null, ...LEVELS.keys()];
   const name = h('b');
-  const show = () => { name.textContent = stage.auto ? `Automática (${LEVELS[stage.level].name.toLowerCase()})` : LEVELS[stage.level].name; };
+  const show = () => { name.textContent = stage.auto ? msg`Automática (${t(LEVELS[stage.level].name).toLowerCase()})` : t(LEVELS[stage.level].name); };
   const move = (step) => () => {
     const at = options.indexOf(stage.auto ? null : stage.level);
     const level = options[(at + step + options.length) % options.length];
@@ -678,12 +679,35 @@ function quality() {
 const volume = (name, value, change, after) => h('label', {}, h('span', {}, name),
   h('input', { type: 'range', min: 0, max: 100, value: Math.round(value * 100), oninput: (e) => change(e.target.value / 100), onchange: after }));
 
+const deviceLanguage = () => detect(navigator.languages?.length ? navigator.languages : [navigator.language].filter(Boolean));
+
+function languageChoice(reopen) {
+  const options = [null, ...Object.keys(LANGUAGES)];
+  const saved = loadLanguage();
+  const move = (step) => async () => {
+    const id = options[(options.indexOf(saved) + step + options.length) % options.length];
+    saveLanguage(id);
+    await speak(id ?? deviceLanguage());
+    document.documentElement.lang = language();
+    redraw();
+    reopen();
+  };
+  return h('div.choice', {}, h('span', {}, 'Idioma'), h('button', { 'aria-label': 'Anterior', onclick: move(-1) }, icon('left')),
+    h('b', {}, saved ? LANGUAGES[saved] : msg`Automático (${LANGUAGES[deviceLanguage()]})`), h('button', { 'aria-label': 'Siguiente', onclick: move(1) }, icon('right')));
+}
+
+const settings = (reopen) => h('div.volumes', {}, volume('Música', musicVolume(), setMusicVolume), volume('Efectos', soundVolume(), setSoundVolume, () => sound.combo(2)), quality(), languageChoice(reopen),
+  h('p.note', {}, msg`Suena «The vale path», de Umbría`));
+
+// Writes again what is on the screen, in another language
+function redraw() {
+  ({ title: () => title(0), table: showTable, shop: shopHud, kiln: kilnHud })[place]?.();
+}
+
 function menu() {
   if (locked()) return;
   hud.sheet({
-    title: 'Pausa', text: BAGS[run.bagId].name, note: `Nivel ${run.difficulty + 1}, ${STEPS[run.difficulty].name.toLowerCase()}`, column: true,
-    body: h('div.volumes', {}, volume('Música', musicVolume(), setMusicVolume), volume('Efectos', soundVolume(), setSoundVolume, () => sound.combo(2)), quality(),
-      h('p.note', {}, 'Suena «The vale path», de Umbría')),
+    title: 'Pausa', text: BAGS[run.bagId].name, note: msg`Nivel ${run.difficulty + 1}. ${t(STEPS[run.difficulty].name)}`, column: true, body: settings(menu),
     actions: [
       { label: 'Catálogo', quiet: true, stay: true, run: catalogue },
       { label: waiting ? 'Salir' : 'Guardar y salir', quiet: true, run: () => title() },
@@ -691,7 +715,13 @@ function menu() {
   });
 }
 
+function titleSettings() {
+  hud.sheet({ title: 'Ajustes', body: settings(titleSettings), actions: [{ label: 'Hecho', run: () => title(0) }], onClose: () => title(0) });
+}
+
 async function boot() {
+  await speak(params.get('lang') ?? loadLanguage() ?? deviceLanguage());
+  document.documentElement.lang = language();
   const ui = document.getElementById('ui');
   const loading = h('div.hint', {}, 'Cargando');
   ui.append(loading);
@@ -732,7 +762,7 @@ async function boot() {
   if (params.has('debug')) {
     window.bescuit = {
       get run() { return run; }, set run(r) { run = r; }, get place() { return place; }, get progress() { return progress; }, set progress(p) { progress = p; },
-      game, stage, table, shop, kiln, bags, feast, pointer, clock, hud, labels, resume, title, openBags, learn, lessonStep: () => lessonStep(run), audioState, musicState,
+      game, stage, table, shop, kiln, bags, feast, pointer, clock, hud, labels, resume, title, openBags, learn, lessonStep: () => lessonStep(run), audioState, musicState, missing,
     };
   }
   models = loadRest();

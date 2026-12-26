@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMBOS, TILES, levelRules } from '../core/catalog.js';
+import { COMBOS, ROUNDS_PER_STAGE, TILES, levelRules } from '../core/catalog.js';
 import { model } from './assets.js';
 import { Die } from './dice.js';
 import { still } from './painter.js';
@@ -70,6 +70,8 @@ export class Shop {
   }
 
   stock(run) {
+    // The warning of a boss takes more room than a target
+    this.view.bottom = (run.round + 1) % ROUNDS_PER_STAGE ? 148 : 196;
     for (const { object } of this.items.values()) object.removeFromParent();
     this.items.clear();
     // The first time that a die is there, its shutters open in front of the player

@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium', args: [...(process.env.SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--headless=new', '--use-angle=gles', '--use-gl=angle', '--ignore-gpu-blocklist']), '--mute-audio'] });
 const [width, height] = (process.env.SIZE ?? '390x844').split('x').map(Number);
-const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, locale: 'es-ES' });
 const page = await context.newPage();
 let failed = 0;
 const check = (name, ok) => { console.log(ok ? 'pass' : 'FAIL', name); if (!ok) failed++; };
@@ -71,6 +71,27 @@ for (const level of [0, 1, 2, 3, 4]) {
   });
   check(`quality ${level}: the scene is seen the same moving and still (${light})`, light.every((v) => v > 40) && Math.abs(light[0] - light[1]) < 12);
 }
+
+// ---- Languages ----
+
+const start = page.locator('.screen .main');
+await page.goto(`${url}&lang=en`);
+await start.waitFor();
+check('the game can speak another language', await start.innerText() === 'Play');
+await page.goto(url);
+await start.waitFor();
+await page.waitForTimeout(700);
+check('and by default the one of the device', await start.innerText() === 'Jugar');
+await tapOn('.screen button:has-text("Ajustes")');
+await tapOn('.choice:last-of-type button:last-child');
+await tapOn('.choice:last-of-type button:last-child');
+check('the settings change it at once', await page.locator('.sheet h2').innerText() === 'Ajustos');
+await tapOn('.sheet .main');
+await page.reload();
+await start.waitFor();
+await page.waitForTimeout(700);
+check('and it is remembered', await page.locator('.screen button:has-text("Catàleg")').count() === 1);
+await state(() => localStorage.removeItem('bescuit.language'));
 
 // ---- Tutorial ----
 
@@ -164,7 +185,7 @@ for (const name of ['tile_0', 'combo_1', 'special_0', 'chisel_0']) {
   if (name === 'chisel_0') at.y -= 30;
   await tap(at);
   const card = await page.locator('.tip').boundingBox({ timeout: 2000 }).catch(() => null);
-  const gap = card && Math.max(card.y - at.y, at.y - card.y - card.height);
+  const gap = card && Math.max(card.y - at.y, at.y - card.y - card.height, card.x - at.x, at.x - card.x - card.width);
   check(`${name}: its card opens next to it (${Math.round(gap)} px) and on screen`, card && gap > 0 && gap < 60 && card.x >= 0 && card.x + card.width <= width && card.y >= 0);
   const before = await state(() => window.bescuit.run.gold);
   await tapOn('.tip .main');

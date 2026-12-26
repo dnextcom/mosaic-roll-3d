@@ -19,6 +19,7 @@ const STEPS = [
   { id: 'trio', turn: 2, die: 1, cell: 5, text: 'Pon ahí el 6. Los grises ya no suman, pero su número aún vale: es un trío' },
   { id: 'goal', turn: 2, text: 'Con esto llegas al objetivo de la ronda. Toca Puntuar' },
 ];
+export const LESSON_TEXTS = STEPS.map((s) => s.text);
 const isDone = (run, { die, cell, id }) => {
   if (die !== undefined) return fresh(run, cell);
   return id === 'chisel' && !run.board.cells[cell]?.used;

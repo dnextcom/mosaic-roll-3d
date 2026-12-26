@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { h } from './dom.js';
 
 // Tells a new player what to do next, on top of the game
@@ -16,8 +17,9 @@ export class Coach {
   // from, to: points of the screen. Without `to` the finger taps
   show({ text, from, to = from, taps = 1, onSkip }) {
     this.onSkip = onSkip;
-    if (this.text.textContent !== text || !this.card.isConnected) {
-      this.text.textContent = text;
+    if (this.text.textContent !== t(text) || !this.card.isConnected) {
+      this.text.textContent = t(text);
+      this.skip.textContent = t('Saltar');
       // A new card, so that the change is noticed
       this.card.remove();
       this.root.append(this.card);

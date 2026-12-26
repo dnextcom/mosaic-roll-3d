@@ -1,4 +1,5 @@
 // Every tunable number of the game lives in this file.
+import { msg, t } from '../i18n.js';
 import { neighbors } from './grid.js';
 
 export const COLORS = ['cobalt', 'saffron', 'emerald', 'clay'];
@@ -48,7 +49,7 @@ export function levelChanges(bag, level) {
   const rise = Math.round((levelRules(level, bag).target - 1) * 100);
   return LEVELS.slice(0, level + 1)
     .filter((_, i) => (level ? i > 0 : true) && !(level >= 4 && i === 1))
-    .map(({ text }) => text.replace(/\d+%/, `${rise}%`));
+    .map(({ text }) => t(text).replace(/\d+%/, `${rise}%`));
 }
 
 // Board and hand grow together so three turns can always fill the panel
@@ -100,7 +101,7 @@ export const NUMBER_COMBOS = ['pair', 'trio', 'quartet', 'straight', 'longStraig
 export const percent = (mult) => `${Math.round(mult * 100)}%`;
 export const comboText = (id, value) => (COMBOS[id].kind === 'mult' ? `+${percent(value)}` : `+${value}`);
 // With its unit, for sentences
-export const comboGain = (id, value) => (COMBOS[id].kind === 'mult' ? `${percent(value)} extra` : `+${value} puntos`);
+export const comboGain = (id, value) => (COMBOS[id].kind === 'mult' ? msg`${percent(value)} extra` : msg`+${value} puntos`);
 export const comboValue = (id, level = 1) => COMBOS[id].base + COMBOS[id].step * (level - 1);
 export const comboPrice = (id, level) => COMBOS[id].price + 2 * (level - 1);
 // First round with a board long enough for the combo
@@ -155,14 +156,14 @@ export const BOSSES = {
   stuck: { name: 'El cincel mellado', text: 'No puedes usar el cincel', ease: 0.9 },
   short: { name: 'El reloj de arena', text: 'Tienes un turno menos', ease: 0.8 },
   noPairs: { name: 'Los solitarios', text: 'Las parejas no puntúan', ease: 0.8 },
-  eclipse: { name: 'El eclipse', text: 'Los dados {color} no suman, como si fueran grises', avoid: ['saffron', 'relics'], ease: 0.95 },
+  eclipse: { name: 'El eclipse', text: 'Los dados {color} no suman, como si fueran grises', general: 'Los dados de un color no suman, como si fueran grises', avoid: ['saffron', 'relics'], ease: 0.95 },
   few: { name: 'La mano corta', text: 'Te dan un dado menos en cada turno', ease: 0.8 },
   balance: { name: 'La balanza', text: 'Los números impares no suman puntos', avoid: ['even'] },
   slumber: { name: 'El sueño del sultán', text: 'En cada turno, dos de tus azulejos no funcionan', from: 8, ease: 0.85 },
   toll: { name: 'El peaje', text: 'Pagas 1 de oro por cada dado que juegas' },
 };
 const PLURALS = { cobalt: 'azules', saffron: 'amarillos', emerald: 'verdes', clay: 'rojos' };
-export const bossText = (id, color) => BOSSES[id].text.replace('{color}', PLURALS[color] ?? 'de un color');
+export const bossText = (id, color) => (color || !BOSSES[id].general ? t(BOSSES[id].text).replace('{color}', t(PLURALS[color])) : t(BOSSES[id].general));
 
 export const RARITY = {
   common: { name: 'Común', weight: 45, tone: '#b9ab92' },

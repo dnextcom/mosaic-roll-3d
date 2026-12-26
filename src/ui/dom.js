@@ -1,3 +1,6 @@
+import { locale, t } from '../i18n.js';
+
+// Every text of the interface goes through here, so this is where it changes language
 export function h(tag, props = {}, ...children) {
   const [name, ...classes] = tag.split('.');
   const node = document.createElement(name || 'div');
@@ -5,9 +8,9 @@ export function h(tag, props = {}, ...children) {
   for (const [key, value] of Object.entries(props)) {
     if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
     else if (key in node && key !== 'style') node[key] = value;
-    else if (value !== undefined && value !== false) node.setAttribute(key, value);
+    else if (value !== undefined && value !== false) node.setAttribute(key, key === 'aria-label' ? t(value) : value);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false).map(t));
   return node;
 }
 
@@ -30,5 +33,5 @@ export function icon(name) {
   return svg;
 }
 
-const format = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2, useGrouping: true });
-export const num = (n) => format.format(n);
+const formats = {};
+export const num = (n) => (formats[locale()] ??= new Intl.NumberFormat(locale(), { maximumFractionDigits: 2, useGrouping: true })).format(n);
