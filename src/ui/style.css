@@ -65,6 +65,8 @@ button:disabled { cursor: default; }
 /* ---- Around the scene ---- */
 .top, .bottom { position: absolute; left: 0; right: 0; padding: 0 10px; color: var(--ink); }
 .top { top: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; padding-top: calc(env(safe-area-inset-top) + 10px); }
+/* The hole of the camera, when the phone lies down */
+.top { margin-left: env(safe-area-inset-left); } .bottom { margin-right: env(safe-area-inset-right); }
 .bottom { bottom: 0; padding-top: 26px; padding-bottom: calc(env(safe-area-inset-bottom) + 14px); }
 .bottom.panel { background: linear-gradient(transparent, rgba(240, 231, 213, .96) 26px); }
 .top:empty, .bottom:empty { display: none; }
@@ -324,7 +326,7 @@ tr.later { opacity: .5; }
   .recipes { grid-template-columns: 1fr; }
   .faces { gap: 3px; } .faces canvas { width: 21px !important; height: 21px !important; }
   .swatches { gap: 7px; } .swatches button { width: 32px; }
-  .coach { left: 8px; right: auto; bottom: 14px; width: 184px; flex-direction: column; align-items: stretch; }
+  .coach { left: calc(env(safe-area-inset-left) + 8px); right: auto; bottom: 14px; width: 184px; flex-direction: column; align-items: stretch; }
   .coach button { margin: 0; }
   .hint { bottom: 18px; }
   .ending { flex-direction: row; align-items: center; gap: 20px; } .ending header { flex: 1; } .ending .close { width: 300px; }

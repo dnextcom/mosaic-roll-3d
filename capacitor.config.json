@@ -1,6 +1,9 @@
 {
-  "appId": "net.wonderbits.bescuit",
+  "appId": "com.diablonext.bescuit",
   "appName": "Bescuit",
   "webDir": "dist",
-  "backgroundColor": "#2b211a"
+  "backgroundColor": "#e9dfca",
+  "plugins": {
+    "SystemBars": { "hidden": true, "initialViewportFitValueHint": "cover" }
+  }
 }

@@ -21,7 +21,7 @@ npm run build     # versión final en dist/
 
 Con `?todo` en la dirección se abren todas las bolsas y niveles para probarlos, sin guardar lo que se gane. Con `?lang=es`, `ca`, `en` o `fr` se fuerza un idioma. Con `?quality=0` a `4` se fuerza un nivel de calidad. Con `?notips` no salen el tutorial ni las explicaciones de la primera vez.
 
-Android, con Java 21 y el SDK instalados: `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.
+Android: al subir una etiqueta `v0.4.0`, `.github/workflows/android.yml` compila la app con esa versión, la firma y la envía a la beta abierta de Google Play. Lanzándolo a mano desde la pestaña Actions solo la compila. La firma y el acceso a Google Play son secretos del repositorio. El icono y la pantalla de carga salen de `python3 assets/icon/build.py`. En local hacen falta Node 22, Java 21 y el SDK: `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.
 
 Publicado en el puerto 8090 con nginx. Sirve `dist/`, así que basta con `npm run build` para actualizarlo:
 
