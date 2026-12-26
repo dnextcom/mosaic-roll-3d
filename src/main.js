@@ -180,6 +180,9 @@ async function resume() {
   await everything();
   chosen = { bag: run.bagId, level: run.difficulty };
   Object.assign(hud.shown, { turns: undefined, turn: undefined, score: run.score, gold: run.gold });
+  // Saved in a dead end, before the game could tell them
+  if (run.phase === 'play' && game.isBlocked(run)) Object.assign(run, { phase: 'lost', blocked: true });
+  if (run.phase === 'lost') { await startTable(); return lost(); }
   if (run.phase === 'shop') return openShop();
   if (run.phase === 'won') return roundWon();
   return startTable();
@@ -361,8 +364,18 @@ async function tellResult(result) {
   }
 }
 
-async function endTurn() {
-  if (locked() || !allows(run, 'score')) return;
+// Some plays fill the board for good. Nobody should find out afterwards
+function askEnd() {
+  const short = run.target - run.score - game.preview(run).total;
+  hud.sheet({
+    title: '¿Puntuar ya?', text: 'Con esta jugada el tablero se queda lleno y no podrás romper ningún dado: se acaba la partida.', note: msg`Te faltarían ${num(short)} puntos`,
+    actions: [{ label: 'Puntuar', quiet: true, run: () => endTurn(true) }, { label: 'Pensarlo', run: () => {} }],
+  });
+}
+
+async function endTurn(sure = false) {
+  if (locked() || !allows(run, 'score')) return undefined;
+  if (sure !== true && game.endsHere(run)) return askEnd();
   hud.hint(null);
   coach.hide();
   table.select(null);
@@ -392,7 +405,8 @@ async function endTurn() {
   if (run.phase === 'lost') return lost();
   if (run.phase === 'shop' || run.phase === 'won') return roundWon();
   if (run.lesson) return guide();
-  if (run.turn === 2 && run.round === 1 && run.board.cells.some((c) => c?.used)) hud.hint('Toca un dado gris para romperlo');
+  if (run.board.cells.every((c, i) => c || run.board.broken.includes(i))) hud.hint('Tablero lleno: toca un dado gris para romperlo');
+  else if (run.turn === 2 && run.round === 1 && run.board.cells.some((c) => c?.used)) hud.hint('Toca un dado gris para romperlo');
   return undefined;
 }
 
@@ -422,7 +436,7 @@ function lost() {
   windDown();
   chosen = { bag: run.bagId, level: run.difficulty };
   hud.ending({
-    title: 'Fin de la partida', text: msg`Te has quedado a ${num(run.target - run.score)} puntos de superar la ronda`,
+    title: 'Fin de la partida', text: `${run.blocked ? `${t('El tablero se ha llenado y no podías romper ningún dado.')} ` : ''}${msg`Te has quedado a ${num(run.target - run.score)} puntos de superar la ronda`}`,
     figures: summary(),
     actions: [{ label: 'Otra partida', run: newGame }, { label: 'Cambiar de bolsa', quiet: true, run: openBags }],
   });
@@ -639,7 +653,7 @@ async function openKiln() {
   await busy(() => stage.show(kiln.view, 1));
   kilnHud();
   if (!run.shop.baked) await explain('kiln', () => [
-    { ...stage.toScreen(kiln.dicePoint(2.5).add(at(0, 0, 0.3))), text: 'Elige un dado. Mantén el dedo en cualquiera para ver qué lleva' },
+    { ...stage.toScreen(kiln.dicePoint(2.5)), text: 'Elige un dado. Mantén el dedo en cualquiera para ver qué lleva' },
     { ...hud.middleOf('.recipes'), text: 'Elige una mejora' },
     { ...hud.middleOf('.fire'), text: 'Y hornea. Dura toda la partida, y solo hay una por ronda' },
   ]);
@@ -719,6 +733,13 @@ function titleSettings() {
   hud.sheet({ title: 'Ajustes', body: settings(titleSettings), actions: [{ label: 'Hecho', run: () => title(0) }], onClose: () => title(0) });
 }
 
+// Without a connection there is nothing to wait for
+function failed() {
+  document.querySelectorAll('.hint').forEach((hint) => hint.remove());
+  const again = () => location.reload();
+  hud.sheet({ title: 'No se ha podido cargar', text: 'Comprueba la conexión y vuelve a intentarlo.', actions: [{ label: 'Reintentar', run: again }], onClose: again });
+}
+
 async function boot() {
   await speak(params.get('lang') ?? loadLanguage() ?? deviceLanguage());
   document.documentElement.lang = language();
@@ -726,7 +747,7 @@ async function boot() {
   const loading = h('div.hint', {}, 'Cargando');
   ui.append(loading);
   // The figures of the unique dice are painted with this font
-  await Promise.all([loadTitle(), document.fonts.load('600 100px "Source Serif 4"', '123456')]);
+  await Promise.all([loadTitle(), document.fonts.load('600 100px "Source Serif 4"', '123456').catch(() => {})]);
   loading.remove();
 
   stage.scene.add(still(buildPatio()), still(buildFloor()));
@@ -767,6 +788,7 @@ async function boot() {
   }
   models = loadRest();
   rest = models.then(getReady).then(() => { complete = true; });
+  rest.catch(failed);
   title(0);
 }
 
@@ -782,6 +804,6 @@ async function getReady() {
   [...dice, ghost, fired].forEach((die) => die.remove());
 }
 
-boot();
+boot().catch(failed);
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => {});

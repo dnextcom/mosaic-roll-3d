@@ -68,9 +68,6 @@ export const TURNS = 3;
 export const CHISEL = { most: 3, price: 6, growth: 3 };
 export const EXTRA_TURN = { price: 20, from: 9 };
 export const COMBO_OFFERS = 3;
-// Dice on the table of the kiln, and how many of them are the most worked ones
-export const KILN_DICE = 6;
-export const KILN_WORKED = 3;
 
 export const TARGETS = [
   45, 60, 80, 100,

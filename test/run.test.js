@@ -347,6 +347,82 @@ describe('progresión', () => {
   });
 });
 
+describe('callejones sin salida', () => {
+  // A turn that fills the board without reaching the target
+  const full = (change = () => {}) => {
+    const run = start();
+    Object.assign(run, { target: 9999, chiselLeft: 1 });
+    run.board.cells = run.board.cells.map((_, i) => (i < 5 ? { uid: 90 + i, face: 0, value: 1, faces: [1, 1, 1, 1, 1, 1], colors: ['clay'], baked: {}, wild: [], used: true } : null));
+    change(run);
+    game.place(run, run.hand[0].uid, 5);
+    return run;
+  };
+  test('con el tablero lleno y sin cincel se acaba la partida, sin turnos vacíos', () => {
+    for (const change of [(run) => { run.boss = 'stuck'; }, (run) => { run.chiselLeft = 0; }]) {
+      const run = full(change);
+      assert.equal(game.isBlocked(run), false);
+      game.endTurn(run);
+      assert.equal(run.phase, 'lost');
+      assert.ok(run.turn < run.maxTurns);
+      assert.equal(game.isBlocked(run), true);
+      assert.equal(run.blocked, true);
+    }
+  });
+  test('perder en el último turno no es quedarse sin salida', () => {
+    const run = full((r) => { r.chiselLeft = 0; r.turn = r.maxTurns; });
+    game.endTurn(run);
+    assert.equal(run.phase, 'lost');
+    assert.ok(!run.blocked);
+  });
+  test('los dados que no se vuelven grises no se pueden romper, así que también cierran el tablero', () => {
+    const run = full((r) => { r.board.cells.forEach((c) => { if (c) c.baked = { eternal: 1 }; }); r.hand[0].baked = { eternal: 1 }; });
+    game.endTurn(run);
+    assert.equal(run.phase, 'lost');
+  });
+  test('si queda un golpe de cincel y algo que romper, se sigue', () => {
+    const run = full();
+    game.endTurn(run);
+    assert.equal(run.phase, 'play');
+    assert.equal(game.isBlocked(run), false);
+    assert.ok(game.chisel(run, 0));
+    assert.ok(game.place(run, run.hand[0].uid, 0));
+  });
+  test('si esa jugada llega al objetivo, se gana', () => {
+    const run = full((r) => { r.boss = 'stuck'; r.target = 1; });
+    game.endTurn(run);
+    assert.equal(run.phase, 'shop');
+  });
+  test('se sabe antes de puntuar que esa jugada cierra la partida, y mirarlo no cambia nada', () => {
+    const run = full((r) => { r.chiselLeft = 0; });
+    const before = structuredClone(run);
+    assert.equal(game.endsHere(run), true);
+    assert.deepEqual(run, before);
+    assert.equal(game.endsHere(full()), false);
+    // In the last turn there is nothing to warn about: it is over anyway
+    assert.equal(game.endsHere(full((r) => { r.chiselLeft = 0; r.turn = r.maxTurns; })), false);
+    assert.equal(game.endsHere(full((r) => { r.chiselLeft = 0; r.target = 1; })), false);
+  });
+  test('La grieta nunca rompe el último hueco libre', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = start(seed);
+      Object.assign(run, { boss: 'broken', target: 9999, chiselLeft: 0 });
+      run.hand.forEach((d, i) => game.place(run, d.uid, i));
+      game.pickUp(run, run.hand[3].uid);
+      run.board.broken = [5, 3];
+      run.board.cells[4] = null;
+      game.endTurn(run);
+      assert.equal(run.phase, 'play');
+      assert.equal(run.board.broken.length, 2);
+      assert.ok(game.place(run, run.hand[0].uid, 4));
+    }
+  });
+  test('una partida guardada en un callejón se da por perdida al volver', () => {
+    const run = full((r) => { r.chiselLeft = 0; });
+    run.board.cells.forEach((c) => { c.used = true; });
+    assert.equal(game.isBlocked(run), true);
+  });
+});
+
 describe('turno extra', () => {
   // In the shop after that round, with gold to spare
   const inShop = (round, options) => {
@@ -600,45 +676,24 @@ describe('tienda', () => {
 describe('horno', () => {
   const ready = (seed = 1, options) => { const run = start(seed, options); toShop(run); return run; };
   const withRecipe = (recipe, options) => { const run = ready(1, options); run.shop.recipes = [recipe, 'gild']; return run; };
-  const first = (run) => run.bag.find((d) => d.uid === run.shop.dice[0]);
+  const first = (run) => run.bag[0];
 
-  test('cada visita ofrece dos recetas distintas y seis dados de la bolsa', () => {
+  test('cada visita ofrece dos recetas distintas, para cualquier dado de la bolsa', () => {
     const run = ready();
     assert.equal(new Set(run.shop.recipes).size, 2);
     assert.ok(run.shop.recipes.every((id) => RECIPES[id]));
-    assert.equal(new Set(run.shop.dice).size, 6);
+    run.shop.recipes = ['double'];
+    for (const { uid } of run.bag) assert.ok(game.tryBake(run, uid, 'double'));
   });
-  test('los tres dados más mejorados vuelven siempre, para seguir con ellos', () => {
-    for (let seed = 1; seed <= 20; seed++) {
-      const run = start(seed);
-      [[0, { gild: 1 }], [3, { gild: 1, double: 1 }], [5, { wild: 2, eternal: 1 }], [8, { dye: 1, double: 1 }]].forEach(([i, baked]) => { run.bag[i].baked = baked; });
-      run.hand = [];
-      run.target = 0;
-      game.endTurn(run);
-      const back = [3, 5, 8].map((i) => run.bag[i].uid);
-      assert.ok(back.every((uid) => run.shop.dice.includes(uid)));
-      assert.equal(run.shop.dice.length, 6);
-    }
-  });
-  test('los dados que no has jugado entran seguro', () => {
-    const run = start();
-    game.place(run, run.hand[0].uid, 0);
-    const kept = run.hand.slice(1).map((d) => d.uid);
-    run.target = 1;
-    game.endTurn(run);
-    assert.ok(kept.every((uid) => run.shop.dice.includes(uid)));
-  });
-  test('un dado que se deshace en Arena blanda se ha jugado, y no entra seguro', () => {
-    const inside = Array.from({ length: 20 }, (_, i) => {
-      const run = start(i + 1);
-      run.board.mods[0] = { id: 'fragile' };
-      const { uid } = run.hand[0];
-      game.place(run, uid, 0);
-      run.target = 1;
-      game.endTurn(run);
-      return run.shop.dice.includes(uid);
-    });
-    assert.ok(inside.filter(Boolean).length < 10);
+  test('la bolsa se enseña ordenada: primero los más mejorados y luego por colores', () => {
+    const run = ready();
+    run.bag[7].baked = { gild: 1, double: 1 };
+    run.bag[2].baked = { gild: 1 };
+    const shown = game.sortedBag(run);
+    assert.equal(shown.length, run.bag.length);
+    assert.deepEqual(shown.slice(0, 2).map((d) => d.uid), [run.bag[7].uid, run.bag[2].uid]);
+    const colors = shown.slice(2).map((d) => d.colors[0]);
+    assert.equal(colors.filter((c, i) => c !== colors[i - 1]).length, new Set(colors).size);
   });
   test('solo se hornea una vez por visita, y lo que enseña la prueba es lo que sale', () => {
     const run = withRecipe('wild');
@@ -647,14 +702,13 @@ describe('horno', () => {
     assert.equal(first(run).wild.length, 0);
     assert.deepEqual(game.bake(run, uid, 'wild'), shown);
     assert.equal(shown.wild.length, 3);
-    assert.equal(game.bake(run, run.shop.dice[1], 'gild'), null);
+    assert.equal(game.bake(run, run.bag[1].uid, 'gild'), null);
   });
-  test('no vale una receta que no se ofrece ni un dado que no está en el horno', () => {
+  test('no vale una receta que no se ofrece ni un dado que no es tuyo', () => {
     const run = withRecipe('double');
     const other = Object.keys(RECIPES).find((id) => !run.shop.recipes.includes(id));
     assert.equal(game.bake(run, first(run).uid, other), null);
-    const outside = run.bag.find((d) => !run.shop.dice.includes(d.uid));
-    assert.equal(game.bake(run, outside.uid, 'double'), null);
+    assert.equal(game.bake(run, 9999, 'double'), null);
   });
   test('un dado solo puede llevar un eco: el nuevo sustituye al otro, y se puede volver atrás', () => {
     const run = withRecipe('colorEcho');

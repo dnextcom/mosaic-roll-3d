@@ -331,4 +331,13 @@ export default {
   'Dados': 'Dice',
   'Rondas': 'Rounds',
   'Bolsas': 'Bags',
+  'Te faltarían {0} puntos': 'You would be {0} points short',
+  '¿Puntuar ya?': 'Score now?',
+  'Con esta jugada el tablero se queda lleno y no podrás romper ningún dado: se acaba la partida.': 'This play leaves the board full and you will not be able to break any die: the run ends.',
+  'Pensarlo': 'Think again',
+  'Tablero lleno: toca un dado gris para romperlo': 'Full board: tap a grey die to break it',
+  'El tablero se ha llenado y no podías romper ningún dado.': 'The board filled up and you could not break any die.',
+  'No se ha podido cargar': 'It could not load',
+  'Comprueba la conexión y vuelve a intentarlo.': 'Check your connection and try again.',
+  'Reintentar': 'Try again',
 };

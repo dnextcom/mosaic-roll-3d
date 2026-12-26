@@ -348,5 +348,6 @@ tr.later { opacity: .5; }
   .kiln .does { min-height: 0; margin-top: 6px; font-size: 13px; line-height: 1.15; } .change { gap: 4px 8px; } .bottom.panel .row { gap: 7px; } .bottom.panel .row .main, .bottom.panel .row .quiet { min-height: 42px; } .stagebox, .levels ul { min-height: 0; }
   .screen.big { padding-top: 6vh; padding-bottom: 18px; } .screen.big h1 { font-size: 50px; } .screen .stack { margin-top: 12px; }
 }
+@media (max-width: 380px) { .recipe .effect { zoom: .86; } }
 @media (max-height: 700px) { .coach p { font-size: 16px; } .sheet h2 { font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil, .screen, .coach, .marks, .tip, .hint, .fire .icon { animation: none; } }

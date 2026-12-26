@@ -84,7 +84,7 @@ for (let guard = 0; guard < 90; guard++) {
     await page.click('.bottom .main');
     await ready();
     // Bakes the first die that accepts the first recipe
-    await page.evaluate(() => { const { kiln, run } = window.bescuit; kiln.toggle(run.shop.dice[0]); });
+    await page.evaluate(() => { const { kiln, run } = window.bescuit; kiln.toggle(run.bag[0].uid); });
     const oven = await page.$('.bottom .fire:not([disabled])');
     if (oven) { await oven.click(); await ready(); }
     const news = await page.evaluate(() => {

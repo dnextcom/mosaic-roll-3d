@@ -331,4 +331,13 @@ export default {
   'Dados': 'Dés',
   'Rondas': 'Manches',
   'Bolsas': 'Sacs',
+  'Te faltarían {0} puntos': 'Il te manquerait {0} points',
+  '¿Puntuar ya?': 'Compter maintenant ?',
+  'Con esta jugada el tablero se queda lleno y no podrás romper ningún dado: se acaba la partida.': 'Ce coup remplit le plateau et tu ne pourras plus casser de dé : la partie se termine.',
+  'Pensarlo': 'Réfléchir',
+  'Tablero lleno: toca un dado gris para romperlo': 'Plateau plein : touche un dé gris pour le casser',
+  'El tablero se ha llenado y no podías romper ningún dado.': 'Le plateau s\'est rempli et tu ne pouvais plus casser de dé.',
+  'No se ha podido cargar': 'Le chargement a échoué',
+  'Comprueba la conexión y vuelve a intentarlo.': 'Vérifie ta connexion et réessaie.',
+  'Reintentar': 'Réessayer',
 };

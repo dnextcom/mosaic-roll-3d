@@ -331,4 +331,13 @@ export default {
   'Dados': 'Daus',
   'Rondas': 'Rondes',
   'Bolsas': 'Bosses',
+  'Te faltarían {0} puntos': 'Et faltarien {0} punts',
+  '¿Puntuar ya?': 'Puntuar ja?',
+  'Con esta jugada el tablero se queda lleno y no podrás romper ningún dado: se acaba la partida.': 'Amb esta jugada el tauler es queda ple i no podràs trencar cap dau: s\'acaba la partida.',
+  'Pensarlo': 'Pensar-ho',
+  'Tablero lleno: toca un dado gris para romperlo': 'Tauler ple: toca un dau gris per a trencar-lo',
+  'El tablero se ha llenado y no podías romper ningún dado.': 'El tauler s\'ha omplit i no podies trencar cap dau.',
+  'No se ha podido cargar': 'No s\'ha pogut carregar',
+  'Comprueba la conexión y vuelve a intentarlo.': 'Comprova la connexió i torna-ho a intentar.',
+  'Reintentar': 'Reintentar',
 };

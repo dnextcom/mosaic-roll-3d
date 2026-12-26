@@ -207,7 +207,7 @@ check('sound is running after a touch', await state(() => window.bescuit.audioSt
 await tapOn('.bottom .main');
 await ready();
 check('next goes from the shop to the kiln', await inPlace('kiln'));
-check('six dice to choose from, and baking waits for one', await state(() => window.bescuit.run.shop.dice.length === 6) && await page.locator('.bottom .fire').isDisabled());
+check('the whole bag to choose from, and baking waits for one', await state(() => window.bescuit.kiln.bagged.length === window.bescuit.run.bag.length) && await page.locator('.bottom .fire').isDisabled());
 await tap(await spot('kiln', 1));
 await page.waitForTimeout(900);
 check('with a die inside, baking is the button that lights up', await page.locator('.bottom .fire').isEnabled() && await page.locator('.bottom .main').count() === 1);
@@ -314,6 +314,43 @@ check('combos can be seen from the shop', await page.locator('.sheet tr').count(
 await tap({ x: 8, y: height - 8 });
 await state(() => { const b = window.bescuit; b.game.nextRound(b.run); b.resume(); });
 await ready();
+
+// ---- Dead ends ----
+
+// No chisel, and the last cells about to be filled
+const corner = (id) => state((boss) => {
+  const b = window.bescuit;
+  const run = b.game.createRun(4);
+  Object.assign(run, { round: 3, phase: 'shop', nextBoss: boss });
+  b.game.nextRound(run);
+  run.target = 9999;
+  run.board.cells = run.board.cells.map((_, i) => (i ? { ...run.bag[i], face: 0, value: 1, used: true } : null));
+  run.turn = 2;
+  run.hand = run.hand.filter((d) => !run.board.cells.some((c) => c?.uid === d.uid));
+  b.run = run;
+  b.resume();
+}, id);
+await corner('stuck');
+await page.waitForFunction(() => window.bescuit.place === 'table');
+await ready();
+await tap(await spot('die', 0));
+await tap(await spot('cell', 0));
+await tapOn('.bottom .main');
+check('a play that leaves nothing to do is asked about first', await page.locator('.sheet').isVisible() && await state(() => window.bescuit.run.phase === 'play'));
+await tapOn('.sheet .main');
+await tap(await spot('cell', 0));
+check('and it can be taken back', await state(() => window.bescuit.run.board.cells[0] === null));
+await tap(await spot('die', 0));
+await tap(await spot('cell', 0));
+await tapOn('.bottom .main');
+await tapOn('.sheet .quiet');
+await page.waitForSelector('.ending');
+await ready();
+check('going on ends the run and says why', (await page.locator('.ending header').innerText()).includes('no podías romper'));
+await tapOn('.ending .main');
+await page.waitForFunction(() => window.bescuit.place === 'table' && window.bescuit.run.round === 1);
+await ready();
+check('and another run can start', await state(() => window.bescuit.run.phase === 'play'));
 
 // ---- Winning opens the next bag and level, and it stays open ----
 

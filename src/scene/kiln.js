@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { KILN_DICE } from '../core/catalog.js';
+import { sortedBag } from '../core/run.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
 import { still } from './painter.js';
@@ -8,9 +8,12 @@ import { ease, moveTo, tween, wait } from './tween.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const AT = V(3.2, 0, -10.6);
-const STEP = 0.9;
-const SIZE = 0.74;
-const ROW_Z = -6.2;
+const WIDE = 5.3;
+const ROW_Z = -6.45;
+// Size of the die on the tray
+const INSIDE = 0.8;
+// Dice in each row, by how many there are in the bag
+const COLUMNS = [[12, 6], [21, 7], [32, 8], [45, 9], [Infinity, 11]];
 
 export class Kiln {
   constructor(stage) {
@@ -64,19 +67,34 @@ export class Kiln {
     return V(0, 0.5, 2.7).add(AT);
   }
 
-  slotPoint() { return this.slot('slot_out').add(V(0, SIZE / 2 + 0.02, 0)); }
+  slotPoint() { return this.slot('slot_out').add(V(0, INSIDE / 2 + 0.02, 0)); }
 
-  // The dice on offer in this visit
-  offered(run) { return run.shop.dice.map((uid) => run.bag.find((d) => d.uid === uid)); }
+  // The whole bag, spread on the table. More dice take more columns, so they are a little smaller
+  spread(run) {
+    this.bagged = sortedBag(run);
+    const count = this.bagged.length;
+    [, this.columns] = COLUMNS.find(([most]) => count <= most);
+    this.step = Math.min(0.86, WIDE / this.columns);
+    this.size = this.step * 0.82;
+    this.rows = Math.ceil(count / this.columns);
+  }
 
-  dicePoint(index) { return V(AT.x + (index - (KILN_DICE - 1) / 2) * STEP, SIZE / 2, ROW_Z); }
+  dicePoint(index) {
+    const row = Math.floor(index / this.columns);
+    const inRow = Math.min(this.columns, this.bagged.length - row * this.columns);
+    return V(AT.x + (index % this.columns - (inRow - 1) / 2) * this.step, this.size / 2, ROW_Z + row * this.step * 1.04);
+  }
 
   enter(run) {
     this.bag.visible = true;
     this.inside = null;
+    this.spread(run);
+    // With many dice the chimney goes out of sight, and the mouth stays
+    const end = ROW_Z + (this.rows - 1) * this.step * 1.04 + this.step * 0.75;
+    const high = Math.max(2.2, 4 - (this.rows - 1) * 0.5 - (this.stage.height < 700 ? 1 : 0));
     this.view = {
-      corners: [V(AT.x - 2.6, 0, ROW_Z + 0.7), V(AT.x + 2.6, 0, ROW_Z + 0.7), V(AT.x - 2, 4, AT.z), V(AT.x + 2, 4, AT.z)],
-      pitch: 0.6, top: 70, bottom: 322, side: 8,
+      corners: [V(AT.x - 2.65, 0, end), V(AT.x + 2.65, 0, end), V(AT.x - 2, high, AT.z), V(AT.x + 2, high, AT.z)],
+      pitch: 0.6 + (this.rows - 1) * 0.045, top: 62, bottom: 322, side: 8,
     };
     for (const die of this.dice.values()) die.remove();
     this.dice.clear();
@@ -84,15 +102,17 @@ export class Kiln {
   }
 
   settle(run, seconds = 0.3) {
-    return Promise.all(this.offered(run).map((source, i) => {
+    // The order stays as it was at the start of the visit, even if a die is improved
+    return Promise.all(this.bagged.map((source, i) => {
       let die = this.dice.get(source.uid);
       if (!die) {
         die = new Die(source);
         this.dice.set(source.uid, die);
         this.bag.add(die);
       } else die.wear(source);
-      const position = this.inside === source.uid ? this.slotPoint() : this.dicePoint(i);
-      return moveTo(die, { position, quaternion: die.poseFor(), scale: SIZE }, seconds, { arc: position.distanceTo(die.position) > 1 ? 0.7 : 0 });
+      const inside = this.inside === source.uid;
+      const position = inside ? this.slotPoint() : this.dicePoint(i);
+      return moveTo(die, { position, quaternion: die.poseFor(), scale: inside ? INSIDE : this.size }, seconds, { arc: position.distanceTo(die.position) > 1 ? 0.7 : 0 });
     }));
   }
 
@@ -105,11 +125,11 @@ export class Kiln {
 
   targets() {
     const run = this.actions.run();
-    return this.offered(run).map(({ uid }, i) => {
+    return this.bagged.map(({ uid }, i) => {
       const die = this.dice.get(uid);
       const inside = this.inside === uid;
       return {
-        point: inside ? this.slotPoint() : this.dicePoint(i), reach: 0.44,
+        point: inside ? this.slotPoint() : this.dicePoint(i), reach: this.step * 0.5,
         tap: () => this.toggle(uid),
         info: () => this.actions.showDie(run.bag.find((d) => d.uid === uid), inside ? this.slotPoint() : this.dicePoint(i)),
         drag: {
@@ -145,7 +165,7 @@ export class Kiln {
   // apply() changes the run while the die is out of sight inside the kiln
   async bake(run, apply) {
     const die = this.dice.get(this.inside);
-    const deep = this.slot('slot_out').add(V(0, SIZE / 2, -1.6));
+    const deep = this.slot('slot_out').add(V(0, INSIDE / 2, -1.6));
     await moveTo(die, { position: deep }, 0.5);
     await this.swing(false);
     this.sound.fire?.();

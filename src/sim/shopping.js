@@ -270,8 +270,8 @@ class Shopper {
     if (run.gold < price) return;
     let best = null;
     let top = price * GOLD_WORTH / 2;
-    for (const uid of run.shop.dice) {
-      const die = run.bag.find((d) => d.uid === uid);
+    for (const die of run.bag) {
+      const { uid } = die;
       for (const recipe of run.shop.recipes) {
         for (const color of recipe === 'dye' && !die.baked.dye ? COLORS : [undefined]) {
           const result = game.tryBake(run, uid, recipe, color);
@@ -339,7 +339,7 @@ export function weakShop(run, memory, rng, log, looks = 2) {
   const price = game.bakePrice(run);
   for (const recipe of run.shop.recipes) log.offer('recipe', recipe, run.gold >= price);
   if (random(rng) < 0.8 && run.gold >= price) {
-    const uid = pick(rng, run.shop.dice);
+    const { uid } = pick(rng, run.bag);
     const recipe = pick(rng, run.shop.recipes);
     if (game.bake(run, uid, recipe, pick(rng, COLORS))) log.baked(recipe, price);
   }

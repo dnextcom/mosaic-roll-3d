@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_COLORS, BAGS, BOSSES, COLORS, COMBOS, FACES, FINAL_ROUND, LEVELS, SPECIALS, STAGES, TARGETS, TILES, levelRules } from '../src/core/catalog.js';
-import { createRun, endTurn, targetFor } from '../src/core/run.js';
+import { createRun, endTurn, isBlocked, targetFor } from '../src/core/run.js';
 import { pick, random, shuffle } from '../src/core/rng.js';
 import { scoreBoard } from '../src/core/scoring.js';
 import { Scorer, pieceOf } from '../src/sim/fast.js';
@@ -105,6 +105,8 @@ function checkRun(run) {
   const hand = run.hand.map((d) => d.uid);
   assert.equal(new Set(hand).size, hand.length, 'dado repetido en la mano');
   assert.ok(run.board.broken.every((i) => !run.board.cells[i] && !run.board.mods[i]), 'algo en un hueco roto');
+  // Whoever has a turn has something to do with it
+  if (run.phase === 'play') assert.equal(isBlocked(run), false, 'turno sin nada que hacer');
   assert.ok(run.tiles.length <= tiles && run.specials.length <= specials, 'más piezas de las que caben');
   assert.equal(new Set(run.specials.map((s) => s.id)).size, run.specials.length, 'dado único repetido');
   assert.ok(run.bag.every((d) => d.faces.length === 6 && d.faces.every((f) => f >= 1 && f <= 6)), 'cara imposible');

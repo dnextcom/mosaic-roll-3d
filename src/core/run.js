@@ -1,6 +1,6 @@
 import {
   ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, CHISEL, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, EXTRA_TURN, FACES, FINAL_ROUND, GOLD,
-  KILN_DICE, KILN_WORKED, LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
+  LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
   comboPrice, comboRound, levelRules, tileRules,
 } from './catalog.js';
 import { enchant } from './kiln.js';
@@ -80,11 +80,11 @@ function drawBoss(run) {
   run.pastBosses.push(run.nextBoss);
 }
 
-// Breaks an empty cell of the board
+// Breaks an empty cell of the board, but never the last one: there would be nothing left to do
 function crack(run) {
   const { board } = run;
   const holes = board.cells.map((_, i) => i).filter((i) => !board.cells[i] && !board.broken.includes(i));
-  if (!holes.length) return;
+  if (holes.length < 2) return;
   const cell = pick(run, holes);
   board.broken.push(cell);
   board.mods[cell] = null;
@@ -173,7 +173,6 @@ export function endTurn(run) {
   if (run.phase !== 'play') return null;
   const result = preview(run);
   const { cells, mods } = run.board;
-  const kept = run.hand.map((d) => d.uid).filter((uid) => cellOf(run, uid) < 0);
 
   run.score += result.total;
   run.gold = Math.max(0, run.gold + result.gold);
@@ -199,17 +198,34 @@ export function endTurn(run) {
   });
   result.broken.forEach((i) => { cells[i] = null; });
 
-  if (run.score >= run.target) winRound(run, kept);
+  if (run.score >= run.target) winRound(run);
   else if (run.turn >= run.maxTurns) run.phase = 'lost';
   else {
     run.turn++;
     if (run.boss === 'broken') crack(run);
     deal(run);
+    // The turns that are left would be empty ones
+    if (isBlocked(run)) Object.assign(run, { phase: 'lost', blocked: true });
   }
   return result;
 }
 
-function winRound(run, kept) {
+// Nowhere to put a die, and nothing that the chisel could break to make room
+export function isBlocked(run) {
+  const { cells, broken } = run.board;
+  if (cells.some((c, i) => (c ? !c.used : !broken.includes(i)))) return false;
+  return run.boss === 'stuck' || !run.chiselLeft || !cells.some(isGrey);
+}
+
+// Whether scoring now would lose the run with turns to spare
+export function endsHere(run) {
+  if (run.phase !== 'play' || run.turn >= run.maxTurns) return false;
+  const copy = structuredClone(run);
+  endTurn(copy);
+  return copy.phase === 'lost';
+}
+
+function winRound(run) {
   const { lean } = levelRules(run.difficulty);
   const pay = lean ? LEAN_GOLD : GOLD;
   const patience = tileRules(awake(run)).patience ?? 0;
@@ -220,7 +236,7 @@ function winRound(run, kept) {
   run.income = { base, turns, boss, total: base + turns + boss };
   run.gold += run.income.total;
   run.phase = run.round === FINAL_ROUND ? 'won' : 'shop';
-  openShop(run, kept);
+  openShop(run);
 }
 
 export function keepPlaying(run) {
@@ -246,7 +262,7 @@ export function chisel(run, cell) {
 
 // ---- Shop ----
 
-function openShop(run, kept) {
+function openShop(run) {
   // A unique die comes after each boss, and waits in the shop until it is bought or the next one arrives
   if (run.round % ROUNDS_PER_STAGE === 0) {
     const free = Object.keys(SPECIALS).filter((id) => id !== run.special && !run.specials.some((s) => s.id === id));
@@ -255,20 +271,10 @@ function openShop(run, kept) {
   run.shop = {
     refreshPrice: 2,
     recipes: shuffle(run, Object.keys(RECIPES)).slice(0, levelRules(run.difficulty).recipes),
-    dice: kilnDice(run, kept),
     baked: false,
     special: run.special ? { id: run.special, price: SPECIAL_PRICE, sold: false } : null,
   };
   stockShop(run);
-}
-
-// The most worked dice always come back, to go on with them. The rest are new ones,
-// and first of all the dice that were left in the hand
-function kilnDice(run, kept) {
-  const work = (die) => Object.values(die.baked).reduce((n, times) => n + times, 0);
-  const worked = run.bag.filter(work).sort((a, b) => work(b) - work(a)).slice(0, KILN_WORKED).map((d) => d.uid);
-  const others = shuffle(run, run.bag.map((d) => d.uid));
-  return [...new Set([...worked, ...kept, ...others])].slice(0, KILN_DICE);
 }
 
 // Better tiles come later, and the last of the three is never a common one
@@ -378,12 +384,19 @@ export function buyTool(run) {
 
 // ---- Kiln ----
 
+// The whole bag as the kiln shows it: the most worked dice first, and the rest by colour
+export function sortedBag(run) {
+  const work = ({ baked }) => Object.values(baked).reduce((n, times) => n + times, 0);
+  const order = ({ colors, faces }) => ALL_COLORS.indexOf(colors[0]) * 100 + faces.reduce((a, b) => a + b, 0);
+  return [...run.bag].sort((a, b) => work(b) - work(a) || order(a) - order(b) || a.uid - b.uid);
+}
+
 export const bakePrice = (run) => levelRules(run.difficulty).bakePrice;
 
 // The die as it would come out, or null if that recipe does nothing for it
 export function tryBake(run, uid, recipe, color) {
-  if (!run.shop?.recipes.includes(recipe) || !run.shop.dice.includes(uid)) return null;
   const die = run.bag.find((d) => d.uid === uid);
+  if (!die || !run.shop?.recipes.includes(recipe)) return null;
   return enchant(die, recipe, color, run.seed ^ (run.round * 7919) ^ (uid * 104729));
 }
 

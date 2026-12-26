@@ -76,6 +76,10 @@ export class Stage {
     this.until = 0;
     this.awake = this.lively = this.unfinished = false;
     this.nap = null;
+    // Tablets short of memory take the picture away from a game in the background. All of it is saved, so it starts again
+    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    // Unless it has just started: then it would never stop starting
+    canvas.addEventListener('webglcontextrestored', () => { if (performance.now() > 20000) location.reload(); else this.wake(500); });
     loop.wake = () => this.wake();
     addEventListener('resize', () => { this.resize(); this.wake(); });
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'click', 'keydown']) {
@@ -180,8 +184,9 @@ export class Stage {
     const margin = this.width > this.height && !whole
       ? { left: WINGS.left * large, right: WINGS.right * large, top: 12, bottom: 12 }
       : { left: side, right: side, top: top * large, bottom: bottom * large };
-    // However low the screen is, half of it is for the scene
-    const squeeze = Math.min(1, this.height / 2 / (margin.top + margin.bottom));
+    // However low the screen is, a good part of it is for the scene
+    const most = this.height * (this.width > this.height ? 0.5 : 0.65);
+    const squeeze = Math.min(1, most / (margin.top + margin.bottom));
     margin.top *= squeeze;
     margin.bottom *= squeeze;
     const limit = {
