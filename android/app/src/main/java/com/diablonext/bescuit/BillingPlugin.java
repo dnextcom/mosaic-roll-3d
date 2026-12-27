@@ -12,6 +12,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryProductDetailsResult;
 import com.android.billingclient.api.QueryPurchasesParams;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -29,6 +30,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
     private BillingClient client;
     private ProductDetails product;
+    private String offerToken;
     private String price;
     private boolean owned;
     private boolean pending;
@@ -157,12 +159,14 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                     .build()
             ))
             .build();
-        client.queryProductDetailsAsync(params, (result, details) -> {
+        client.queryProductDetailsAsync(params, (BillingResult result, QueryProductDetailsResult queryResult) -> {
+            List<ProductDetails> details = queryResult != null ? queryResult.getProductDetailsList() : null;
             if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && details != null && !details.isEmpty()) {
                 product = details.get(0);
                 ProductDetails.OneTimePurchaseOfferDetails offer = product.getOneTimePurchaseOfferDetails();
                 if (offer != null) {
                     price = offer.getFormattedPrice();
+                    offerToken = offer.getOfferToken();
                 }
                 emitStatus();
             }
@@ -198,11 +202,13 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                 return;
             }
             pendingBuy = call;
-            BillingFlowParams.ProductDetailsParams detailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
-                .setProductDetails(product)
-                .build();
+            BillingFlowParams.ProductDetailsParams.Builder detailsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(product);
+            if (offerToken != null && !offerToken.isEmpty()) {
+                detailsBuilder.setOfferToken(offerToken);
+            }
             BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(Collections.singletonList(detailsParams))
+                .setProductDetailsParamsList(Collections.singletonList(detailsBuilder.build()))
                 .build();
             activity.runOnUiThread(() -> {
                 BillingResult result = client.launchBillingFlow(activity, flowParams);
