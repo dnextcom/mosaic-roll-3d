@@ -14,7 +14,7 @@ import { Kiln } from './scene/kiln.js';
 import { Menu } from './scene/menu.js';
 import { still } from './scene/painter.js';
 import { Pointer } from './scene/pointer.js';
-import { LEVELS } from './scene/quality.js';
+import { clampLevel } from './scene/quality.js';
 import { Shop } from './scene/shop.js';
 import { Stage } from './scene/stage.js';
 import { Table } from './scene/table.js';
@@ -39,7 +39,7 @@ const at = (x, y, z) => new THREE.Vector3(x, y, z);
 const TITLE_VIEW = { whole: true, corners: [at(0.5, 0, -6.6), at(5.9, 0, -6.6), at(1.2, 4.4, -11), at(5.2, 4.4, -11)], pitch: 0.24, top: 230, bottom: 150 };
 const params = new URLSearchParams(location.search);
 
-const stage = new Stage(document.getElementById('scene'), params.has('quality') ? Number(params.get('quality')) : loadQuality());
+const stage = new Stage(document.getElementById('scene'), params.has('quality') ? clampLevel(params.get('quality')) : loadQuality());
 const hud = new Hud(document.getElementById('ui'));
 const coach = new Coach(document.getElementById('ui'));
 const labels = new Labels(stage);
@@ -768,20 +768,22 @@ async function bake() {
 
 // ---- Pause ----
 
-// Automatic, or one of the levels. Automatic says which one it has found
-function quality() {
-  const options = [null, ...LEVELS.keys()];
-  const name = h('b');
-  const show = () => { name.textContent = stage.auto ? msg`Automática (${t(LEVELS[stage.level].name).toLowerCase()})` : t(LEVELS[stage.level].name); };
-  const move = (step) => () => {
-    const at = options.indexOf(stage.auto ? null : stage.level);
-    const level = options[(at + step + options.length) % options.length];
-    saveQuality(level);
-    stage.chooseLevel(level);
-    show();
+function batterySaver() {
+  const toggle = h('button.toggle', { type: 'button' });
+  const show = () => {
+    const on = stage.level === 0;
+    toggle.setAttribute('aria-pressed', String(on));
+    toggle.classList.toggle('on', on);
+    toggle.textContent = t(on ? 'Activado' : 'Desactivado');
   };
+  toggle.addEventListener('click', () => {
+    const next = stage.level === 0 ? 1 : 0;
+    saveQuality(next);
+    stage.chooseLevel(next);
+    show();
+  });
   show();
-  return h('div.choice', {}, h('span', {}, 'Calidad'), h('button', { 'aria-label': 'Anterior', onclick: move(-1) }, icon('left')), name, h('button', { 'aria-label': 'Siguiente', onclick: move(1) }, icon('right')));
+  return h('div.choice.saver', {}, h('span', {}, 'Ahorro de batería'), toggle);
 }
 
 const volume = (name, value, change, after) => h('label', {}, h('span', {}, name),
@@ -804,7 +806,7 @@ function languageChoice(reopen) {
     h('b', {}, saved ? LANGUAGES[saved] : msg`Automático (${LANGUAGES[deviceLanguage()]})`), h('button', { 'aria-label': 'Siguiente', onclick: move(1) }, icon('right')));
 }
 
-const settings = (reopen) => h('div.volumes', {}, volume('Música', musicVolume(), setMusicVolume), volume('Efectos', soundVolume(), setSoundVolume, () => sound.combo(2)), quality(), languageChoice(reopen),
+const settings = (reopen) => h('div.volumes', {}, volume('Música', musicVolume(), setMusicVolume), volume('Efectos', soundVolume(), setSoundVolume, () => sound.combo(2)), batterySaver(), languageChoice(reopen),
   h('p.note', {}, msg`Suena «The vale path», de Umbría`));
 
 // Writes again what is on the screen, in another language

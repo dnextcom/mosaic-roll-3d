@@ -53,7 +53,7 @@ const isStill = async (name) => {
 // ---- Picture ----
 
 // At every quality the scene has to be there: a wrong format draws only what moves over a black screen
-for (const level of [0, 1, 2, 3, 4]) {
+for (const level of [0, 1]) {
   await page.goto(`${url}&quality=${level}`);
   await page.waitForSelector('.screen button');
   await page.waitForTimeout(700);

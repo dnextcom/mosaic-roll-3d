@@ -357,4 +357,8 @@ export default {
   'Más tarde': 'Més tard',
   'Para abrir esta bolsa también hace falta ganar con la Bolsa par.': 'Per a obrir esta bossa també cal guanyar amb la Bossa parell.',
   'Además hace falta ganar el nivel {0}.': 'A més cal guanyar el nivell {0}.',
+  'Ahorro de batería': 'Estalvi de bateria',
+  'Estándar': 'Estàndard',
+  'Activado': 'Activat',
+  'Desactivado': 'Desactivat',
 };

@@ -357,4 +357,8 @@ export default {
   'Más tarde': 'Plus tard',
   'Para abrir esta bolsa también hace falta ganar con la Bolsa par.': 'Pour ouvrir ce sac, il faut aussi gagner avec le Sac pair.',
   'Además hace falta ganar el nivel {0}.': 'Il faut aussi gagner le niveau {0}.',
+  'Ahorro de batería': 'Économie de batterie',
+  'Estándar': 'Standard',
+  'Activado': 'Activé',
+  'Desactivado': 'Désactivé',
 };

@@ -1,18 +1,15 @@
 import * as THREE from 'three';
 import { Painter } from './painter.js';
-import { LEVELS, Watch, hasteFor, levelFor, probe, ratioFor } from './quality.js';
+import { LEVELS, Watch, clampLevel, hasteFor, levelFor, probe, ratioFor } from './quality.js';
 import { ease, isMoving, loop, tween, updateTweens } from './tween.js';
 
 const FOV = 32;
 // How much the interface grows on a tablet, as in style.css
 const LARGE = 1.4;
 const WINGS = { left: 196, right: 268 };
-// Milliseconds between frames: while something moves, and when there is only a glow or some embers.
-// Screens of 90 draw 90, but the ones of 120 only one of each two
-const LIVELY = 9;
-const CALM = 1000 / 12;
-// How long a screen nobody touches keeps glowing
-const PATIENCE = 40000;
+// Milliseconds between frames when idle with kiln embers showing, and how long they keep flickering before 0 FPS sleep
+const CALM = 1000 / 6;
+const PATIENCE = 15000;
 
 // A tiny late-afternoon patio, only used to light and reflect on the glazes
 export function buildEnvironment(renderer) {
@@ -36,13 +33,17 @@ export function buildEnvironment(renderer) {
 }
 
 export class Stage {
-  // level: the quality the player has chosen, or null to find the best one that runs well
+  // level: 0 (battery saver), 1 (standard optimized), or null to pick automatically
   constructor(canvas, level = null) {
     this.canvas = canvas;
     this.auto = level === null;
-    this.speed = probe();
-    this.level = level ?? levelFor(this.speed, this.screen);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: LEVELS[this.level].samples > 0, powerPreference: 'high-performance' });
+    this.speed = level === 0 ? 6 : probe();
+    this.level = level === null ? levelFor(this.speed, this.screen) : clampLevel(level);
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: LEVELS[this.level].samples > 0,
+      powerPreference: this.level === 0 ? 'low-power' : 'default',
+    });
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV ?? false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -98,16 +99,17 @@ export class Stage {
   }
 
   setLevel(level) {
-    this.level = level;
-    const { shadow } = LEVELS[level];
+    this.level = clampLevel(level);
+    const { shadow } = LEVELS[this.level];
     if (this.sun.shadow.mapSize.x !== shadow) {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
       this.sun.shadow.mapSize.set(shadow, shadow);
-      this.sun.shadow.radius = shadow / 256;
     }
+    // Always sync radius (Three.js starts at mapSize 512 with radius 1)
+    this.sun.shadow.radius = shadow / 256;
     this.resize();
-    this.painter.setHaste(hasteFor(this.speed, level, this.screen));
+    this.painter.setHaste(hasteFor(this.speed, this.level, this.screen));
   }
 
   // A board game is still most of the time and phones live on a battery, so it only draws while something
@@ -128,12 +130,13 @@ export class Stage {
   }
 
   tick(now) {
+    const mode = LEVELS[this.level];
     const lively = isMoving() || now < this.until || this.unfinished;
-    const calm = !lively && now - this.touched < PATIENCE && this.glows.some((glow) => glow());
+    const calm = !lively && mode.embers && now - this.touched < PATIENCE && this.glows.some((glow) => glow());
     if (!lively && !calm) { this.awake = false; return; }
     if (lively) this.next(); else this.nap = setTimeout(() => this.next(), CALM);
-    // Fast screens do not need more than 60
-    if (lively && now - this.last < LIVELY) return;
+    // Caps to ~60 FPS in standard mode (45 on 90 Hz) and ~30 FPS in battery saver
+    if (lively && now - this.last < mode.lively) return;
     this.frame(now, lively);
     this.lively = lively;
   }

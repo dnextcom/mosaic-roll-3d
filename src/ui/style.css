@@ -164,6 +164,10 @@ button:disabled { cursor: default; }
 .choice span { width: 76px; }
 .choice b { flex: 1; font-weight: 400; text-align: center; color: var(--cobalt); }
 .choice button { width: 40px; height: 44px; display: grid; place-items: center; color: var(--clay); }
+.choice.saver { justify-content: space-between; gap: 12px; }
+.choice.saver span { width: auto; }
+.choice.saver button.toggle { width: auto; min-width: 118px; height: 36px; padding: 0 14px; font: 400 16px/1 var(--display); color: var(--cobalt); background: var(--cream); border: 2px solid var(--cobalt); box-shadow: inset 0 0 0 2px var(--cream); }
+.choice.saver button.toggle.on { color: var(--cream); background: var(--cobalt); box-shadow: inset 0 0 0 2px var(--cobalt), inset 0 0 0 3px var(--cream); }
 input[type=range] { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: pan-x; }
 input[type=range]::-webkit-slider-runnable-track { height: 7px; background: var(--cobalt); box-shadow: inset 0 0 0 2px var(--cobalt), inset 0 0 0 3px var(--cream); }
 input[type=range]::-moz-range-track { height: 7px; background: var(--cobalt); }

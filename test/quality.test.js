@@ -32,7 +32,7 @@ describe('calidad automática', () => {
   test('la cámara viaja nítida si da tiempo, y si no, con menos detalle pero reconocible', () => {
     assert.equal(hasteFor(0.1, 1, tablet), 1);
     assert.ok(hasteFor(6, 1, tablet) < 1);
-    assert.ok(hasteFor(500, 4, tablet) >= 0.4);
+    assert.ok(hasteFor(500, 1, tablet) >= 0.4);
   });
   test('solo baja si va lento un buen rato', () => {
     const watch = new Watch();

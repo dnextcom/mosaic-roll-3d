@@ -33,7 +33,11 @@ export function saveLanguage(id) {
 }
 export function loadQuality() {
   const level = localStorage.getItem(QUALITY);
-  return level === null ? null : Number(level);
+  if (level === null) return null;
+  const parsed = Number(level);
+  if (!Number.isFinite(parsed)) return null;
+  // Previous versions stored levels 0..4; map 0 -> battery saver, 1..4 -> standard
+  return parsed <= 0 ? 0 : 1;
 }
 export function saveQuality(level) {
   if (level === null) localStorage.removeItem(QUALITY);

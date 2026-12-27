@@ -357,4 +357,8 @@ export default {
   'Más tarde': 'Later',
   'Para abrir esta bolsa también hace falta ganar con la Bolsa par.': 'Opening this bag also requires winning with the Even bag.',
   'Además hace falta ganar el nivel {0}.': 'You also need to beat level {0}.',
+  'Ahorro de batería': 'Battery saver',
+  'Estándar': 'Standard',
+  'Activado': 'On',
+  'Desactivado': 'Off',
 };

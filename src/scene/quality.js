@@ -1,10 +1,8 @@
-// How much the device can draw. pixels: how many the scene may have. The interface is always sharp
+// Two tuned modes: battery saver and an already-optimized standard mode (4x MSAA without wasting 5M px / 2048 shadows).
+// The DOM interface is always drawn sharp at native resolution.
 export const LEVELS = [
-  { name: 'Baja', pixels: 0.55e6, samples: 0, shadow: 512 },
-  { name: 'Media', pixels: 1e6, samples: 0, shadow: 1024 },
-  { name: 'Alta', pixels: 1.6e6, samples: 0, shadow: 1024 },
-  { name: 'Muy alta', pixels: 2.4e6, samples: 4, shadow: 1024 },
-  { name: 'Máxima', pixels: 5e6, samples: 4, shadow: 2048 },
+  { name: 'Ahorro de batería', pixels: 0.55e6, samples: 0, shadow: 512, lively: 31, embers: false },
+  { name: 'Estándar', pixels: 1.6e6, samples: 4, shadow: 1024, lively: 14, embers: true },
 ];
 const TOP = LEVELS.length - 1;
 const MAX_RATIO = 2;
@@ -15,10 +13,11 @@ const KEPT = 2.2;
 // Of the 16 there are for each frame
 const ROOM = 10;
 
-export const ratioFor = (level, { width, height, ratio }) => Math.min(ratio, MAX_RATIO, Math.sqrt(LEVELS[level].pixels / (width * height)));
+export const clampLevel = (level) => Math.max(0, Math.min(TOP, Number(level) || 0));
+export const ratioFor = (level, { width, height, ratio }) => Math.min(ratio, MAX_RATIO, Math.sqrt(LEVELS[clampLevel(level)].pixels / (width * height)));
 const million = (level, screen) => (screen.width * screen.height * ratioFor(level, screen) ** 2) / 1e6;
 
-// speed: what probe() measured. The best level that leaves room to spare, and never less than the lowest
+// speed: what probe() measured. Picks standard mode if the device has headroom, otherwise battery saver
 export function levelFor(speed, screen) {
   let level = 0;
   while (level < TOP && million(level + 1, screen) * KEPT * speed <= ROOM) level++;
@@ -26,7 +25,7 @@ export function levelFor(speed, screen) {
 }
 // The camera travels with everything lit, so then the picture is as sharp as there is time for
 export function hasteFor(speed, level, screen) {
-  const haste = Math.sqrt((ROOM + 3) / (million(level, screen) * LIT * speed));
+  const haste = Math.sqrt((ROOM + 3) / (million(clampLevel(level), screen) * LIT * speed));
   return haste >= 0.9 ? 1 : Math.max(0.4, haste);
 }
 
