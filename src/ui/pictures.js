@@ -49,8 +49,9 @@ const EFFECTS = {
   raise: [['2b'], ['5b*']],
   lower: [['5b'], ['2b*']],
   eternal: [['4b 6c'], ['4bx 6cE*']],
-  numberEcho: [['4c 4bN'], '+6 +6'],
-  colorEcho: [['1b 3bC 6b'], '+40% +40%'],
+  // What they give in all, after counting twice
+  numberEcho: [['4c 4bN'], '+12'],
+  colorEcho: [['1b 3bC 6b'], '+80%'],
 };
 const LETTERS = { b: 'cobalt', c: 'clay', e: 'emerald', s: 'saffron' };
 

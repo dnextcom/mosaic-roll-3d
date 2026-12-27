@@ -207,6 +207,24 @@ check('sound is running after a touch', await state(() => window.bescuit.audioSt
 await tapOn('.bottom .main');
 await ready();
 check('next goes from the shop to the kiln', await inPlace('kiln'));
+// Each recipe in turn: neither its name nor its drawing may leave the card
+const spilt = await state(async () => {
+  const { kiln, run } = window.bescuit;
+  const offered = run.shop.recipes;
+  const out = [];
+  for (const id of ['double', 'gild', 'wild', 'dye', 'raise', 'lower', 'eternal', 'numberEcho', 'colorEcho']) {
+    run.shop.recipes = [id, 'gild'];
+    kiln.actions.changed();
+    const card = document.querySelector('.recipe');
+    const { left, right } = card.getBoundingClientRect();
+    const inside = [...card.querySelectorAll('b, .cells, .icon')].map((e) => e.getBoundingClientRect());
+    if (Math.min(...inside.map((r) => r.left)) < left + 5 || Math.max(...inside.map((r) => r.right)) > right - 5) out.push(id);
+  }
+  run.shop.recipes = offered;
+  kiln.actions.changed();
+  return out;
+});
+check(`every recipe fits in its card (${spilt.join() || 'all'})`, spilt.length === 0);
 check('the whole bag to choose from, and baking waits for one', await state(() => window.bescuit.kiln.bagged.length === window.bescuit.run.bag.length) && await page.locator('.bottom .fire').isDisabled());
 await tap(await spot('kiln', 1));
 await page.waitForTimeout(900);
