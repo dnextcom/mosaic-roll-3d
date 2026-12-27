@@ -141,11 +141,28 @@ async function openBags() {
 
 let chosen = { bag: 'classic', level: 0 };
 
-function openUnlock(after = () => title(0), extraNote = null) {
+function unlockArt() {
+  const glass = portrait({ die: { special: 'glass', face: 3, colors: [] } });
+  const kilnDie = portrait({ die: { special: 'kiln', face: 3, colors: [] } });
+  const bag = portrait({ model: 'bag_relics' });
+  const medals = [3, 4, 5].map((i) => portrait({ model: `level_${i}` })).filter(Boolean);
+  if (glass) glass.className = 'unlock-die left';
+  if (kilnDie) kilnDie.className = 'unlock-die right';
+  if (bag) bag.className = 'unlock-bag';
+  if (!bag && !glass && !medals.length) return null;
+  return h('div.unlock-art', { 'aria-hidden': 'true' },
+    h('div.unlock-hero', {}, glass, bag, kilnDie),
+    medals.length > 0 && h('div.unlock-medals', {}, medals),
+  );
+}
+
+async function openUnlock(after = () => title(0), extraNote = null) {
+  await everything();
   const pending = isPurchasePending();
   const price = fullPrice();
   hud.sheet({
     title: 'Versión completa',
+    art: unlockArt(),
     text: 'Desbloquea los niveles 4, 5 y 6 de la Bolsa del alfarero, los niveles 2 a 6 de las demás bolsas y la bolsa Tres reliquias.',
     note: pending ? 'Hay una compra pendiente de confirmación en Google Play.' : extraNote,
     column: true,

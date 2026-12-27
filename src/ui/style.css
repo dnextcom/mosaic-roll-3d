@@ -148,6 +148,14 @@ button:disabled { cursor: default; }
 .sheet > .row { width: 100%; margin-top: 17px; padding-bottom: 4px; }
 .sheet .stack { width: 100%; margin: 15px auto 0; padding-bottom: 4px; }
 .sheet .stack .row { margin: 0; max-width: none; width: 100%; }
+.unlock-art { margin: 2px auto 6px; padding: 6px 8px 4px; width: 100%; display: flex; flex-direction: column; align-items: center; background: radial-gradient(ellipse at 50% 44%, rgba(226, 162, 47, .28), rgba(30, 63, 121, .06) 62%, transparent 78%); }
+.unlock-hero { display: flex; align-items: flex-end; justify-content: center; }
+.unlock-bag { width: 106px; height: 106px; object-fit: contain; position: relative; z-index: 2; filter: drop-shadow(0 8px 12px rgba(35, 20, 12, .32)); }
+.unlock-die { width: 62px; height: 62px; object-fit: contain; margin-bottom: 8px; filter: drop-shadow(0 5px 8px rgba(35, 20, 12, .26)); }
+.unlock-die.left { margin-right: -14px; transform: rotate(-10deg); }
+.unlock-die.right { margin-left: -14px; transform: rotate(10deg); }
+.unlock-medals { display: flex; justify-content: center; gap: 10px; margin-top: -12px; position: relative; z-index: 3; }
+.unlock-medals img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(35, 20, 12, .28)); }
 .volumes { text-align: left; }
 .volumes .note { text-align: center; }
 .sheet label { display: flex; align-items: center; gap: 14px; min-height: 46px; font: 400 18px/1 var(--display); }
@@ -351,5 +359,5 @@ tr.later { opacity: .5; }
   .screen.big { padding-top: 6vh; padding-bottom: 18px; } .screen.big h1 { font-size: 50px; } .screen .stack { margin-top: 12px; }
 }
 @media (max-width: 380px) { .recipe .effect { zoom: .86; } }
-@media (max-height: 700px) { .coach p { font-size: 16px; } .sheet h2 { font-size: 26px; } }
+@media (max-height: 700px) { .coach p { font-size: 16px; } .sheet h2 { font-size: 26px; } .unlock-bag { width: 82px; height: 82px; } .unlock-die { width: 48px; height: 48px; } .unlock-medals img { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil, .screen, .coach, .marks, .tip, .hint, .fire .icon { animation: none; } }

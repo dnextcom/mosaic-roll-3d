@@ -114,12 +114,13 @@ export class Hud {
 
   close() { this.over.replaceChildren(); }
 
-  sheet({ title, text, note, actions = [], body = null, column = false, onClose }) {
+  sheet({ title, art = null, text, note, actions = [], body = null, column = false, onClose }) {
     const close = () => { this.close(); onClose?.(); };
     this.over.replaceChildren(
       h('div.veil', { onclick: close }),
       h('section.sheet', { role: 'dialog', 'aria-label': title },
         h('h2', {}, title), h('i.strip'),
+        art,
         text && h('p', {}, text),
         note && h('p.note', {}, note),
         body,
