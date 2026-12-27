@@ -361,4 +361,7 @@ export default {
   'Estándar': 'Standard',
   'Activado': 'On',
   'Desactivado': 'Off',
+  '¿Sustituir mejora?': 'Replace upgrade?',
+  '{0} sustituirá a {1}.': '{0} will replace {1}.',
+  'Cancelar': 'Cancel',
 };

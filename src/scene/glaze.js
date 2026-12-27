@@ -88,7 +88,7 @@ function paintBody(ctx, colors) {
 
 function star(ctx, radius) {
   const points = Array.from({ length: 16 }, (_, i) => {
-    const r = i % 2 ? radius * 0.765 : radius;
+    const r = i % 2 ? radius * 0.52 : radius;
     const a = (i * Math.PI) / 8 - Math.PI / 2;
     return [0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r];
   });
@@ -143,16 +143,20 @@ function endless(ctx, y, scale = 1) {
 }
 
 // The corners of a joker, like the ones of a playing card
-function anyNumber(ctx, inner) {
+function anyNumber(ctx, inner, gild = false) {
   ctx.font = '600 100px "Source Serif 4", Georgia, serif';
-  ctx.textAlign = ctx.textBaseline = 'center';
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = CREAM;
-  const far = 0.4 - inner * 0.75;
+  ctx.strokeStyle = DARK;
+  ctx.lineWidth = 14;
+  ctx.lineJoin = 'round';
+  const far = 0.385 - inner * 1.15 - (gild ? 0.045 : 0);
   for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     ctx.save();
     ctx.translate(0.5 + x * far, 0.5 + y * far);
-    ctx.scale(0.0029, 0.0029);
+    ctx.scale(0.0026, 0.0026);
+    ctx.strokeText('?', 0, 6);
     ctx.fillText('?', 0, 6);
     ctx.restore();
   }
@@ -202,30 +206,33 @@ export function paintFace(ctx, x, y, size, value, { colors, baked = {}, wild = f
   const mixed = colors.length > 1;
   let ink = mixed ? CREAM : GLAZE[colors[0]].pip;
   let rim = mixed ? DARK : null;
+  const wildFace = Boolean(wild && !grey);
   if (grey) rim = '#5d5850';
   else {
     if (baked.gild) frame(ctx, 0.05 + inner, GILT, 0.034);
-    if (wild) {
-      anyNumber(ctx, inner);
-      star(ctx, 0.415 - inner);
-      ctx.fillStyle = CREAM;
+    if (wildFace) {
+      anyNumber(ctx, inner, Boolean(baked.gild));
+      // Leave room for the top/bottom infinity loops when combined with eternal
+      const radius = (baked.eternal ? 0.27 : 0.35) - inner * 0.65;
+      star(ctx, radius);
+      ctx.fillStyle = baked.gild ? GILT : CREAM;
       ctx.fill();
-      ctx.strokeStyle = DARK;
-      ctx.lineWidth = 0.016;
+      ctx.strokeStyle = baked.gild ? '#7a4f12' : DARK;
+      ctx.lineWidth = 0.024;
+      ctx.lineJoin = 'round';
       ctx.stroke();
-      ink = DARK;
-      rim = null;
     }
   }
   if (baked.numberEcho) border(ctx, [DARK]);
   if (baked.colorEcho) border(ctx, COLORS.map((c) => GLAZE[c].body));
   if (baked.eternal && !grey) for (const y of [0.125, 0.875]) endless(ctx, y + Math.sign(0.5 - y) * inner * 0.8, inner ? 0.8 : 1);
-  const r = pipRadius(value) * (wild && !grey ? 0.8 : 1);
-  const fired = grey && greyPips(colors, value);
-  pipSpots(value).forEach(([px, py], i) => {
-    const near = (v) => (wild && !grey ? 0.5 + (v - 0.5) * 0.66 : v);
-    pip(ctx, near(px), near(py), r, fired ? fired[i] : [ink], { twice: baked.double, coin: baked.gild && !grey, rim });
-  });
+  if (!wildFace) {
+    const r = pipRadius(value);
+    const fired = grey && greyPips(colors, value);
+    pipSpots(value).forEach(([px, py], i) => {
+      pip(ctx, px, py, r, fired ? fired[i] : [ink], { twice: baked.double, coin: baked.gild && !grey, rim });
+    });
+  }
   ctx.restore();
 }
 
@@ -273,7 +280,7 @@ export class Skin {
       const x = i % 3;
       const y = Math.floor(i / 3);
       paintFace(color, x * FACE, y * FACE, FACE, value, { ...look, wild, seed: i + 1 });
-      if (wild) return;
+      if (wild && !look.grey) return;
       const r = pipRadius(value) * half * 1.05;
       for (const [px, py] of pipSpots(value)) relief.drawImage(dent(), (x + px) * half - r, (y + py) * half - r, 2 * r, 2 * r);
     });

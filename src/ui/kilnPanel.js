@@ -1,5 +1,5 @@
 import { COLORS, COLOR_NAMES, RECIPES } from '../core/catalog.js';
-import { replaced } from '../core/kiln.js';
+import { replacedAll } from '../core/kiln.js';
 import { GLAZE } from '../scene/palette.js';
 import { msg, t } from '../i18n.js';
 import { h } from './dom.js';
@@ -20,9 +20,9 @@ export function kilnPanel({ run, die, recipe, color, result, onRecipe, onColor }
   else if (!die) body = h('p.ask', {}, 'Toca un dado');
   else if (!result) body = h('p.ask', {}, 'A este dado ya no le hace nada');
   else {
-    const lost = replaced(die, recipe);
+    const lost = replacedAll(die, recipe);
     // Room for the notice
-    const size = lost ? 30 : 34;
+    const size = lost.length ? 30 : 34;
     const choose = recipe === 'dye' && result.colors.length === die.colors.length + 1 && result.colors.length < 5;
     body = h('div.change', {},
       choose && h('span', {}, 'Color'),
@@ -30,7 +30,7 @@ export function kilnPanel({ run, die, recipe, color, result, onRecipe, onColor }
       !choose && h('span', {}, 'Antes'),
       !choose && facesOf(die, size),
       h('span', {}, 'Después'), facesOf(result, size),
-      lost && h('small.lost', {}, msg`Sustituye a ${t(RECIPES[lost].name)}`));
+      lost.length > 0 && h('small.lost', {}, msg`Sustituye a ${lost.map((id) => t(RECIPES[id].name)).join(', ')}`));
   }
   return h('div.kiln', {}, h(`div.recipes${cards.length === 1 ? '.one' : ''}`, {}, cards), h('p.does', {}, RECIPES[recipe].text), h('div.stagebox', {}, body));
 }

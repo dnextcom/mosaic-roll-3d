@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
-import { replaced } from '../src/core/kiln.js';
+import { replaced, replacedAll } from '../src/core/kiln.js';
 import { ALL_COLORS, BAGS, BOSSES, CELLS, CHISEL, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelChanges, levelRules } from '../src/core/catalog.js';
 
 const start = (seed = 1, options) => game.createRun(seed, options);
@@ -720,6 +720,32 @@ describe('horno', () => {
     assert.equal(game.tryBake(run, die.uid, 'colorEcho'), null);
     run.shop.recipes = ['numberEcho'];
     assert.deepEqual(game.tryBake(run, die.uid, 'numberEcho').baked, { gild: 1, numberEcho: 1 });
+  });
+  test('Puntos dobles es exclusivo con Comodín y con Siempre vivo', () => {
+    const run = withRecipe('double');
+    const die = first(run);
+    die.baked = { wild: 1, eternal: 1, gild: 1 };
+    die.wild = [0, 2, 4];
+    assert.deepEqual(replacedAll(die, 'double'), ['wild', 'eternal']);
+    const baked = game.bake(run, die.uid, 'double');
+    assert.deepEqual(baked.baked, { gild: 1, double: 1 });
+    assert.deepEqual(baked.wild, []);
+    assert.equal(replaced(die, 'wild'), 'double');
+    assert.equal(replaced(die, 'eternal'), 'double');
+    run.shop.recipes = ['wild', 'eternal'];
+    run.shop.baked = false;
+    assert.deepEqual(game.tryBake(run, die.uid, 'wild').baked, { gild: 1, wild: 1 });
+    assert.deepEqual(game.tryBake(run, die.uid, 'eternal').baked, { gild: 1, eternal: 1 });
+  });
+  test('Comodín y Siempre vivo pueden ir juntos', () => {
+    const run = withRecipe('eternal');
+    const die = first(run);
+    die.baked = { wild: 1 };
+    die.wild = [0, 1, 2];
+    assert.deepEqual(replacedAll(die, 'eternal'), []);
+    const baked = game.bake(run, die.uid, 'eternal');
+    assert.deepEqual(baked.baked, { wild: 1, eternal: 1 });
+    assert.deepEqual(baked.wild, [0, 1, 2]);
   });
   test('ninguna otra receta quita nada', () => {
     const run = ready();

@@ -2,11 +2,18 @@ import { ALL_COLORS, CARVE, COLORS, MAX_FACE } from './catalog.js';
 import { shuffle } from './rng.js';
 
 const TWICE = ['wild', 'dye'];
-// Two that a die cannot have at once
-const RIVALS = { numberEcho: 'colorEcho', colorEcho: 'numberEcho' };
+// Recipes that a die cannot have at once
+const RIVALS = {
+  numberEcho: ['colorEcho'],
+  colorEcho: ['numberEcho'],
+  double: ['wild', 'eternal'],
+  wild: ['double'],
+  eternal: ['double'],
+};
 
-// The improvement that this recipe would take away from the die, or null
-export const replaced = (die, recipe) => (die.baked[RIVALS[recipe]] ? RIVALS[recipe] : null);
+// The improvements that this recipe would take away from the die
+export const replacedAll = (die, recipe) => (RIVALS[recipe] ?? []).filter((id) => die.baked[id]);
+export const replaced = (die, recipe) => replacedAll(die, recipe)[0] ?? null;
 
 export function accepts(die, recipe, color) {
   const times = die.baked[recipe] ?? 0;
@@ -23,7 +30,9 @@ export function enchant(die, recipe, color, seed) {
   if (!accepts(die, recipe, color)) return null;
   const times = (die.baked[recipe] ?? 0) + 1;
   const result = { ...die, baked: { ...die.baked, [recipe]: times } };
-  delete result.baked[replaced(die, recipe)];
+  const lost = replacedAll(die, recipe);
+  for (const id of lost) delete result.baked[id];
+  if (lost.includes('wild')) result.wild = [];
   if (recipe === 'raise') result.faces = die.faces.map((f) => Math.min(MAX_FACE, f + CARVE));
   if (recipe === 'lower') result.faces = die.faces.map((f) => Math.max(1, f - CARVE));
   if (recipe === 'dye') result.colors = times > 1 ? [...ALL_COLORS] : [...die.colors, color];

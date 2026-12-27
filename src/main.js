@@ -1,7 +1,8 @@
 import './ui/style.css';
 import * as THREE from 'three';
 import * as game from './core/run.js';
-import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS as STEPS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboGain, comboText, comboValue, levelChanges, levelRules, percent } from './core/catalog.js';
+import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS as STEPS, RECIPES, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboGain, comboText, comboValue, levelChanges, levelRules, percent } from './core/catalog.js';
+import { replacedAll } from './core/kiln.js';
 import { allows, createLesson, dealLesson, endLesson, lessonStep } from './core/lesson.js';
 import { bagBefore, hasEarnedBag, isBagOpen, isPaidOnly, openLevel, readProgress, recordWin } from './core/progress.js';
 import { buyFullGame, fullPrice, initBilling, isFullOwned, isNativeBilling, isPurchasePending, onBillingChange, restoreFullGame } from './billing.js';
@@ -753,8 +754,22 @@ async function openKiln() {
   ]);
 }
 
-async function bake() {
+async function bake(sure = false) {
   if (locked()) return;
+  const target = run.bag.find((d) => d.uid === kiln.inside);
+  const lost = target ? replacedAll(target, recipe) : [];
+  if (sure !== true && lost.length) {
+    sound.no();
+    hud.sheet({
+      title: '¿Sustituir mejora?',
+      text: msg`${t(RECIPES[recipe].name)} sustituirá a ${lost.map((id) => t(RECIPES[id].name)).join(', ')}.`,
+      actions: [
+        { label: 'Cancelar', quiet: true, run: () => {} },
+        { label: 'Hornear', run: () => bake(true) },
+      ],
+    });
+    return;
+  }
   hud.clear();
   await busy(async () => {
     await kiln.bake(run, () => {
