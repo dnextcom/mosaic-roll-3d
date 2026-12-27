@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { isBagOpen, openLevel, recordWin, readProgress } from '../src/core/progress.js';
+import { hasEarnedBag, isBagOpen, isPaidOnly, openLevel, recordWin, readProgress } from '../src/core/progress.js';
 
 describe('desbloqueos', () => {
   test('al empezar solo está abierta la bolsa del alfarero en su primer nivel', () => {
@@ -30,5 +30,29 @@ describe('desbloqueos', () => {
   test('un guardado ilegible empieza de cero', () => {
     assert.deepEqual(readProgress('{oops'), readProgress(null));
     assert.deepEqual(readProgress('{"won":{"classic":99,"nada":2}}').won, {});
+  });
+  test('en la versión gratuita solo abren 3 niveles de la primera bolsa y 1 de la segunda y tercera', () => {
+    const progress = readProgress(null);
+    assert.deepEqual(recordWin(progress, 'classic', 0, false), { bag: 'saffron', level: 1 });
+    assert.deepEqual(recordWin(progress, 'classic', 1, false), { bag: null, level: 2 });
+    assert.deepEqual(recordWin(progress, 'classic', 2, false), { bag: null, level: null });
+    assert.equal(openLevel(progress, 'classic', false), 2);
+    assert.equal(openLevel(progress, 'classic', true), 3);
+
+    assert.deepEqual(recordWin(progress, 'saffron', 0, false), { bag: 'even', level: null });
+    assert.equal(openLevel(progress, 'saffron', false), 0);
+    assert.equal(openLevel(progress, 'saffron', true), 1);
+
+    // Beating the third bag saves progress, keeps the fourth bag locked until bought, and is still required after buying
+    const fresh = readProgress(null);
+    assert.equal(isBagOpen(fresh, 'relics', true), false);
+    assert.deepEqual(recordWin(progress, 'even', 0, false), { bag: null, level: null });
+    assert.equal(hasEarnedBag(progress, 'relics'), true);
+    assert.equal(isBagOpen(progress, 'relics', false), false);
+    assert.equal(isBagOpen(progress, 'relics', true), true);
+    assert.equal(isPaidOnly('classic', 2), false);
+    assert.equal(isPaidOnly('classic', 3), true);
+    assert.equal(isPaidOnly('saffron', 1), true);
+    assert.equal(isPaidOnly('relics', 0), true);
   });
 });

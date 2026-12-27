@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import * as game from './core/run.js';
 import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, LEVELS as STEPS, ROUNDS_PER_STAGE, SPECIALS, TILES, bossText, comboGain, comboText, comboValue, levelChanges, levelRules, percent } from './core/catalog.js';
 import { allows, createLesson, dealLesson, endLesson, lessonStep } from './core/lesson.js';
-import { openLevel, isBagOpen, readProgress, recordWin } from './core/progress.js';
+import { bagBefore, hasEarnedBag, isBagOpen, isPaidOnly, openLevel, readProgress, recordWin } from './core/progress.js';
+import { buyFullGame, fullPrice, initBilling, isFullOwned, isNativeBilling, isPurchasePending, onBillingChange, restoreFullGame } from './billing.js';
 import { LANGUAGES, detect, language, missing, msg, speak, t } from './i18n.js';
 import { audioState, setSoundVolume, sound, soundVolume, unlock } from './audio.js';
 import { musicState, musicVolume, setMood, setMusicVolume, syncMusic, windDown } from './music.js';
@@ -45,6 +46,7 @@ const labels = new Labels(stage);
 const pointer = new Pointer(stage);
 // With ?todo every bag and level is open, to try them. Nothing won that way is kept
 const trying = params.has('todo');
+const fullGame = () => trying || isFullOwned();
 let progress = trying ? readProgress(JSON.stringify({ won: Object.fromEntries(Object.keys(BAGS).map((id) => [id, STEPS.length - 1])) })) : loadProgress();
 let run = null;
 let table;
@@ -124,8 +126,12 @@ async function catalogue() {
 async function openBags() {
   await everything();
   leave('bags');
-  bags.showBags(progress);
-  hud.station(null, 'Elige tu bolsa', [h('button.quiet', { onclick: () => title() }, 'Volver')], null);
+  bags.showBags(progress, fullGame());
+  const buttons = [
+    isNativeBilling() && !fullGame() && h('button.main', { onclick: () => openUnlock(openBags) }, fullPrice() ? msg`Versión completa (${fullPrice()})` : 'Versión completa'),
+    h('button.quiet', { onclick: () => title() }, 'Volver'),
+  ].filter(Boolean);
+  hud.station(null, 'Elige tu bolsa', buttons, null);
   await busy(() => stage.show(bags.view, 1));
   labels.tags(bags.tags().map(({ point, name, text, level, open }) => ({
     point, hang: true, kind: open ? 'bag' : 'bag.shut',
@@ -135,19 +141,89 @@ async function openBags() {
 
 let chosen = { bag: 'classic', level: 0 };
 
+function openUnlock(after = () => title(0), extraNote = null) {
+  const pending = isPurchasePending();
+  const price = fullPrice();
+  hud.sheet({
+    title: 'Versión completa',
+    text: 'Desbloquea los niveles 4, 5 y 6 de la Bolsa del alfarero, los niveles 2 a 6 de las demás bolsas y la bolsa Tres reliquias.',
+    note: pending ? 'Hay una compra pendiente de confirmación en Google Play.' : extraNote,
+    column: true,
+    actions: [
+      {
+        label: price ? msg`Desbloquear por ${price}` : 'Desbloquear',
+        stay: true,
+        disabled: pending,
+        run: async () => {
+          const res = await buyFullGame();
+          if (res.ok) {
+            sound.win();
+            hud.close();
+            hud.hint('Versión completa desbloqueada');
+            after?.();
+          } else if (res.pending) {
+            hud.hint('Compra pendiente de confirmación');
+            openUnlock(after, extraNote);
+          } else if (res.unavailable) {
+            hud.hint('Google Play no está disponible ahora');
+          }
+        },
+      },
+      {
+        label: 'Restaurar compra',
+        quiet: true,
+        stay: true,
+        run: async () => {
+          const res = await restoreFullGame();
+          if (res.ok) {
+            sound.win();
+            hud.close();
+            hud.hint('Compra restaurada');
+            after?.();
+          } else {
+            hud.hint(res.verified ? 'No hay ninguna compra previa en esta cuenta' : 'Comprueba la conexión con Google Play');
+          }
+        },
+      },
+      { label: 'Más tarde', quiet: true, run: () => {} },
+    ],
+  });
+}
+
 async function pickBag(bag) {
   if (locked()) return;
-  if (!isBagOpen(progress, bag)) { sound.no(); return; }
+  if (!isBagOpen(progress, bag, fullGame())) {
+    if (!fullGame() && isPaidOnly(bag, 0)) {
+      sound.lift();
+      openUnlock(openBags, hasEarnedBag(progress, bag) ? null : 'Para abrir esta bolsa también hace falta ganar con la Bolsa par.');
+      return;
+    }
+    sound.no();
+    hud.hint(msg`Gana con: ${t(BAGS[bagBefore(bag)].name)}`);
+    return;
+  }
   sound.place();
-  chosen = { bag, level: openLevel(progress, bag) };
+  chosen = { bag, level: openLevel(progress, bag, fullGame()) };
   labels.tags([]);
-  bags.showLevels(bag, chosen.level);
+  bags.showLevels(bag, chosen.level, fullGame());
   levelHud();
   await busy(() => stage.show(bags.view, 0.8));
 }
 
 function pickLevel(level, open) {
-  if (!open) { sound.no(); return hud.hint(msg`Gana el nivel ${level} para abrirlo`); }
+  if (!open) {
+    if (!fullGame() && isPaidOnly(chosen.bag, level)) {
+      sound.lift();
+      const needPrior = (progress.won[chosen.bag] ?? -1) + 1 < level;
+      openUnlock(
+        () => { bags.showLevels(chosen.bag, chosen.level, fullGame()); levelHud(); },
+        needPrior ? msg`Además hace falta ganar el nivel ${level}.` : null,
+      );
+      return;
+    }
+    sound.no();
+    return hud.hint(msg`Gana el nivel ${level} para abrirlo`);
+  }
   hud.hint(null);
   sound.lift();
   chosen.level = level;
@@ -383,7 +459,7 @@ async function endTurn(sure = false) {
   dealLesson(run);
   // Winning a run opens bags and levels at once, even if the game is closed on this screen
   if (run.phase === 'won') {
-    run.opened = recordWin(progress, run.bagId, run.difficulty);
+    run.opened = recordWin(progress, run.bagId, run.difficulty, fullGame());
     if (!trying) saveProgress(progress);
   }
   save();
@@ -461,7 +537,8 @@ async function runWon() {
       actions: [
         { label: 'Seguir jugando', run: () => { game.keepPlaying(run); save(); openShop(); } },
         { label: 'Otra partida', quiet: true, run: openBags },
-      ],
+        isNativeBilling() && !fullGame() && { label: 'Versión completa', quiet: true, run: () => openUnlock(openBags) },
+      ].filter(Boolean),
     });
     await feast.play(sound);
   });
@@ -730,7 +807,13 @@ function menu() {
 }
 
 function titleSettings() {
-  hud.sheet({ title: 'Ajustes', body: settings(titleSettings), actions: [{ label: 'Hecho', run: () => title(0) }], onClose: () => title(0) });
+  const actions = isNativeBilling() && !fullGame()
+    ? [
+      { label: fullPrice() ? msg`Versión completa (${fullPrice()})` : 'Versión completa', stay: true, run: () => openUnlock(() => title(0)) },
+      { label: 'Hecho', quiet: true, run: () => title(0) },
+    ]
+    : [{ label: 'Hecho', run: () => title(0) }];
+  hud.sheet({ title: 'Ajustes', body: settings(titleSettings), actions, onClose: () => title(0) });
 }
 
 // Without a connection there is nothing to wait for
@@ -786,6 +869,17 @@ async function boot() {
       game, stage, table, shop, kiln, bags, feast, pointer, clock, hud, labels, resume, title, openBags, learn, lessonStep: () => lessonStep(run), audioState, musicState, missing,
     };
   }
+  onBillingChange(() => {
+    if (place !== 'bags') return;
+    if (bags.bag) {
+      chosen.level = openLevel(progress, chosen.bag, fullGame());
+      bags.showLevels(chosen.bag, chosen.level, fullGame());
+      levelHud();
+    } else {
+      openBags();
+    }
+  });
+  initBilling();
   models = loadRest();
   rest = models.then(getReady).then(() => { complete = true; });
   rest.catch(failed);

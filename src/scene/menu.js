@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAGS, FACES, LEVELS } from '../core/catalog.js';
 import { msg, t } from '../i18n.js';
-import { bagBefore, isBagOpen, openLevel } from '../core/progress.js';
+import { bagBefore, hasEarnedBag, isBagOpen, isPaidOnly, openLevel } from '../core/progress.js';
 import { hasModel, model } from './assets.js';
 import { Die } from './dice.js';
 import { figure } from './glaze.js';
@@ -84,14 +84,15 @@ export class Menu {
     });
   }
 
-  showBags(progress) {
+  showBags(progress, full = true) {
     this.build();
     this.root.visible = true;
     this.bag = null;
     this.progress = progress;
+    this.full = full;
     this.medals.forEach((m) => { m.visible = false; });
     for (const [id, { group, body, dice, lock, spot }] of this.bags) {
-      const open = isBagOpen(progress, id);
+      const open = isBagOpen(progress, id, full);
       group.visible = true;
       lock.visible = !open;
       dice.forEach((d) => { d.visible = open; });
@@ -101,9 +102,10 @@ export class Menu {
     this.view = { corners: [V(-2.4, 0, 4.7), V(2.4, 0, 4.7), V(-2.4, 1.7, -3.6), V(2.4, 1.7, -3.6)], pitch: 0.9, top: 72, bottom: 84, side: 4 };
   }
 
-  showLevels(bag, level) {
+  showLevels(bag, level, full = true) {
     this.bag = bag;
-    this.top = openLevel(this.progress, bag);
+    this.full = full;
+    this.top = openLevel(this.progress, bag, full);
     for (const [id, { group }] of this.bags) {
       group.visible = id === bag;
       if (id === bag) moveTo(group, { position: CHOSEN, scale: 1.55 }, 0.55, { curve: ease.inOut });
@@ -132,11 +134,12 @@ export class Menu {
   tags() {
     if (this.bag) return [];
     return [...this.bags].map(([id, { spot }]) => {
-      const open = isBagOpen(this.progress, id);
+      const open = isBagOpen(this.progress, id, this.full);
+      const earned = hasEarnedBag(this.progress, id);
       const beaten = this.progress.won[id];
       return {
         point: spot.clone().add(V(0, 0, 1.5)), name: BAGS[id].name, open,
-        text: open ? BAGS[id].text : msg`Gana con: ${t(BAGS[bagBefore(id)].name)}`,
+        text: open ? BAGS[id].text : !this.full && isPaidOnly(id, 0) ? (earned ? 'Versión completa' : msg`Versión completa · Gana con: ${t(BAGS[bagBefore(id)].name)}`) : msg`Gana con: ${t(BAGS[bagBefore(id)].name)}`,
         level: beaten === undefined ? null : beaten + 1,
       };
     });
