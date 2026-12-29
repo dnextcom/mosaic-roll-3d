@@ -2,7 +2,7 @@
 import { BAGS, FINAL_ROUND, levelRules, tileRules } from '../core/catalog.js';
 import * as game from '../core/run.js';
 import { newMemory, playGoodTurn, playRandomTurn, playWeakTurn, remember } from './placement.js';
-import { SHOP, goodShop, weakShop } from './shopping.js';
+import { BUILDS, SHOP, goodShop, weakShop } from './shopping.js';
 
 // The good player searches a while where to put its dice, imagines a couple of rounds for each offer and is often
 // wrong about what a piece is worth. The expert does the same without mistakes and with more time: it is the ceiling
@@ -10,11 +10,7 @@ const HUMAN = { settings: { kicks: 3, samples: 0 }, shopping: { rounds: 2, error
 const good = (shop) => ({ player: 'good', shop, ...HUMAN });
 export const BOTS = {
   balanced: good('balanced'),
-  pairs: good('pairs'),
-  straights: good('straights'),
-  colour: good('colour'),
-  uniques: good('uniques'),
-  kiln: good('kiln'),
+  ...Object.fromEntries(Object.keys(BUILDS).map((id) => [id, good(id)])),
   none: good('none'),
   expert: { player: 'good', shop: 'balanced' },
   weak: { player: 'weak', shop: 'weak' },
@@ -23,7 +19,7 @@ export const BOTS = {
   buyer: { player: 'weak', shop: 'balanced', shopping: HUMAN.shopping },
   placer: { player: 'good', shop: 'weak', settings: HUMAN.settings },
 };
-export const SHOPPERS = ['balanced', 'pairs', 'straights', 'colour', 'uniques', 'kiln', 'expert'];
+export const SHOPPERS = ['balanced', ...Object.keys(BUILDS), 'expert'];
 
 const PLAYERS = { good: playGoodTurn, weak: playWeakTurn, random: playRandomTurn };
 
@@ -77,7 +73,7 @@ export function playRun(seed, name, { bag = 'classic', difficulty = 0, numbers =
     const path = [];
     while (run.phase === 'play') {
       if (measure) run.target = Infinity;
-      playTurn(run, bot, memory, rng, { ...bot.settings, ...settings }, () => { if (measure && run.turn === run.maxTurns) run.target = -1; });
+      playTurn(run, bot, memory, rng, { ...bot.settings, ...settings }, () => { if (measure && (run.turn === run.maxTurns || game.endsHere(run))) run.target = -1; });
       path.push(run.score);
       if (!reached && run.score >= target) reached = run.turn - (run.phase === 'play' ? 1 : 0);
       if (!measure) step();

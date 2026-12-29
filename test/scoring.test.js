@@ -158,7 +158,7 @@ describe('dados únicos', () => {
   test('Pico rompe solo dados que ya eran grises', () => {
     const r = scoreBoard(put(board('5b* . 4c', '. 2b* .'), 1, unique('pick', 'cross')));
     assert.deepEqual([...r.broken].sort(), [0, 4]);
-    assert.equal(r.steps.find((s) => s.id === 'pick').points, 30);
+    assert.equal(r.steps.find((s) => s.id === 'pick').points, 50);
   });
   test('Brocha pinta y Vitral vuelve multicolor', () => {
     near(scoreBoard(put(board('1b 3c .', '. . .'), 2, unique('brush', 'row:clay'))).mult, 1.4);
@@ -199,6 +199,37 @@ describe('azulejos', () => {
         for (const step of scoreBoard(b, { ...tiles(id), chiselled: 2 }).steps.filter((s) => s.type === 'tile')) for (const what of ['points', 'mult', 'times']) if (step[what]) gives.add(what);
       }
       assert.ok(gives.size <= 1, `${id}: ${[...gives]}`);
+    }
+  });
+  const step = (b, id, options = {}) => scoreBoard(b, { ...tiles(id), ...options }).steps.find((s) => s.type === 'tile');
+  test('lo que da cada uno de los que van con una forma de jugar', () => {
+    assert.equal(step(board('1b . 1c', '. . .'), 'aces').points, 20);
+    near(step(board('6b . 6c', '. 1b .'), 'sixes').mult, 0.3);
+    assert.equal(step(board('1b . .', '. . .'), 'midas', { chiselled: 2 }).points, 16);
+    assert.equal(step(board('3s . 1s', '. . .'), 'saffron').points, 16);
+    near(step(board('1b 2c 4e 6s'), 'prism').mult, 0.25);
+    assert.equal(step(board('4b* 4c .', '. . .'), 'mortar').points, 12);
+    near(step(board('4b 4c .', '. . .', '1b 1c .'), 'symmetry').mult, 0.4);
+    near(step(board('4b 4c .', '2e 2s .', '1b 1c .'), 'symmetry').mult, 0.5);
+  });
+  test('Cuatro de golpe da más cuantos más dados colocas', () => {
+    assert.equal(step(board('1b . 3c', '. 6e .'), 'fourfold'), undefined);
+    assert.equal(step(board('1b . 3c', '4b 6e .'), 'fourfold').points, 16);
+    assert.equal(step(board('1b . 3c', '4b 6e 2s'), 'fourfold').points, 20);
+  });
+  test('lo que repite un eco no lo vuelven a pagar', () => {
+    const column = board('4b . .', '4c . .');
+    const stairs = board('1b 2c 3e', '. . .');
+    const blue = board('1b 3b 6b', '. . .');
+    const mixed = board('1b 3c 6e', '. . .');
+    for (const [b, id, recipe, what, gives] of [
+      [column, 'colonnade', 'numberEcho', 'points', 15], [stairs, 'acanthus', 'numberEcho', 'points', 20],
+      [blue, 'frieze', 'colorEcho', 'mult', 0.25], [mixed, 'prism', 'colorEcho', 'mult', 0.25],
+    ]) {
+      near(step(b, id)[what], gives);
+      const again = baked(b, 0, recipe);
+      assert.ok(scoreBoard(again).combos.some((c) => c.echo), `${id}: sin eco`);
+      near(step(again, id)[what], gives);
     }
   });
   test('Puente da puntos al unir dos iguales', () => {
@@ -242,7 +273,8 @@ describe('jefes', () => {
 // Random plays scored by the engine of the game these pieces come from, with its unique dice, recipes, tiles
 // and special cells. It leaves out what works differently here on purpose: Eco cromático now counts before the
 // tiles that multiply, Estrella nazarí no longer accepts a plain full line as its number combo, a Mercader
-// showing a 1 is not an ace, and Brote, Pico, Puente, Eco numérico and some tiles have been balanced or made simpler
+// showing a 1 is not an ace, and Brote, Pico, Puente, Eco numérico, the upgrades of the combos and many tiles have
+// been balanced or made simpler
 describe('fidelidad con el juego original', () => {
   const plays = JSON.parse(readFileSync(new URL('./fixtures/legacy-plays.json', import.meta.url)));
   test(`${plays.length} jugadas puntúan lo mismo`, () => {

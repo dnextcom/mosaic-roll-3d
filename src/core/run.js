@@ -1,6 +1,6 @@
 import {
   ALL_COLORS, BAGS, BAG_SIZE, BOSSES, CELLS, CHISEL, COLORS, COMBOS, COMBO_OFFERS, ENDLESS_GROWTH, EXTRA_TURN, FACES, FINAL_ROUND, GOLD,
-  LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, SPECIAL_PRICE, STAGES, TARGETS, TILES, TURNS,
+  LEAN_GOLD, RARITY, RECIPES, ROUNDS_PER_STAGE, SPECIALS, STAGES, TARGETS, TILES, TURNS,
   comboPrice, comboRound, levelRules, tileRules,
 } from './catalog.js';
 import { enchant } from './kiln.js';
@@ -272,7 +272,7 @@ function openShop(run) {
     refreshPrice: 2,
     recipes: shuffle(run, Object.keys(RECIPES)).slice(0, levelRules(run.difficulty).recipes),
     baked: false,
-    special: run.special ? { id: run.special, price: SPECIAL_PRICE, sold: false } : null,
+    special: run.special ? { id: run.special, price: SPECIALS[run.special].price, sold: false } : null,
   };
   stockShop(run);
 }
@@ -356,12 +356,12 @@ export function buySpecial(run) {
   return true;
 }
 
-export const SPECIAL_RESALE = Math.floor(SPECIAL_PRICE / 2);
+export const specialResale = (special) => Math.floor(SPECIALS[special.id].price / 2);
 
 export function sellSpecial(run, uid) {
   const index = run.specials.findIndex((s) => s.uid === uid);
   if (index < 0 || run.phase !== 'shop') return false;
-  run.gold += SPECIAL_RESALE;
+  run.gold += specialResale(run.specials[index]);
   run.specials.splice(index, 1);
   return true;
 }

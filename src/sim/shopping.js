@@ -10,7 +10,7 @@ const stageAt = (round) => STAGES[Math.min(STAGES.length - 1, Math.floor((round 
 // ---- Rehearsals ----
 
 // A few rounds played quickly, always with the same dice, to see what a purchase would add to them
-class Rehearsal {
+export class Rehearsal {
   constructor(run, rng, rounds) {
     this.run = run;
     const cellCount = levelRules(run.difficulty).cells;
@@ -117,25 +117,28 @@ class Rehearsal {
 
 // ---- Good shopper ----
 
-const only = (liked, others) => (kind, id) => liked[id] ?? liked[kind] ?? others;
-
-// How much each strategy likes a purchase over what it adds in the rehearsals
-const STRATEGIES = {
-  balanced: () => 1,
-  pairs: only({
-    pair: 3, trio: 1.5, quartet: 1.5, doublePair: 3, symmetry: 3, bridge: 2, matrix: 2, mortar: 1.5, numberEcho: 2,
-  }, 0.6),
-  straights: only({
-    straight: 3, longStraight: 3, acanthus: 3, glazedSteps: 3, steps: 2.5, twin: 2, wild: 2, numberEcho: 2,
-  }, 0.6),
-  colour: only({
-    mono: 3, rainbow: 3, frieze: 3, prism: 3, stainedGlass: 2.5, lattice: 2.5, livingGlaze: 2.5, nasridStar: 2, glass: 2.5, brush: 2.5,
-    saffron: 2, emerald: 2, terracotta: 2, dye: 3, colorEcho: 3,
-  }, 0.6),
-  uniques: only({ unique: 4 }, 0.5),
-  kiln: only({ recipe: 3 }, 0.8),
-  none: null,
+// Ways to win that a player could go for: the pieces each one looks for, and how much it likes them over what they add
+// in the rehearsals. A kind in the list stands for all of its pieces
+export const BUILDS = {
+  pairs: { pair: 3, doublePair: 3, symmetry: 3, numberEcho: 2.5, colonnade: 2, fourfold: 1.5, mortar: 1.5 },
+  triples: { trio: 3, quartet: 3, matrix: 3, bridge: 3, wild: 3, numberEcho: 3, colonnade: 2.5, mortar: 2 },
+  straights: { straight: 3, longStraight: 3, acanthus: 3, glazedSteps: 3, steps: 3, wild: 3, numberEcho: 3, twin: 2.5, colonnade: 2.5 },
+  mono: { mono: 3, frieze: 3, dye: 3, colorEcho: 3, brush: 3, stainedGlass: 2.5, lattice: 2.5, livingGlaze: 2.5, nasridStar: 2, glass: 2 },
+  rainbow: { rainbow: 3, prism: 3, colorEcho: 3, stainedGlass: 2.5, lattice: 2.5, livingGlaze: 2.5, glass: 2.5, nasridStar: 2, dye: 2 },
+  hues: { saffron: 3, emerald: 3, terracotta: 3, dye: 3, brush: 2.5, glass: 2, mono: 2, frieze: 2 },
+  lows: { aces: 3, lowRelief: 3, filigree: 3, aceSquare: 3, lower: 3, bud: 2.5, double: 1.5, pair: 1.5 },
+  highs: { sixes: 3, raise: 3, double: 3, eternal: 2, colossus: 2, trio: 1.5, quartet: 1.5 },
+  chisel: { chisel: 3, midas: 3, chiselDust: 3, pick: 2, turn: 2 },
+  greys: { basalt: 3, mortar: 3, kiln: 3, bud: 3, livingGlaze: 2.5, terracotta: 2.5, numberEcho: 1.5 },
+  full: { panel: 3, line: 3, alhambra: 3, corners: 3, fourfold: 2.5, turn: 2 },
+  gold: { patience: 3, gild: 3, merchant: 3, midas: 2.5, saffron: 2.5 },
+  uniques: { unique: 4 },
+  kiln: { recipe: 3 },
 };
+const OTHERS = 0.5;
+// The rehearsals fall short with unique dice, that win more runs than the points they show
+const UNIQUE = 2.5;
+export const tasteOf = (build) => (kind, id) => BUILDS[build]?.[id] ?? BUILDS[build]?.[kind] ?? (kind === 'unique' ? UNIQUE : BUILDS[build] ? OTHERS : 1);
 
 // What a piece of gold would add if spent later, as a share of the points of a round
 const GOLD_WORTH = 0.008;
@@ -150,7 +153,7 @@ function sortTiles(run) {
   order.forEach((t, i) => game.moveTile(run, t.uid, i));
 }
 
-const withTile = (tiles, id) => [...tiles, { uid: -1, id }].sort((a, b) => multiplies(a.id) - multiplies(b.id));
+export const withTile = (tiles, id) => [...tiles, { uid: -1, id }].sort((a, b) => multiplies(a.id) - multiplies(b.id));
 
 // Nobody knows exactly what a piece is worth: each player has an opinion of its own for every one, that lasts the whole run
 function opinion(memory, rng, error, key) {
@@ -214,7 +217,7 @@ class Shopper {
       const { id, price } = shop.special;
       offers.push({
         kind: 'unique', id, price, swap: run.specials.length >= rules.specials, change: (old) => ({ specials: [...run.specials.filter((s) => s !== old), { uid: -2, id }] }),
-        buy: (old) => { if (old) game.sellSpecial(run, old.uid); return game.buySpecial(run); }, back: () => game.SPECIAL_RESALE,
+        buy: (old) => { if (old) game.sellSpecial(run, old.uid); return game.buySpecial(run); }, back: game.specialResale,
       });
     }
     const tool = game.toolOffer(run);
@@ -294,9 +297,8 @@ class Shopper {
 export const SHOP = { rounds: 4, floor: 0.004, refreshes: 2, error: 0 };
 
 export function goodShop(run, memory, strategy, rng, log, settings = SHOP) {
-  const like = STRATEGIES[strategy];
-  if (!like) return;
-  const shopper = new Shopper(run, memory, like, rng, settings, log);
+  if (strategy === 'none') return;
+  const shopper = new Shopper(run, memory, tasteOf(strategy), rng, settings, log);
   shopper.sorts = true;
   const floor = roundsLeft(run) === 1 ? 0 : settings.floor;
   for (let refreshes = 0; ;) {

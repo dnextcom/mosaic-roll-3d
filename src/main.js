@@ -6,6 +6,7 @@ import { replacedAll } from './core/kiln.js';
 import { allows, createLesson, dealLesson, endLesson, lessonStep } from './core/lesson.js';
 import { bagBefore, hasEarnedBag, isBagOpen, isPaidOnly, openLevel, readProgress, recordWin } from './core/progress.js';
 import { buyFullGame, fullPrice, initBilling, isFullOwned, isNativeBilling, isPurchasePending, onBillingChange, restoreFullGame } from './billing.js';
+import { updates } from './update.js';
 import { LANGUAGES, detect, language, missing, msg, speak, t } from './i18n.js';
 import { audioState, setSoundVolume, sound, soundVolume, unlock } from './audio.js';
 import { musicState, musicVolume, setMood, setMusicVolume, syncMusic, windDown } from './music.js';
@@ -114,7 +115,16 @@ async function title(seconds = 1) {
       [{ label: 'Tutorial', quiet: true, run: learn }, { label: 'Catálogo', quiet: true, stay: true, run: catalogue }, { label: 'Ajustes', quiet: true, stay: true, run: titleSettings }],
     ].filter(Boolean),
   });
+  showUpdate();
   await stage.show(TITLE_VIEW, seconds);
+}
+
+// Only in the title, so that it never gets in the way of a run
+function showUpdate() {
+  document.querySelector('.update')?.remove();
+  const text = { available: 'Hay una versión nueva. Actualizar', loading: 'Descargando la versión nueva', ready: 'Versión nueva lista. Reiniciar' }[updates.step];
+  if (!text || place !== 'title') return;
+  document.querySelector('.screen.big .stack')?.prepend(h('button.update', { disabled: updates.step === 'loading', onclick: () => updates.go() }, text));
 }
 
 async function catalogue() {
@@ -681,8 +691,9 @@ function showTile(uid, point) {
 }
 
 function showSpecial(uid, point) {
-  const { id } = run.specials.find((s) => s.uid === uid);
-  hud.tip(near(point), { title: SPECIALS[id].name, text: SPECIALS[id].text, body: effectPicture(id), note: 'Se usa una vez por ronda', action: sale(game.SPECIAL_RESALE, () => game.sellSpecial(run, uid)) });
+  const special = run.specials.find((s) => s.uid === uid);
+  const { id } = special;
+  hud.tip(near(point), { title: SPECIALS[id].name, text: SPECIALS[id].text, body: effectPicture(id), note: 'Se usa una vez por ronda', action: sale(game.specialResale(special), () => game.sellSpecial(run, uid)) });
 }
 
 // What any die is and does. Touching one is for playing, so this waits for the finger to stay on it
@@ -900,7 +911,7 @@ async function boot() {
   if (params.has('debug')) {
     window.bescuit = {
       get run() { return run; }, set run(r) { run = r; }, get place() { return place; }, get progress() { return progress; }, set progress(p) { progress = p; },
-      game, stage, table, shop, kiln, bags, feast, pointer, clock, hud, labels, resume, title, openBags, learn, lessonStep: () => lessonStep(run), audioState, musicState, missing,
+      game, stage, table, shop, kiln, bags, feast, pointer, clock, hud, labels, resume, title, openBags, learn, lessonStep: () => lessonStep(run), audioState, musicState, missing, updates,
     };
   }
   onBillingChange(() => {
@@ -914,6 +925,9 @@ async function boot() {
     }
   });
   initBilling();
+  updates.onChange = showUpdate;
+  updates.check();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) updates.check(); });
   models = loadRest();
   rest = models.then(getReady).then(() => { complete = true; });
   rest.catch(failed);

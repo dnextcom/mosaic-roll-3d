@@ -1,6 +1,6 @@
 {
   "name": "bescuit",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "test": "node --test test/*.test.js",
-    "sim": "node src/sim/run.js"
+    "sim": "node src/sim/run.js",
+    "builds": "node src/sim/builds.js"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.2",

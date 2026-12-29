@@ -1,4 +1,4 @@
-import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, FACES, LEVELS, RARITY, RECIPES, SPECIALS, SPECIAL_PRICE, TILES, bossText, comboGain, comboRound, comboText } from '../core/catalog.js';
+import { BAGS, BOSSES, CELLS, COLOR_NAMES, COMBOS, FACES, LEVELS, RARITY, RECIPES, SPECIALS, TILES, bossText, comboGain, comboRound, comboText } from '../core/catalog.js';
 import { artUrl, bossUrl } from '../scene/assets.js';
 import { portrait } from '../scene/portrait.js';
 import { capital, msg, t } from '../i18n.js';
@@ -13,8 +13,8 @@ const SECTIONS = {
     .sort(([, a], [, b]) => Object.keys(RARITY).indexOf(a.rarity) - Object.keys(RARITY).indexOf(b.rarity))
     .map(([id, t]) => card(h('img', { src: artUrl(id) ?? '', alt: '', loading: 'lazy', style: `--rarity:${RARITY[t.rarity].tone}` }), t.name, t.text, [rarity(t.rarity), price(t.price)])),
   Únicos: () => [
-    h('li.note', {}, 'Se usan una vez por ronda y cuentan como todos los colores. Llega uno a la tienda después de cada jefe. Cuestan ', price(SPECIAL_PRICE)),
-    ...Object.entries(SPECIALS).map(([id, s]) => card(portrait({ die: { special: id, face: 3, colors: [] } }), s.name, [s.text, effectPicture(id, 26)])),
+    h('li.note', {}, 'Se usan una vez por ronda y cuentan como todos los colores. Llega uno a la tienda después de cada jefe.'),
+    ...Object.entries(SPECIALS).map(([id, s]) => card(portrait({ die: { special: id, face: 3, colors: [] } }), s.name, [s.text, effectPicture(id, 26)], price(s.price))),
   ],
   Horno: () => Object.entries(RECIPES).map(([id, r]) => card(null, r.name, [r.text, effectPicture(id, 28)])),
   Combos: () => [

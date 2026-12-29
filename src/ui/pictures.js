@@ -37,9 +37,9 @@ const EFFECTS = {
   bridge: [['4b U1 4c'], ['4b U4* 4c'], '+20'],
   imprint: [['U1'], ['x2*']],
   colossus: [['U3'], '+30'],
-  mult: [['U1'], '+20%'],
-  pick: [['5bx U1 .'], ['.* U1 .'], '+15'],
-  merchant: [['U3'], 'coin3'],
+  mult: [['U1'], '+25%'],
+  pick: [['5bx U2 .'], ['.* U2 .'], '+25'],
+  merchant: [['U3'], 'coin4'],
   brush: [['1c U0 3e'], ['1b* U0 3b*']],
   // Kiln
   double: [['5bD'], '+10'],

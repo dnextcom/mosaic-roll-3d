@@ -93,6 +93,25 @@ await page.waitForTimeout(700);
 check('and it is remembered', await page.locator('.screen button:has-text("Catàleg")').count() === 1);
 await state(() => localStorage.removeItem('bescuit.language'));
 
+// ---- New version ----
+
+check('nothing is said about updates outside the app', await page.locator('.update').count() === 0);
+await state(() => {
+  const { updates } = window.bescuit;
+  updates.plugin = {
+    addListener: async (_, tell) => { window.tellUpdate = tell; },
+    status: async () => ({ available: true }),
+    start: async () => ({ started: true }),
+    install: async () => { window.installed = true; },
+  };
+  return updates.check();
+});
+await tapOn('.update');
+check('touching the notice downloads the new version', await page.locator('.update').isDisabled());
+await state(() => window.tellUpdate({ step: 'ready' }));
+await tapOn('.update');
+check('and once it is ready, installs it', await state(() => window.installed === true));
+
 // ---- Tutorial ----
 
 await page.goto(url);

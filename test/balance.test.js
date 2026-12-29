@@ -128,6 +128,8 @@ describe('partidas completas', () => {
     const stats = playRun(3, 'weak', { bag: 'relics', difficulty: LEVELS.length - 1, measure: true, endless: 6, check: checkRun });
     assert.equal(stats.round, FINAL_ROUND + 6);
     assert.equal(stats.won, true);
+    // This one fills the board for good with turns to spare
+    assert.equal(playRun(40000, 'balanced', { difficulty: 3, measure: true, check: checkRun }).round, FINAL_ROUND);
   });
   test('la misma semilla repite la misma partida', () => {
     const again = () => playRun(2, 'kiln', QUICK);

@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as game from '../src/core/run.js';
 import { replaced, replacedAll } from '../src/core/kiln.js';
-import { ALL_COLORS, BAGS, BOSSES, CELLS, CHISEL, RECIPES, SPECIALS, STAGES, TILES, bossText, comboRound, levelChanges, levelRules } from '../src/core/catalog.js';
+import { ALL_COLORS, BAGS, BOSSES, CELLS, CHISEL, RECIPES, SPECIALS, STAGES, TILES, bossText, comboPrice, comboRound, comboValue, levelChanges, levelRules } from '../src/core/catalog.js';
 
 const start = (seed = 1, options) => game.createRun(seed, options);
 const own = (run, ...ids) => ids.forEach((id) => run.tiles.push({ uid: 900 + run.tiles.length, id }));
@@ -71,9 +71,9 @@ describe('niveles de dificultad', () => {
   });
   test('el último nivel de la bolsa del alfarero sube menos los objetivos, y lo dice', () => {
     const target = (bag, difficulty) => start(1, { bag, difficulty }).target;
-    assert.ok(Math.abs(target('classic', 5) - target('classic', 0) * 1.15) <= 2.5);
+    assert.ok(Math.abs(target('classic', 5) - target('classic', 0) * 1.2) <= 2.5);
     for (const bag of ['saffron', 'even', 'relics']) assert.equal(target(bag, 5), target(bag, 4));
-    assert.ok(levelChanges('classic', 5).some((text) => text.startsWith('Los objetivos piden un 15% más')));
+    assert.ok(levelChanges('classic', 5).some((text) => text.startsWith('Los objetivos piden un 20% más')));
     assert.ok(levelChanges('classic', 4).some((text) => text.startsWith('Los objetivos piden un 32% más')));
     assert.ok(levelChanges('even', 5).some((text) => text.startsWith('Los objetivos piden un 32% más')));
   });
@@ -240,7 +240,7 @@ describe('cincel', () => {
     assert.equal(run.gold, before + 2);
     assert.equal(game.preview(run).total, 0);
     game.place(run, run.hand[0].uid, 0);
-    assert.ok(game.preview(run).steps.some((s) => s.type === 'tile' && s.points === 6));
+    assert.ok(game.preview(run).steps.some((s) => s.type === 'tile' && s.points === 8));
   });
   test('en la ronda sin cincel no se puede usar', () => {
     const run = start();
@@ -628,6 +628,11 @@ describe('tienda', () => {
     assert.ok(game.buyCombo(run, 0));
     assert.equal(run.levels[id], 2);
   });
+  test('subir un combo difícil da más por el mismo oro que subir la pareja', () => {
+    const worth = (id) => (comboValue(id, 2) - comboValue(id, 1)) / comboPrice(id, 1);
+    for (const id of ['trio', 'quartet', 'straight', 'longStraight', 'panel']) assert.ok(worth(id) > worth('pair') * 1.2, id);
+    assert.ok(worth('mono') > worth('rainbow'));
+  });
   test('el dado único llega al superar a un jefe y espera hasta el siguiente', () => {
     for (let seed = 1; seed <= 15; seed++) {
       const run = start(seed);
@@ -658,6 +663,25 @@ describe('tienda', () => {
       if (round > 4 && round < 8) assert.equal(run.shop.special, null);
       if (round === 8) assert.ok(run.shop.special);
       else game.nextRound(run);
+    }
+  });
+  test('cada dado único tiene su precio, según lo que vale, y se vende por la mitad', () => {
+    assert.ok(new Set(Object.values(SPECIALS).map((s) => s.price)).size > 1);
+    for (const id of ['twin', 'imprint']) {
+      const run = start();
+      toShop(run);
+      run.shop.special = { id, price: SPECIALS[id].price, sold: false };
+      run.gold = SPECIALS[id].price;
+      assert.ok(game.buySpecial(run));
+      assert.equal(run.gold, 0);
+      assert.ok(game.sellSpecial(run, run.specials[0].uid));
+      assert.equal(run.gold, Math.floor(SPECIALS[id].price / 2));
+    }
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = start(seed);
+      run.round = 4;
+      toShop(run);
+      assert.equal(run.shop.special.price, SPECIALS[run.shop.special.id].price);
     }
   });
   test('un dado único comprado va a la bandeja y no se vuelve a ofrecer', () => {

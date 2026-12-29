@@ -18,10 +18,10 @@ export const FACES = {
 // Each bag opens by winning a run with the one before it. target: how much more it asks for, as they score more easily.
 // last: rise of the targets in the last level, for the bag that has nothing special to make up for what it takes away
 export const BAGS = {
-  classic: { name: 'Bolsa del alfarero', text: 'Tres dados de cada color', colors: COLORS, last: 1.15 },
-  saffron: { name: 'Bolsa amarilla', text: 'Los doce dados son amarillos: es fácil hacer líneas de un solo color', colors: ['saffron'], target: 1.2 },
+  classic: { name: 'Bolsa del alfarero', text: 'Tres dados de cada color', colors: COLORS, last: 1.2 },
+  saffron: { name: 'Bolsa amarilla', text: 'Los doce dados son amarillos: es fácil hacer líneas de un solo color', colors: ['saffron'], target: 1.3 },
   even: { name: 'Bolsa par', text: 'Los dados solo tienen 2, 4 y 6: muchas parejas, pero ninguna escalera', colors: COLORS, faces: [2, 2, 4, 4, 6, 6], target: 1.1 },
-  relics: { name: 'Tres reliquias', text: 'Empiezas con tres dados únicos, y los demás son blancos', colors: ['marble'], relics: true, target: 1.2 },
+  relics: { name: 'Tres reliquias', text: 'Empiezas con tres dados únicos, y los demás son blancos', colors: ['marble'], relics: true, target: 1.25 },
 };
 export const BAG_SIZE = 12;
 
@@ -85,13 +85,13 @@ export const LEAN_GOLD = { round: 7, growth: 4, boss: 2 };
 export const COMBOS = {
   line: { name: 'Línea llena', text: 'Una fila o una columna llena', kind: 'points', base: 3, step: 2, price: 5 },
   pair: { name: 'Pareja', text: 'Dos números iguales juntos', kind: 'points', base: 6, step: 3, price: 5 },
-  trio: { name: 'Trío', text: 'Tres números iguales seguidos', kind: 'points', base: 12, step: 5, price: 7 },
-  quartet: { name: 'Cuarteto', text: 'Cuatro números iguales seguidos', kind: 'points', base: 23, step: 8, price: 9, size: 4 },
-  straight: { name: 'Escalera', text: 'Tres números seguidos y en orden, como 2, 3 y 4', kind: 'points', base: 10, step: 5, price: 6 },
-  longStraight: { name: 'Escalera larga', text: 'Cuatro números seguidos y en orden', kind: 'points', base: 17, step: 7, price: 8, size: 4 },
-  mono: { name: 'Monocolor', text: 'Una línea llena de un solo color', kind: 'mult', base: 0.4, step: 0.15, price: 7 },
-  rainbow: { name: 'Colores distintos', text: 'Una línea llena, con todos los colores distintos', kind: 'mult', base: 0.25, step: 0.1, price: 6 },
-  panel: { name: 'Panel completo', text: 'Todo el tablero lleno', kind: 'points', base: 10, step: 6, price: 8 },
+  trio: { name: 'Trío', text: 'Tres números iguales seguidos', kind: 'points', base: 12, step: 10, price: 7 },
+  quartet: { name: 'Cuarteto', text: 'Cuatro números iguales seguidos', kind: 'points', base: 26, step: 15, price: 9, size: 4 },
+  straight: { name: 'Escalera', text: 'Tres números seguidos y en orden, como 2, 3 y 4', kind: 'points', base: 10, step: 8, price: 6 },
+  longStraight: { name: 'Escalera larga', text: 'Cuatro números seguidos y en orden', kind: 'points', base: 19, step: 12, price: 8, size: 4 },
+  mono: { name: 'Monocolor', text: 'Una línea llena de un solo color', kind: 'mult', base: 0.4, step: 0.2, price: 7 },
+  rainbow: { name: 'Colores distintos', text: 'Una línea llena, con todos los colores distintos', kind: 'mult', base: 0.25, step: 0.15, price: 6 },
+  panel: { name: 'Panel completo', text: 'Todo el tablero lleno', kind: 'points', base: 10, step: 20, price: 7 },
 };
 export const NUMBER_COMBOS = ['pair', 'trio', 'quartet', 'straight', 'longStraight'];
 // The multiplier is told as a percentage: 0.34 more is a 34% extra
@@ -106,23 +106,22 @@ export const comboRound = (id) => 1 + ROUNDS_PER_STAGE * STAGES.findIndex((s) =>
 
 // numeric: false for the ones whose face is not a number for combos
 export const SPECIALS = {
-  bud: { name: 'Brote', text: 'Al puntuar deja una copia gris en el hueco que tenga a cada lado. +3 puntos por copia', faces: [1, 1, 2, 2, 3, 3] },
-  matrix: { name: 'Matriz', text: 'Todos los dados de su fila pasan a tener su número', faces: [1, 2, 2, 3, 3, 4] },
-  glass: { name: 'Vitral', text: 'Los dados que están en diagonal con él pasan a ser de todos los colores', faces: [1, 2, 3, 4, 5, 6] },
-  twin: { name: 'Gemelos', text: 'Vale por dos dados: uno con su número y otro con el siguiente', faces: [1, 1, 2, 2, 3, 4] },
-  steps: { name: 'Peldaño', text: 'Los dados de su columna cambian de número para formar una escalera', faces: [2, 2, 3, 3, 4, 4] },
-  kiln: { name: 'Ascua', text: 'Los dados grises pegados a él vuelven a puntuar en esta jugada', faces: [1, 2, 2, 3, 3, 4] },
-  compass: { name: 'Rosa de los vientos', text: '10% extra por cada dado pegado a él', faces: [1, 2, 3, 3, 4, 5] },
-  invert: { name: 'Reverso', text: 'Da la vuelta a los dados pegados a él: el 1 pasa a 6, el 2 a 5 y el 3 a 4. +3 puntos por cada uno', faces: [1, 2, 3, 4, 5, 6] },
-  bridge: { name: 'Puente', text: 'Colócalo entre dos números iguales: copia su número y da +20 puntos', faces: [1, 2, 3, 4, 5, 6] },
-  imprint: { name: 'Impronta', text: 'Desaparece y convierte su casilla en especial hasta que crece el tablero', numeric: false, faces: ['fragile', 'double', 'gold', 'glaze:cobalt', 'glaze:saffron', 'glaze:emerald'] },
-  colossus: { name: 'Coloso', text: 'Da muchos puntos, pero no sirve para combos de números', numeric: false, faces: [15, 20, 25, 30, 35, 45] },
-  mult: { name: 'Áureo', text: 'No suma puntos: sube la jugada el porcentaje de su cara', numeric: false, faces: [15, 20, 25, 30, 35, 50] },
-  pick: { name: 'Pico', text: 'Rompe los dados grises hacia donde apuntan sus flechas. +15 puntos por cada uno', numeric: false, faces: ['left', 'right', 'up', 'down', 'cross', 'row'] },
-  merchant: { name: 'Mercader', text: 'Da tanto oro como marca su cara', numeric: false, faces: [1, 2, 2, 3, 3, 4] },
-  brush: { name: 'Brocha', text: 'Pinta los dados de su fila o de su columna del color de su cara', numeric: false, faces: ['row:cobalt', 'row:saffron', 'row:emerald', 'row:clay', 'row:all', 'col:all'] },
+  bud: { name: 'Brote', text: 'Al puntuar deja una copia gris en el hueco que tenga a cada lado. +3 puntos por copia', price: 17, faces: [1, 1, 2, 2, 3, 3] },
+  matrix: { name: 'Matriz', text: 'Todos los dados de su fila pasan a tener su número', price: 13, faces: [1, 2, 2, 3, 3, 4] },
+  glass: { name: 'Vitral', text: 'Los dados que están en diagonal con él pasan a ser de todos los colores', price: 13, faces: [1, 2, 3, 4, 5, 6] },
+  twin: { name: 'Gemelos', text: 'Vale por dos dados: uno con su número y otro con el siguiente', price: 17, faces: [1, 1, 2, 2, 3, 4] },
+  steps: { name: 'Peldaño', text: 'Los dados de su columna cambian de número para formar una escalera', price: 14, faces: [2, 2, 3, 3, 4, 4] },
+  kiln: { name: 'Ascua', text: 'Los dados grises pegados a él vuelven a puntuar en esta jugada', price: 11, faces: [1, 2, 2, 3, 3, 4] },
+  compass: { name: 'Rosa de los vientos', text: '10% extra por cada dado pegado a él', price: 15, faces: [1, 2, 3, 3, 4, 5] },
+  invert: { name: 'Reverso', text: 'Da la vuelta a los dados pegados a él: el 1 pasa a 6, el 2 a 5 y el 3 a 4. +3 puntos por cada uno', price: 13, faces: [1, 2, 3, 4, 5, 6] },
+  bridge: { name: 'Puente', text: 'Colócalo entre dos números iguales: copia su número y da +20 puntos', price: 12, faces: [1, 2, 3, 4, 5, 6] },
+  imprint: { name: 'Impronta', text: 'Desaparece y convierte su casilla en especial hasta que crece el tablero', price: 8, numeric: false, faces: ['fragile', 'double', 'gold', 'glaze:cobalt', 'glaze:saffron', 'glaze:emerald'] },
+  colossus: { name: 'Coloso', text: 'Da muchos puntos, pero no sirve para combos de números', price: 13, numeric: false, faces: [15, 20, 25, 30, 35, 45] },
+  mult: { name: 'Áureo', text: 'No suma puntos: sube la jugada el porcentaje de su cara', price: 10, numeric: false, faces: [20, 25, 30, 35, 45, 60] },
+  pick: { name: 'Pico', text: 'Rompe los dados grises hacia donde apuntan sus flechas. +25 puntos por cada uno', price: 7, numeric: false, faces: ['up', 'down', 'row', 'row', 'cross', 'cross'] },
+  merchant: { name: 'Mercader', text: 'Da tanto oro como marca su cara', price: 12, numeric: false, faces: [2, 3, 3, 4, 4, 5] },
+  brush: { name: 'Brocha', text: 'Pinta los dados de su fila o de su columna del color de su cara', price: 7, numeric: false, faces: ['row:cobalt', 'row:saffron', 'row:emerald', 'row:clay', 'row:all', 'col:all'] },
 };
-export const SPECIAL_PRICE = 12;
 
 export const RECIPES = {
   double: { name: 'Puntos dobles', text: 'El número de este dado suma el doble de puntos' },
@@ -175,9 +174,8 @@ export const RARITY = {
 const sum = (list, f) => list.reduce((n, item) => n + f(item), 0);
 const give = (points, mult) => (points || mult ? { points, mult } : null);
 const times = (n) => (n === 1 ? null : { times: n });
-// Combos repeated by an echo count again for what is paid per combo, but are not a second combo
+// What an echo repeats is not a second combo, so the tiles do not pay for it again
 const played = (x, ids, test = () => true) => x.combos.filter((c) => ids.includes(c.id) && !c.echo && test(c)).length;
-const applied = (x, ids, test = () => true) => x.combos.filter((c) => ids.includes(c.id) && test(c)).length;
 const active = (x) => x.cells.filter((d) => d && !d.grey);
 const holds = (d) => (d.extra === undefined ? 1 : 2);
 const numbers = (x, test) => sum(active(x), (d) => (d.numeric ? [d.value, d.extra].filter((v) => v !== undefined && test(v)).length : 0));
@@ -199,13 +197,12 @@ function squaresOfAces({ cols, rows, cells }) {
 // score(x) returns what the tile adds this turn, or null. rules change the game while the tile is owned
 export const TILES = {
   chisel: { name: 'Segundo cincel', text: 'Un golpe de cincel más en cada ronda', rarity: 'common', price: 4, rules: { chisel: 1 } },
-  midas: { name: 'Cincel de oro', text: 'Cada golpe de cincel da 2 de oro, y +6 puntos en cada turno hasta acabar la ronda', rarity: 'common', price: 4, rules: { chiselGold: 2 }, score: (x) => give(6 * x.chiselled) },
-  aces: { name: 'Los unos', text: '+5 puntos por cada 1 que puntúe', rarity: 'common', price: 4, score: (x) => give(5 * numbers(x, (v) => v === 1)) },
-  sixes: { name: 'Los seises', text: '+4 puntos por cada 6 que puntúe', rarity: 'common', price: 4, score: (x) => give(4 * numbers(x, (v) => v === 6)) },
-  fourfold: { name: 'Cuatro de golpe', text: '+20 puntos si colocas 4 dados o más en el turno', rarity: 'common', price: 4, score: (x) => (x.fresh >= 4 ? give(20) : null) },
+  midas: { name: 'Cincel de oro', text: 'Cada golpe de cincel da 2 de oro, y +8 puntos en cada turno hasta acabar la ronda', rarity: 'common', price: 4, rules: { chiselGold: 2 }, score: (x) => give(8 * x.chiselled) },
+  aces: { name: 'Los unos', text: '+10 puntos por cada 1 que puntúe', rarity: 'common', price: 4, score: (x) => give(10 * numbers(x, (v) => v === 1)) },
+  fourfold: { name: 'Cuatro de golpe', text: '+4 puntos por cada dado que coloques en el turno, si son 4 o más', rarity: 'common', price: 4, score: (x) => (x.fresh >= 4 ? give(4 * x.fresh) : null) },
   lowRelief: { name: 'Números bajos', text: '10% extra por cada 1, 2 o 3 que puntúe', rarity: 'uncommon', price: 5, score: (x) => give(0, 0.1 * numbers(x, (v) => v <= 3)) },
-  colonnade: { name: 'Columnata', text: '+12 puntos por cada pareja, trío o escalera en vertical', rarity: 'uncommon', price: 5, score: (x) => give(12 * applied(x, NUMBER_COMBOS, (c) => c.line[0] === 'c')) },
-  acanthus: { name: 'Escalinata', text: '+18 puntos por cada escalera', rarity: 'uncommon', price: 5, rules: { straightBonus: 18 }, score: (x) => give(18 * applied(x, STRAIGHTS)) },
+  colonnade: { name: 'Columnata', text: '+15 puntos por cada pareja, trío o escalera en vertical', rarity: 'uncommon', price: 5, score: (x) => give(15 * played(x, NUMBER_COMBOS, (c) => c.line[0] === 'c')) },
+  acanthus: { name: 'Escalinata', text: '+20 puntos por cada escalera', rarity: 'uncommon', price: 5, rules: { straightBonus: 20 }, score: (x) => give(20 * played(x, STRAIGHTS)) },
   doublePair: { name: 'Dos parejas', text: '+20 puntos si haces dos parejas en el turno, y +10 por cada pareja más', rarity: 'uncommon', price: 5, score: (x) => {
     const pairs = played(x, ['pair']);
     return pairs > 1 ? give(10 * pairs) : null;
@@ -216,9 +213,10 @@ export const TILES = {
     return give(10 * n);
   } },
   glazedSteps: { name: 'Escalera vidriada', text: '15% extra por cada escalera', rarity: 'uncommon', price: 5, score: (x) => give(0, 0.15 * played(x, STRAIGHTS)) },
-  saffron: { name: 'Sol amarillo', text: '+4 puntos por cada dado amarillo. Con tres o más, también 2 de oro', rarity: 'rare', price: 6, score: (x) => {
+  sixes: { name: 'Los seises', text: '15% extra por cada 6 que puntúe', rarity: 'uncommon', price: 5, score: (x) => give(0, 0.15 * numbers(x, (v) => v === 6)) },
+  saffron: { name: 'Sol amarillo', text: '+8 puntos por cada dado amarillo. Con tres o más, también 2 de oro', rarity: 'rare', price: 6, score: (x) => {
     const dice = painted(x, 'saffron');
-    return dice.length ? { points: 4 * sum(dice, holds), gold: dice.length >= 3 ? 2 : 0 } : null;
+    return dice.length ? { points: 8 * sum(dice, holds), gold: dice.length >= 3 ? 2 : 0 } : null;
   } },
   emerald: { name: 'Jardín verde', text: '15% extra por cada dado verde', rarity: 'rare', price: 6, score: (x) => give(0, 0.15 * sum(painted(x, 'emerald'), holds)) },
   terracotta: { name: 'Estrella roja', text: '+6 puntos por cada dado rojo, o +14 si está pegado a uno gris', rarity: 'rare', price: 6, score: (x) => {
@@ -226,25 +224,25 @@ export const TILES = {
     const beside = dice.filter((d) => neighbors(x, d.cell).some((i) => x.cells[i]?.grey));
     return give(6 * sum(dice, holds) + 8 * sum(beside, holds));
   } },
-  frieze: { name: 'Un solo color', text: '25% extra por cada línea de un solo color', rarity: 'rare', price: 6, score: (x) => give(0, 0.25 * applied(x, ['mono'])) },
-  prism: { name: 'Arcoíris', text: '15% extra por cada línea con todos los colores distintos', rarity: 'rare', price: 6, score: (x) => give(0, 0.15 * applied(x, ['rainbow'])) },
-  patience: { name: 'Paciencia', text: '+1 de oro por cada turno que te sobre al superar la ronda', rarity: 'rare', price: 6, rules: { patience: 1 } },
+  frieze: { name: 'Un solo color', text: '25% extra por cada línea de un solo color', rarity: 'rare', price: 6, score: (x) => give(0, 0.25 * played(x, ['mono'])) },
+  prism: { name: 'Arcoíris', text: '25% extra por cada línea con todos los colores distintos', rarity: 'rare', price: 6, score: (x) => give(0, 0.25 * played(x, ['rainbow'])) },
+  patience: { name: 'Paciencia', text: '+2 de oro por cada turno que te sobre al superar la ronda', rarity: 'rare', price: 6, rules: { patience: 2 } },
+  chiselDust: { name: 'Polvo de cincel', text: '22% extra por cada golpe de cincel, hasta acabar la ronda', rarity: 'rare', price: 7, score: (x) => give(0, 0.22 * x.chiselled) },
   lattice: { name: 'Tres seguidos', text: 'Los combos de color valen con tres dados seguidos, sin llenar la línea', rarity: 'rare', price: 7, rules: { lattice: true } },
-  mortar: { name: 'Grietas de oro', text: 'Los dados grises que ayudan a una pareja, trío o escalera suman el doble de su número', rarity: 'epic', price: 8, score: (x) => {
+  mortar: { name: 'Grietas de oro', text: 'Los dados grises que ayudan a una pareja, trío o escalera suman el triple de su número', rarity: 'epic', price: 8, score: (x) => {
     const mended = new Set(x.combos.filter((c) => NUMBER_COMBOS.includes(c.id)).flatMap((c) => c.cells).filter((i) => x.cells[i].grey));
-    return give(2 * sum([...mended], (i) => x.cells[i].value));
+    return give(3 * sum([...mended], (i) => x.cells[i].value));
   } },
   basalt: { name: 'Piedra gris', text: '8% extra por cada dado gris del tablero', rarity: 'epic', price: 8, score: (x) => give(0, 0.08 * x.cells.filter((d) => d?.grey).length) },
   livingGlaze: { name: 'Esmalte vivo', text: 'Una línea con un dado gris también puede hacer combo de color', rarity: 'epic', price: 9, rules: { livingGlaze: true } },
-  symmetry: { name: 'Parejas gemelas', text: '45% extra si haces dos parejas en el turno, y 15% más por cada otra', rarity: 'epic', price: 9, score: (x) => {
+  symmetry: { name: 'Parejas gemelas', text: '40% extra si haces dos parejas en el turno, y 10% más por cada otra', rarity: 'epic', price: 9, score: (x) => {
     const pairs = played(x, ['pair']);
-    return pairs > 1 ? give(0, 0.15 + 0.15 * pairs) : null;
+    return pairs > 1 ? give(0, 0.2 + 0.1 * pairs) : null;
   } },
-  chiselDust: { name: 'Polvo de cincel', text: '22% extra por cada golpe de cincel, hasta acabar la ronda', rarity: 'epic', price: 8, score: (x) => give(0, 0.22 * x.chiselled) },
   aceSquare: { name: 'Cuadro de unos', text: 'Cada cuadrado de cuatro unos sube toda la jugada un 75%', rarity: 'epic', price: 8, score: (x) => times(1.75 ** squaresOfAces(x)) },
-  alhambra: { name: 'La Alhambra', text: 'Con el tablero lleno, toda la jugada sube un 75%', rarity: 'legendary', price: 11, score: (x) => times(x.panel ? 1.75 : 1) },
+  alhambra: { name: 'La Alhambra', text: 'Con el tablero lleno, toda la jugada sube un 75%', rarity: 'epic', price: 10, score: (x) => times(x.panel ? 1.75 : 1) },
   filigree: { name: 'Uno, dos y tres', text: 'Si en el tablero solo hay 1, 2 y 3, toda la jugada vale el doble', rarity: 'legendary', price: 10, score: (x) => times(x.cells.every((d) => !d || [d.value, d.extra ?? 1].every((v) => v >= 1 && v <= 3)) ? 2 : 1) },
-  stainedGlass: { name: 'Vidriera', text: 'Tu dado nuevo con el número más alto cuenta como todos los colores. 20% extra por cada combo de color que haga', rarity: 'legendary', price: 12, rules: { stained: true }, score: (x) => give(0, 0.2 * played(x, ['mono', 'rainbow'], (c) => c.cells.includes(x.stained))) },
+  stainedGlass: { name: 'Vidriera', text: 'Tu dado nuevo con el número más alto cuenta como todos los colores. 30% extra por cada combo de color que haga', rarity: 'legendary', price: 12, rules: { stained: true }, score: (x) => give(0, 0.3 * played(x, ['mono', 'rainbow'], (c) => c.cells.includes(x.stained))) },
   nasridStar: { name: 'Estrella nazarí', text: 'Con un combo de números y otro de color en el mismo turno, toda la jugada sube un 30%', rarity: 'legendary', price: 12, score: (x) => times(played(x, NUMBER_COMBOS) && played(x, ['mono', 'rainbow']) ? 1.3 : 1) },
 };
 

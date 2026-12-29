@@ -447,7 +447,7 @@ export class Scorer {
         else if (way !== CROSS) aim &= 1 << (cell + (way === LEFT ? -1 : way === RIGHT ? 1 : way === UP ? -cols : cols));
         for (let i = 0; i < size; i++) {
           if (!(aim & (1 << i)) || !(S[i] & GREY) || (S[i] & (FRESH | COPY)) === FRESH) continue;
-          points += 15;
+          points += 25;
           if (!(S[i] & COPY)) this.broke |= 1 << i;
         }
       } else if (sp === BRIDGE) {
@@ -526,8 +526,8 @@ export class Scorer {
       }
     }
     let mult = 1;
-    let numbers = 0; let columnsTimes = 0; let pairs = 0; let straights = 0; let straightTimes = 0;
-    let colors = 0; let monoTimes = 0; let rainbowTimes = 0; let withStained = 0; let mended = 0;
+    let numbers = 0; let columns = 0; let pairs = 0; let straights = 0;
+    let colors = 0; let monos = 0; let rainbows = 0; let withStained = 0; let mended = 0;
     for (let l = 0; l < lines.length; l++) {
       const line = lines[l];
       if (!(freshBits & line.bits)) continue;
@@ -537,9 +537,9 @@ export class Scorer {
         const times = numberEchoes ? 1 + bitCount(numberEchoes & dice) : 1;
         points += worth[id] * times;
         numbers++;
-        if (!line.row) columnsTimes += times;
+        if (!line.row) columns++;
         if (id === PAIR) pairs++;
-        else if (id >= STRAIGHT) { straights++; straightTimes += times; }
+        else if (id >= STRAIGHT) straights++;
         mended |= dice;
       }
       if (line.open.length < 2) continue;
@@ -561,7 +561,7 @@ export class Scorer {
       const times = colorEchoes ? 1 + bitCount(colorEchoes & dice) : 1;
       mult += (color === 1 ? this.monoValue : this.rainbowValue) * times;
       colors++;
-      if (color === 1) monoTimes += times; else rainbowTimes += times;
+      if (color === 1) monos++; else rainbows++;
       if (stained >= 0 && dice & (1 << stained)) withStained++;
     }
     mult += this.mult;
@@ -571,13 +571,13 @@ export class Scorer {
     const { tiles } = this;
     for (let t = 0; t < tiles.length; t++) {
       switch (tiles[t]) {
-        case MIDAS: points += 6 * chiselled; break;
-        case ACES: points += 5 * this.count(1, 1); break;
-        case SIXES: points += 4 * this.count(6, 6); break;
-        case FOURFOLD: if (fresh >= 4) points += 20; break;
+        case MIDAS: points += 8 * chiselled; break;
+        case ACES: points += 10 * this.count(1, 1); break;
+        case SIXES: mult += 0.15 * this.count(6, 6); break;
+        case FOURFOLD: if (fresh >= 4) points += 4 * fresh; break;
         case LOW_RELIEF: mult += 0.1 * this.count(1, 3); break;
-        case COLONNADE: points += 12 * columnsTimes; break;
-        case ACANTHUS: points += 18 * straightTimes; break;
+        case COLONNADE: points += 15 * columns; break;
+        case ACANTHUS: points += 20 * straights; break;
         case DOUBLE_PAIR: if (pairs > 1) points += 10 * pairs; break;
         case CORNERS: {
           let n = 0;
@@ -586,7 +586,7 @@ export class Scorer {
           break;
         }
         case GLAZED_STEPS: mult += 0.15 * straights; break;
-        case SUN: points += 4 * this.painted(SAFFRON); if (this.dice >= 3) gold += 2; break;
+        case SUN: points += 8 * this.painted(SAFFRON); if (this.dice >= 3) gold += 2; break;
         case GARDEN: mult += 0.15 * this.painted(EMERALD); break;
         case LIVING_CLAY: {
           points += 6 * this.painted(CLAY);
@@ -597,16 +597,16 @@ export class Scorer {
           points += 8 * n;
           break;
         }
-        case FRIEZE: mult += 0.25 * monoTimes; break;
-        case PRISM: mult += 0.15 * rainbowTimes; break;
-        case MORTAR: for (let i = 0; i < size; i++) if (mended & greyBits & (1 << i)) points += 2 * V[i]; break;
+        case FRIEZE: mult += 0.25 * monos; break;
+        case PRISM: mult += 0.25 * rainbows; break;
+        case MORTAR: for (let i = 0; i < size; i++) if (mended & greyBits & (1 << i)) points += 3 * V[i]; break;
         case BASALT: mult += 0.08 * bitCount(greyBits); break;
-        case SYMMETRY: if (pairs > 1) mult += 0.15 + 0.15 * pairs; break;
+        case SYMMETRY: if (pairs > 1) mult += 0.2 + 0.1 * pairs; break;
         case CHISEL_DUST: mult += 0.22 * chiselled; break;
         case ACE_SQUARE: mult *= 1.75 ** this.aceSquares(); break;
         case ALHAMBRA: if (panel) mult *= 1.75; break;
         case FILIGREE: if (this.allLow()) mult *= 2; break;
-        case STAINED_GLASS: mult += 0.2 * withStained; break;
+        case STAINED_GLASS: mult += 0.3 * withStained; break;
         case NASRID_STAR: if (numbers && colors) mult *= 1.3; break;
         default:
       }

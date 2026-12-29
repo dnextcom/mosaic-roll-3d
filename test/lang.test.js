@@ -41,7 +41,7 @@ describe('idiomas', () => {
     assert.equal(t('Comprar '), 'Buy ');
     assert.equal(catalog.bossText('eclipse', 'clay').includes('red'), true);
     assert.equal(catalog.comboGain('pair', 6), '+6 points');
-    assert.ok(catalog.levelChanges('classic', 5).some((text) => text.includes('15%')));
+    assert.ok(catalog.levelChanges('classic', 5).some((text) => text.includes('20%')));
     await speak('es');
     assert.equal(msg`Ronda ${3} de ${16}`, 'Ronda 3 de 16');
     assert.equal(t('Comprar '), 'Comprar ');

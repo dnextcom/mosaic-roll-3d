@@ -6,15 +6,15 @@ import { TILES as RULES } from '../../src/core/catalog.js';
 
 const TILES = [
   // common
-  'chisel', 'midas', 'aces', 'sixes', 'fourfold',
+  'chisel', 'midas', 'aces', 'fourfold',
   // uncommon
-  'lowRelief', 'colonnade', 'acanthus', 'doublePair', 'corners', 'glazedSteps',
+  'lowRelief', 'colonnade', 'acanthus', 'doublePair', 'corners', 'glazedSteps', 'sixes',
   // rare
-  'saffron', 'emerald', 'terracotta', 'frieze', 'prism', 'patience', 'lattice',
+  'saffron', 'emerald', 'terracotta', 'frieze', 'prism', 'patience', 'chiselDust', 'lattice',
   // epic
-  'mortar', 'basalt', 'livingGlaze', 'symmetry', 'chiselDust', 'aceSquare',
+  'mortar', 'basalt', 'livingGlaze', 'symmetry', 'aceSquare', 'alhambra',
   // legendary
-  'alhambra', 'filigree', 'stainedGlass', 'nasridStar',
+  'filigree', 'stainedGlass', 'nasridStar',
 ];
 const file = (id) => new URL(`./${id}.svg`, import.meta.url);
 

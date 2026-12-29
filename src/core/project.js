@@ -99,7 +99,7 @@ export function project(board, eclipse = null) {
     if (die.special === 'pick') {
       const targets = pointed(board, cells, cell, value);
       for (const i of targets) if (!cells[i].copy) broke.add(i);
-      if (targets.length) add('pick', [cell, ...targets], { points: 15 * targets.length });
+      if (targets.length) add('pick', [cell, ...targets], { points: 25 * targets.length });
     }
     if (die.special === 'bridge') {
       const across = [[cell - 1, cell + 1], [cell - cols, cell + cols]].filter(([a, b]) =>

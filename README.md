@@ -7,6 +7,7 @@ npm install
 npm run dev       # juego en http://localhost:5173, también desde el móvil en la misma red
 npm test          # reglas
 npm run sim       # simulaciones de equilibrio
+npm run builds    # compara las formas de jugar con el mismo oro
 npm run build     # versión final en dist/
 ```
 
@@ -22,6 +23,8 @@ npm run build     # versión final en dist/
 Con `?todo` en la dirección se abren todas las bolsas y niveles para probarlos, sin guardar lo que se gane. Con `?lang=es`, `ca`, `en` o `fr` se fuerza un idioma. Con `?quality=0` a `4` se fuerza un nivel de calidad. Con `?notips` no salen el tutorial ni las explicaciones de la primera vez.
 
 Android: al subir una etiqueta `v0.4.0`, `.github/workflows/android.yml` compila la app con esa versión, la firma y la envía a la beta abierta de Google Play. Lanzándolo a mano desde la pestaña Actions solo la compila. La firma y el acceso a Google Play son secretos del repositorio. El icono y la pantalla de carga salen de `python3 assets/icon/build.py`. En local hacen falta Node 22, Java 21 y el SDK: `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.
+
+Cuando Google Play tiene una versión nueva, la portada de la app lo avisa y la descarga mientras se juega (`src/update.js` y `UpdatePlugin.java`). Solo funciona en la app instalada desde Google Play.
 
 Publicado en el puerto 8090 con nginx. Sirve `dist/`, así que basta con `npm run build` para actualizarlo:
 
