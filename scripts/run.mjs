@@ -86,7 +86,13 @@ for (let guard = 0; guard < 90; guard++) {
     // Bakes the first die that accepts the first recipe
     await page.evaluate(() => { const { kiln, run } = window.bescuit; kiln.toggle(run.bag[0].uid); });
     const oven = await page.$('.bottom .fire:not([disabled])');
-    if (oven) { await oven.click(); await ready(); }
+    if (oven) {
+      await oven.click();
+      // It asks first when the die would lose another improvement
+      const sure = await page.$('.sheet .main');
+      if (sure) await sure.click();
+      await ready();
+    }
     const news = await page.evaluate(() => {
       const { run } = window.bescuit;
       return `gold ${run.gold}, tiles ${run.tiles.map((t) => t.id)}, unique ${run.specials.map((s) => s.id)}, baked ${run.bag.flatMap((d) => Object.keys(d.baked))}`;
