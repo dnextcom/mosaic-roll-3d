@@ -40,7 +40,7 @@ const EFFECTS = {
   mult: [['U1'], '+25%'],
   pick: [['5bx U2 .'], ['.* U2 .'], '+25'],
   merchant: [['U3'], 'coin4'],
-  brush: [['1c U0 3e'], ['1b* U0 3b*']],
+  brush: [['1cx U0 3e'], ['1bx* U0 3b*']],
   // Kiln
   double: [['5bD'], '+10'],
   gild: [['4bG'], 'coin3'],

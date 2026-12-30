@@ -62,7 +62,7 @@ function allDifferent(dice, i = 0, used = new Set()) {
 
 function colorCombo(dice, rules) {
   if (dice.some((d) => !d?.colors.length) || !dice.some((d) => d.fresh)) return null;
-  if (dice.filter((d) => d.grey).length > (rules.livingGlaze ? 1 : 0)) return null;
+  if (dice.filter((d) => d.grey && !d.brushed).length > (rules.livingGlaze ? 1 : 0)) return null;
   const shared = dice[0].colors.some((color) => dice.every((d) => d.colors.includes(color)));
   // A Gemelos is two dice here as well
   const id = shared ? 'mono' : allDifferent(dice.flatMap((d) => (d.extra === undefined ? [d] : [d, d]))) ? 'rainbow' : null;

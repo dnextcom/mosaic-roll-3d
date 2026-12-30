@@ -127,7 +127,7 @@ export default {
   'Mercader': 'Mercader',
   'Da tanto oro como marca su cara': 'Dona tant d\'or com marca la seua cara',
   'Brocha': 'Brotxa',
-  'Pinta los dados de su fila o de su columna del color de su cara': 'Pinta els daus de la seua fila o de la seua columna del color de la seua cara',
+  'Pinta los dados de su fila o de su columna del color de su cara. Los grises pintados también cuentan para los combos de color': 'Pinta els daus de la seua fila o de la seua columna del color de la seua cara. Els grisos pintats també compten per als combos de color',
   'Puntos dobles': 'Punts dobles',
   'El número de este dado suma el doble de puntos': 'El número d\'este dau suma el doble de punts',
   'Dado de oro': 'Dau d\'or',

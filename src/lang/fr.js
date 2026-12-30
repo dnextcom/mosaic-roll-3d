@@ -127,7 +127,7 @@ export default {
   'Mercader': 'Marchand',
   'Da tanto oro como marca su cara': 'Donne autant d\'or que l\'indique sa face',
   'Brocha': 'Pinceau',
-  'Pinta los dados de su fila o de su columna del color de su cara': 'Peint les dés de sa rangée ou de sa colonne de la couleur de sa face',
+  'Pinta los dados de su fila o de su columna del color de su cara. Los grises pintados también cuentan para los combos de color': 'Peint les dés de sa rangée ou de sa colonne de la couleur de sa face. Les dés gris peints comptent aussi pour les combos de couleur',
   'Puntos dobles': 'Points doubles',
   'El número de este dado suma el doble de puntos': 'Le nombre de ce dé ajoute le double de points',
   'Dado de oro': 'Dé d\'or',

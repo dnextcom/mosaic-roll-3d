@@ -127,7 +127,7 @@ export default {
   'Mercader': 'Merchant',
   'Da tanto oro como marca su cara': 'Gives as much gold as its face shows',
   'Brocha': 'Brush',
-  'Pinta los dados de su fila o de su columna del color de su cara': 'Paints the dice in its row or column the colour of its face',
+  'Pinta los dados de su fila o de su columna del color de su cara. Los grises pintados también cuentan para los combos de color': 'Paints the dice in its row or column the colour of its face. Painted grey dice also count for colour combos',
   'Puntos dobles': 'Double points',
   'El número de este dado suma el doble de puntos': 'This die\'s number adds double the points',
   'Dado de oro': 'Golden die',

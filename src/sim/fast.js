@@ -19,6 +19,7 @@ export const ETERNAL = 2048;
 const COLOSSUS = 4096;
 const MERCHANT = 8192;
 export const IMPRINT = 16384;
+const BRUSHED = 32768;
 
 export const EVERY_COLOR = (1 << ALL_COLORS.length) - 1;
 const maskOf = (colors) => colors.reduce((m, c) => m | (1 << ALL_COLORS.indexOf(c)), 0);
@@ -364,7 +365,7 @@ export class Scorer {
       const m = M[i];
       if (!S[i] || !m) return 0;
       state |= S[i];
-      if (S[i] & GREY && greys-- === 0) return 0;
+      if ((S[i] & (GREY | BRUSHED)) === GREY && greys-- === 0) return 0;
       shared &= m;
       masks[n++] = m;
       if (X[i]) masks[n++] = m;
@@ -430,7 +431,7 @@ export class Scorer {
       else if (sp === BRUSH) {
         const across = die.way === ROW;
         for (let n = 0, i = across ? row : x0; n < (across ? cols : rows); n++, i += across ? 1 : cols) {
-          if (S[i] && !(S[i] & (GREY | IMPRINT))) M[i] = die.shade;
+          if (S[i] && !(S[i] & IMPRINT)) { M[i] = die.shade; S[i] |= BRUSHED; }
         }
       }
     }
@@ -492,6 +493,8 @@ export class Scorer {
     let present = 0;
     let freshBits = 0;
     let greyBits = 0;
+    // Grey dice that a Brocha has not painted
+    let dullBits = 0;
     let stained = -1;
     let highest = 0;
     for (let i = 0; i < size; i++) {
@@ -500,7 +503,7 @@ export class Scorer {
       const bit = 1 << i;
       present |= bit;
       if (s & FRESH) freshBits |= bit;
-      if (s & GREY) { greyBits |= bit; continue; }
+      if (s & GREY) { greyBits |= bit; if (!(s & BRUSHED)) dullBits |= bit; continue; }
       if (s & (NUMERIC | COLOSSUS)) {
         const own = balance ? (V[i] & 1 ? 0 : V[i]) + (X[i] & 1 ? 0 : X[i]) : V[i] + X[i];
         points += own * (s & DOUBLE ? 2 : 1) * (doubled & bit && s & FRESH ? 2 : 1);
@@ -546,7 +549,7 @@ export class Scorer {
       const full = (present & line.openBits) === line.openBits;
       if (full) points += this.lineValue;
       if (dull) continue;
-      let color = full && (living || !(greyBits & line.openBits)) ? this.color(line.open) : 0;
+      let color = full && (living || !(dullBits & line.openBits)) ? this.color(line.open) : 0;
       let dice = line.openBits;
       if (!color && lattice) {
         for (const three of line.threes) {

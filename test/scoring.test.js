@@ -164,6 +164,16 @@ describe('dados únicos', () => {
     near(scoreBoard(put(board('1b 3c .', '. . .'), 2, unique('brush', 'row:clay'))).mult, 1.4);
     assert.deepEqual(scoreBoard(put(board('1b . .', '. . .'), 4, unique('glass', 6))).view[0].colors, ALL_COLORS);
   });
+  test('Brocha pinta también los grises, que así cuentan para los combos de color pero siguen sin sumar', () => {
+    const painted = scoreBoard(put(board('3b* 5e .', '. . .'), 2, unique('brush', 'row:clay')));
+    assert.deepEqual(painted.view[0].colors, ['clay']);
+    assert.equal(painted.view[0].grey, true);
+    assert.ok(combos(painted, 'r0').includes('mono'));
+    assert.equal(painted.points, 5 + 3);
+    // Only the ones it paints
+    assert.ok(!combos(scoreBoard(put(board('3b* 5e .', '4c* . .'), 2, unique('brush', 'row:clay'))), 'c0').includes('mono'));
+    assert.ok(!combos(scoreBoard(put(board('3c* 5c .', '. . .'), 2, unique('brush', 'col:all')))).includes('r0:mono'));
+  });
   test('Mercader da su oro y Áureo multiplica', () => {
     assert.equal(scoreBoard(put(board('1b . .', '. . .'), 1, unique('merchant', 4))).gold, 4);
     near(scoreBoard(put(board('1b . .', '. . .'), 1, unique('mult', 50))).mult, 1.5);
@@ -273,7 +283,7 @@ describe('jefes', () => {
 // Random plays scored by the engine of the game these pieces come from, with its unique dice, recipes, tiles
 // and special cells. It leaves out what works differently here on purpose: Eco cromático now counts before the
 // tiles that multiply, Estrella nazarí no longer accepts a plain full line as its number combo, a Mercader
-// showing a 1 is not an ace, and Brote, Pico, Puente, Eco numérico, the upgrades of the combos and many tiles have
+// showing a 1 is not an ace, and Brote, Pico, Puente, Brocha, Eco numérico, the upgrades of the combos and many tiles have
 // been balanced or made simpler
 describe('fidelidad con el juego original', () => {
   const plays = JSON.parse(readFileSync(new URL('./fixtures/legacy-plays.json', import.meta.url)));

@@ -70,10 +70,10 @@ export const EXTRA_TURN = { price: 20, from: 9 };
 export const COMBO_OFFERS = 3;
 
 export const TARGETS = [
-  45, 60, 80, 100,
-  130, 160, 195, 235,
-  295, 360, 435, 520,
-  640, 780, 940, 1130,
+  40, 55, 70, 90,
+  115, 145, 175, 210,
+  265, 325, 390, 470,
+  575, 700, 845, 1015,
 ];
 export const ENDLESS_GROWTH = 1.3;
 
@@ -120,7 +120,7 @@ export const SPECIALS = {
   mult: { name: 'Áureo', text: 'No suma puntos: sube la jugada el porcentaje de su cara', price: 10, numeric: false, faces: [20, 25, 30, 35, 45, 60] },
   pick: { name: 'Pico', text: 'Rompe los dados grises hacia donde apuntan sus flechas. +25 puntos por cada uno', price: 7, numeric: false, faces: ['up', 'down', 'row', 'row', 'cross', 'cross'] },
   merchant: { name: 'Mercader', text: 'Da tanto oro como marca su cara', price: 12, numeric: false, faces: [2, 3, 3, 4, 4, 5] },
-  brush: { name: 'Brocha', text: 'Pinta los dados de su fila o de su columna del color de su cara', price: 7, numeric: false, faces: ['row:cobalt', 'row:saffron', 'row:emerald', 'row:clay', 'row:all', 'col:all'] },
+  brush: { name: 'Brocha', text: 'Pinta los dados de su fila o de su columna del color de su cara. Los grises pintados también cuentan para los combos de color', price: 7, numeric: false, faces: ['row:cobalt', 'row:saffron', 'row:emerald', 'row:clay', 'row:all', 'col:all'] },
 };
 
 export const RECIPES = {

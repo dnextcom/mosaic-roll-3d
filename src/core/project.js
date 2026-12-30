@@ -35,6 +35,7 @@ export function project(board, eclipse = null) {
     grey: (piece.used && !piece.baked?.eternal) || (piece.colors.includes(eclipse) && piece.colors.length < ALL_COLORS.length),
     changed: Boolean(piece.changed),
     copy: false,
+    brushed: false,
     piece,
   });
   const steps = [];
@@ -84,7 +85,12 @@ export function project(board, eclipse = null) {
     if (die.special === 'brush') {
       const [way, shade] = value.split(':');
       const line = way === 'row' ? Array.from({ length: cols }, (_, x) => at(x, y0)) : Array.from({ length: rows }, (_, y) => at(x0, y));
-      for (const other of line) if (other && !other.grey) paint(other, shade === 'all' ? ALL_COLORS : [shade]);
+      for (const other of line) {
+        if (!other) continue;
+        paint(other, shade === 'all' ? ALL_COLORS : [shade]);
+        // Grey ones too: with fresh paint they count for colour combos
+        other.brushed = true;
+      }
     }
   }
 
